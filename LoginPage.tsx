@@ -341,6 +341,7 @@ useEffect(() => {
 
                 {/* Cloudflare Turnstile CAPTCHA */}
 <div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
+  {siteKey && (
   <Turnstile
     key={captchaKey}
     ref={turnstileRef}
@@ -351,6 +352,7 @@ useEffect(() => {
     theme="dark"
     className="scale-90 sm:scale-100"
   />
+  )}
 </div>
 
                 <button
