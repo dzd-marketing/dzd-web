@@ -5,7 +5,7 @@ import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import Turnstile from 'react-turnstile';
-import { loadPublicConfig } from './lib/config'; // Add this import
+import { loadPublicConfig } from './lib/config';
 
 export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLogin: (u: any) => void, onClose: () => void, onSwitchToSignup: () => void }) {
   const [email, setEmail] = useState('');
@@ -16,32 +16,36 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaError, setCaptchaError] = useState(false);
-  const [siteKey, setSiteKey] = useState<string>(''); // 👈 ADD THIS STATE
-  const [configLoading, setConfigLoading] = useState(true); // 👈 ADD LOADING STATE
-  const [captchaKey, setCaptchaKey] = useState(0); // Add this line
+  const [siteKey, setSiteKey] = useState<string>('');
+  const [configLoading, setConfigLoading] = useState(true);
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const [turnstileError, setTurnstileError] = useState(false);
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
-useEffect(() => {
-  const loadSiteKey = async () => {
-    try {
-      setConfigLoading(true);
-      const config = await loadPublicConfig();
-      
-      // 👈 ADD THIS CONSOLE LOG
-      console.log('Config loaded:', config);
-      console.log('Site key from config:', config.CLOUDFLARE_TURNSTILE_SITE_KEY);
-      
-      setSiteKey(config.CLOUDFLARE_TURNSTILE_SITE_KEY || '');
-    } catch (error) {
-      console.error('Failed to load Turnstile site key:', error);
-      setError('Failed to load security configuration');
-    } finally {
-      setConfigLoading(false);
-    }
-  };
-  loadSiteKey();
-}, []);
+  useEffect(() => {
+    const loadSiteKey = async () => {
+      try {
+        setConfigLoading(true);
+        const config = await loadPublicConfig();
+        
+        console.log('Config loaded:', config);
+        console.log('Site key from config:', config.CLOUDFLARE_TURNSTILE_SITE_KEY);
+        
+        if (config.CLOUDFLARE_TURNSTILE_SITE_KEY) {
+          setSiteKey(config.CLOUDFLARE_TURNSTILE_SITE_KEY);
+        } else {
+          setError('Security configuration missing');
+        }
+      } catch (error) {
+        console.error('Failed to load Turnstile site key:', error);
+        setError('Failed to load security configuration');
+      } finally {
+        setConfigLoading(false);
+      }
+    };
+    loadSiteKey();
+  }, []);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -52,17 +56,16 @@ useEffect(() => {
   const handleAuthSuccess = (userData: any) => {
     setSuccess(true);
     setError('');
-    onLogin(userData); // Update parent component state
+    onLogin(userData);
     
     setTimeout(() => {
-      onClose(); // Close login modal
-      navigate('/dashboard'); // ✅ Redirect to dashboard
+      onClose();
+      navigate('/dashboard');
     }, 1500);
   };
 
   const verifyCaptcha = async (token: string) => {
     try {
-      // You'll need to create a backend endpoint to verify the token
       const response = await fetch('/api/verify-captcha', {
         method: 'POST',
         headers: {
@@ -82,7 +85,6 @@ useEffect(() => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validate captcha
     if (!captchaToken) {
       setError('Please complete the security check');
       setCaptchaError(true);
@@ -93,17 +95,16 @@ useEffect(() => {
     setError('');
     
     try {
-      // First verify the captcha with your backend
       const isValidCaptcha = await verifyCaptcha(captchaToken);
       
       if (!isValidCaptcha) {
         setError('Security check failed. Please try again.');
         setCaptchaToken(null);
+        setCaptchaKey(prev => prev + 1);
         setLoading(false);
         return;
       }
 
-      // Proceed with authentication
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
       handleAuthSuccess({ 
@@ -114,13 +115,12 @@ useEffect(() => {
     } catch (err: any) {
       setError(err.message.includes('auth/invalid-credential') ? 'Invalid email address or password. please check and try again!' : err.message);
       setLoading(false);
-      // Reset captcha on failure
       setCaptchaToken(null);
+      setCaptchaKey(prev => prev + 1);
     }
   };
 
   const handleGoogleLogin = async () => {
-    // Google login might also need captcha verification
     if (!captchaToken) {
       setError('Please complete the security check');
       setCaptchaError(true);
@@ -136,6 +136,7 @@ useEffect(() => {
       if (!isValidCaptcha) {
         setError('Security check failed. Please try again.');
         setCaptchaToken(null);
+        setCaptchaKey(prev => prev + 1);
         setLoading(false);
         return;
       }
@@ -166,6 +167,7 @@ useEffect(() => {
     setCaptchaToken(token);
     setCaptchaError(false);
     setError('');
+    setTurnstileError(false);
   };
 
   const onCaptchaExpire = () => {
@@ -173,9 +175,19 @@ useEffect(() => {
   };
 
   const onCaptchaError = () => {
+    setTurnstileError(true);
     setCaptchaError(true);
     setError('Security check failed. Please try again.');
+    setCaptchaKey(prev => prev + 1);
   };
+
+  if (configLoading) {
+    return (
+      <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/70">
+        <div className="text-white/60 text-sm">Loading security...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-md animate-fade-in overflow-hidden">
@@ -340,25 +352,31 @@ useEffect(() => {
                 </div>
 
                 {/* Cloudflare Turnstile CAPTCHA */}
-<div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
-  {siteKey && (
-  <Turnstile
-    key={captchaKey}
-    ref={turnstileRef}
-    sitekey={siteKey}
-    onVerify={onCaptchaVerify}
-    onExpire={onCaptchaExpire}
-    onError={onCaptchaError}
-    theme="dark"
-    className="scale-90 sm:scale-100"
-  />
-  )}
-</div>
+                <div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
+                  {siteKey && !turnstileError && (
+                    <Turnstile
+                      key={captchaKey}
+                      ref={turnstileRef}
+                      sitekey={siteKey}
+                      onVerify={onCaptchaVerify}
+                      onExpire={onCaptchaExpire}
+                      onError={onCaptchaError}
+                      theme="dark"
+                      className="scale-90 sm:scale-100"
+                      refreshExpired="auto"
+                    />
+                  )}
+                  {turnstileError && (
+                    <div className="text-red-400 text-xs text-center p-4">
+                      Security check unavailable. Please refresh.
+                    </div>
+                  )}
+                </div>
 
                 <button
                   type="submit"
-                  disabled={loading}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black h-12 lg:h-14 rounded-xl shadow-2xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed uppercase tracking-[0.2em] text-xs lg:text-sm mt-4 lg:mt-6"
+                  disabled={loading || !captchaToken || turnstileError}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black h-12 lg:h-14 rounded-xl shadow-2xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-[0.2em] text-xs lg:text-sm mt-4 lg:mt-6"
                 >
                   {loading ? (
                     <Loader2 className="animate-spin lg:w-5 lg:h-5" size={18} />
@@ -382,8 +400,8 @@ useEffect(() => {
 
               <button
                 onClick={handleGoogleLogin}
-                disabled={loading}
-                className="w-full bg-[#0a1121] border border-white/5 h-12 lg:h-14 rounded-xl flex items-center justify-center gap-3 lg:gap-4 font-bold text-white hover:bg-[#0f172a] transition-all text-[11px] lg:text-xs uppercase tracking-wider disabled:opacity-70 disabled:cursor-not-allowed"
+                disabled={loading || !captchaToken || turnstileError}
+                className="w-full bg-[#0a1121] border border-white/5 h-12 lg:h-14 rounded-xl flex items-center justify-center gap-3 lg:gap-4 font-bold text-white hover:bg-[#0f172a] transition-all text-[11px] lg:text-xs uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <svg className="w-4 h-4 lg:w-5 lg:h-5" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -400,7 +418,7 @@ useEffect(() => {
                   onClick={onSwitchToSignup}
                   className="text-blue-500 font-black hover:text-blue-400 hover:underline underline-offset-4 transition-colors"
                 >
-                CREATE AN ACCOUNT
+                  CREATE AN ACCOUNT
                 </button>
               </p>
             </div>
