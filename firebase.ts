@@ -44,11 +44,28 @@ const firebasePromise = (async () => {
 const createAuthProxy = () => {
   const proxy = new Proxy({}, {
     get(target, prop) {
+      // For onAuthStateChanged, we need to handle it specially
+      if (prop === 'onAuthStateChanged') {
+        return (callback: (user: any) => void) => {
+          // Set up the listener once Firebase is initialized
+          let unsubscribe: (() => void) | null = null;
+          
+          firebasePromise.then(({ auth }) => {
+            unsubscribe = auth.onAuthStateChanged(callback);
+          });
+          
+          // Return a function that will unsubscribe once initialized
+          return () => {
+            if (unsubscribe) {
+              unsubscribe();
+            }
+          };
+        };
+      }
+      
+      // For other methods, return a function that returns a promise
       return (...args: any[]) => {
         return firebasePromise.then(({ auth }) => {
-          if (prop === 'onAuthStateChanged') {
-            return auth[prop](...args);
-          }
           return auth[prop](...args);
         });
       };
