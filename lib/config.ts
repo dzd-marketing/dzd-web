@@ -2,6 +2,7 @@
 let appConfig: any = null;
 let configPromise: Promise<any> | null = null;
 let firebaseConfigPromise: Promise<any> | null = null;
+let publicConfigPromise: Promise<any> | null = null; // 👈 ADD THIS
 
 // Special function for Firebase only (no auth required)
 export const loadFirebaseConfig = async () => {
@@ -32,6 +33,34 @@ export const loadFirebaseConfig = async () => {
   return firebaseConfigPromise;
 };
 
+// 👈 NEW FUNCTION for public pages (login, signup, landing)
+export const loadPublicConfig = async () => {
+  if (publicConfigPromise) return publicConfigPromise;
+  
+  publicConfigPromise = (async () => {
+    try {
+      const res = await fetch('/api/hukannathuwa-palayan-huththo', {
+        headers: {
+          'X-Public-Access': 'true' // Tell API this is a public request
+        }
+      });
+      
+      if (!res.ok) {
+        throw new Error('Failed to load public config');
+      }
+      
+      const config = await res.json();
+      return config;
+    } catch (error) {
+      console.error('Public config loading failed:', error);
+      publicConfigPromise = null;
+      throw error;
+    }
+  })();
+  
+  return publicConfigPromise;
+};
+
 // Original loadConfig for other parts of your app (requires auth)
 export const loadConfig = async () => {
   if (appConfig) return appConfig;
@@ -40,7 +69,7 @@ export const loadConfig = async () => {
     configPromise = (async () => {
       try {
         // Dynamically import auth to avoid circular dependency
-        const { auth } = await import('../firebase');
+        const { auth } = await import('./firebase');
         
         // Wait for auth to be ready
         const token = await new Promise((resolve) => {
