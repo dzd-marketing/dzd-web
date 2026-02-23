@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import Navbar from './Navbar';
@@ -24,8 +23,9 @@ import Footer from './Footer';
 import WaBoost from './waboost/WhatsAppBoostView';
 import Maintain from './Maintenance.tsx' // Maintance page 
 import WhatsAppPopup from './WhatsAppPopup';
+import CheckoutPage from './CheckoutPage';
 
-// Loading Spinner Component with inline styles
+
 const LoadingSpinner = () => {
   return (
     <>
@@ -129,7 +129,7 @@ export default function App() {
     setTheme(savedTheme);
     document.documentElement.classList.toggle('dark', savedTheme === 'dark');
     
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
       if (firebaseUser) {
         const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
         if (userDoc.exists()) {
@@ -228,6 +228,7 @@ export default function App() {
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
               <Route path="*" element={<Navigate to="/" />} />
               <Route path="/maintain" element={<Maintain />} />
+              <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
             </Routes>
           </main>
 
