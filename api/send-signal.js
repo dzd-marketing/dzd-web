@@ -14,19 +14,27 @@ const Signal = mongoose.models.Signal || mongoose.model("Signal", SignalSchema);
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS'); // GET එකතු කළා
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
     if (req.method === 'OPTIONS') return res.status(200).end();
-    if (req.method !== 'POST') return res.status(405).json({ error: "Method not allowed" });
 
     try {
         if (mongoose.connection.readyState !== 1) {
             await mongoose.connect(MONGO_URI);
         }
+
+        // --- Session Count එක ලබා ගැනීම (GET Request) ---
+        if (req.method === 'GET') {
+            // "sessions" කියන collection එක කෙලින්ම access කරලා count එක ගන්නවා
+            const sessionCount = await mongoose.connection.db.collection('sessions').countDocuments();
+            return res.status(200).json({ success: true, count: sessionCount });
+        }
+        // -----------------------------------------------
+
+        if (req.method !== 'POST') return res.status(405).json({ error: "Method not allowed" });
         
         const signalData = req.body;
-
         const newSignal = new Signal(signalData);
         await newSignal.save();
         
