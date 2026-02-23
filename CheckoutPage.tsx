@@ -8,14 +8,14 @@ import {
   Copy, Check, FileText, Printer, Share2, Home,
   Info, FileText as TermsIcon, Mail as ContactIcon,
   HelpCircle, TrendingUp, Fingerprint, Award,
-  Star, Gem, BadgeCheck, Sparkles
+  Star, Gem, BadgeCheck, Sparkles, Moon, Sun
 } from 'lucide-react';
 import { auth } from './firebase';
-import { 
-  PayPalScriptProvider, 
-  PayPalCardFieldsProvider,
-  PayPalCardFieldsForm,
-  usePayPalCardFields
+import {
+  PayPalScriptProvider,
+  PayPalHostedFieldsProvider,
+  PayPalHostedField,
+  usePayPalHostedFields
 } from '@paypal/react-paypal-js';
 import { getLkrToUsdRate, convertLkrToUsd, convertUsdToLkr, formatCurrency } from './src/utils/currency';
 import jsPDF from 'jspdf';
@@ -44,28 +44,41 @@ interface PaymentRecord {
 }
 
 // Submit Button Component using the hook
-const SubmitButton = ({ processing, disabled }: { processing: boolean; disabled: boolean }) => {
-  const { cardFields } = usePayPalCardFields();
+const SubmitPayment = ({ processing, disabled }: { processing: boolean; disabled: boolean }) => {
+  const hostedFields = usePayPalHostedFields();
 
   const handleClick = () => {
-    if (typeof cardFields?.submit !== "function") return;
-    cardFields.submit()
-      .catch((err) => console.error("Submit error:", err));
+    if (typeof hostedFields.submit !== "function") {
+      console.error("Hosted fields not ready");
+      return;
+    }
+    
+    // Get cardholder name from input
+    const cardholderName = (document.getElementById('cardholder-name') as HTMLInputElement)?.value || 'Customer';
+    
+    hostedFields.submit({
+      cardholderName: cardholderName
+    }).catch((err) => {
+      console.error("Submit error:", err);
+    });
   };
 
   return (
     <button
       onClick={handleClick}
       disabled={processing || disabled}
-      className="w-full bg-gradient-to-r from-orange-500 to-blue-500 text-white py-3 rounded-xl font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-6"
+      className="w-full bg-gradient-to-r from-orange-500 to-blue-600 text-white py-4 rounded-xl font-semibold hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-6 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
     >
       {processing ? (
         <span className="flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          Processing...
+          <Loader2 className="w-5 h-5 animate-spin" />
+          Processing Payment...
         </span>
       ) : (
-        'Pay with Card'
+        <span className="flex items-center justify-center gap-2">
+          <Lock className="w-5 h-5" />
+          Pay with Credit / Debit Card
+        </span>
       )}
     </button>
   );
@@ -79,12 +92,14 @@ export default function CheckoutPage() {
 
   // Transaction ID from URL or generate new
   const [transactionId, setTransactionId] = useState(params.transactionId || '');
-  const [isNavigating, setIsNavigating] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
   // Form state
   const [email, setEmail] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [cardholderName, setCardholderName] = useState('');
   const [agreeToTerms, setAgreeToTerms] = useState(false);
+  const [saveInfo, setSaveInfo] = useState(false);
 
   // Payment state
   const [lkrAmount] = useState(state?.lkrAmount || 100);
@@ -104,65 +119,31 @@ export default function CheckoutPage() {
   const [errors, setErrors] = useState({
     email: '',
     whatsapp: '',
+    cardholderName: '',
     terms: ''
   });
 
   // Navigation items
-  const navItems = ['HOME', 'ABOUT US', 'TERMS OF SERVICE', 'CONTACT US', 'SUPPORT'];
+  const navItems = ['Home', 'About Us', 'Terms', 'Contact', 'Support'];
 
-  // Scroll to top on mount and route change
+  // Scroll to top on mount
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [location.pathname]);
+  }, []);
 
-  // Clear forms on back navigation and protect route
+  // Protect route
   useEffect(() => {
-    // Check if user has valid state, if not redirect to wallet
     if (!state?.lkrAmount && !location.state) {
       navigate('/dashboard/wallet', { replace: true });
       return;
     }
-
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        // Clear all form fields on back/forward navigation
-        setEmail('');
-        setWhatsapp('');
-        setAgreeToTerms(false);
-        setErrors({ email: '', whatsapp: '', terms: '' });
-      }
-    };
-
-    const handlePopState = () => {
-      // Clear forms when browser back/forward is used
-      setEmail('');
-      setWhatsapp('');
-      setAgreeToTerms(false);
-      setErrors({ email: '', whatsapp: '', terms: '' });
-    };
-
-    // Clear on mount
-    setEmail('');
-    setWhatsapp('');
-    setAgreeToTerms(false);
-    setErrors({ email: '', whatsapp: '', terms: '' });
-    
-    window.addEventListener('pageshow', handlePageShow);
-    window.addEventListener('popstate', handlePopState);
-    
-    return () => {
-      window.removeEventListener('pageshow', handlePageShow);
-      window.removeEventListener('popstate', handlePopState);
-    };
   }, [state, location.state, navigate]);
 
-  // Generate transaction ID and update URL
+  // Generate transaction ID
   useEffect(() => {
     if (!transactionId && state?.lkrAmount) {
-      const newTransactionId = generateTransactionId();
+      const newTransactionId = `FT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
       setTransactionId(newTransactionId);
-      
-      // Update URL with transaction ID without triggering reload
       navigate(`/dashboard/checkout/${newTransactionId}`, { 
         replace: true,
         state: { lkrAmount: state.lkrAmount }
@@ -170,7 +151,7 @@ export default function CheckoutPage() {
     }
   }, [state?.lkrAmount, transactionId, navigate]);
 
-  // Load user data if logged in
+  // Load user data
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged((user) => {
       if (user) {
@@ -181,20 +162,14 @@ export default function CheckoutPage() {
     return () => unsubscribe();
   }, []);
 
-  // PayPal configuration for card fields
+  // PayPal configuration
   const paypalOptions = {
     clientId: PAYPAL_CLIENT_ID,
     currency: 'USD',
     intent: 'capture',
-    components: 'card-fields', // Only load card fields component
-  };
-
-  // Transaction ID generator
-  const generateTransactionId = () => {
-    const prefix = 'FT';
-    const timestamp = Date.now().toString(36).toUpperCase();
-    const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-    return `${prefix}-${timestamp}-${random}`;
+    components: 'hosted-fields',
+    'enable-funding': 'card',
+    'disable-funding': 'credit,bancontact,eps,giropay,ideal,mybank,p24,sepa,sofort,venmo'
   };
 
   // Validate form
@@ -202,6 +177,7 @@ export default function CheckoutPage() {
     const newErrors = {
       email: '',
       whatsapp: '',
+      cardholderName: '',
       terms: ''
     };
 
@@ -216,8 +192,14 @@ export default function CheckoutPage() {
     } else {
       const cleaned = whatsapp.replace(/\D/g, '');
       if (!/^(?:94|0)?7[0-9]{8}$/.test(cleaned)) {
-        newErrors.whatsapp = 'Enter a valid Sri Lanka WhatsApp number';
+        newErrors.whatsapp = 'Enter a valid Sri Lanka WhatsApp number (077XXXXXXX)';
       }
+    }
+
+    if (!cardholderName) {
+      newErrors.cardholderName = 'Cardholder name is required';
+    } else if (cardholderName.length < 3) {
+      newErrors.cardholderName = 'Enter full name as on card';
     }
 
     if (!agreeToTerms) {
@@ -229,12 +211,13 @@ export default function CheckoutPage() {
   };
 
   // Create order for card payment
-  const createCardOrder = async () => {
+  const createCardOrder = async (): Promise<string> => {
     if (!validateForm()) {
       throw new Error('Please fix form errors');
     }
 
     try {
+      setProcessing(true);
       console.log('Creating card order with amount:', usdAmount?.toFixed(2));
       
       const response = await fetch(`${PAYPAL_WORKER_URL}/create-card-order`, {
@@ -247,7 +230,8 @@ export default function CheckoutPage() {
           whatsapp,
           lkrAmount,
           exchangeRate,
-          transactionId
+          transactionId,
+          cardholderName
         })
       });
 
@@ -263,13 +247,13 @@ export default function CheckoutPage() {
     } catch (error) {
       console.error('Order creation error:', error);
       setError('Failed to initialize payment. Please try again.');
+      setProcessing(false);
       throw error;
     }
   };
 
   // Handle successful card payment
   const onCardApprove = async (data: any) => {
-    setProcessing(true);
     setError('');
 
     try {
@@ -286,7 +270,8 @@ export default function CheckoutPage() {
           lkrAmount,
           usdAmount: usdAmount?.toFixed(2) || '0.00',
           exchangeRate,
-          transactionId
+          transactionId,
+          cardholderName
         })
       });
 
@@ -310,10 +295,16 @@ export default function CheckoutPage() {
           orderId: data.orderId,
           status: captureData.status,
           createdAt: new Date().toISOString(),
-          payerName: captureData.payer?.name?.given_name || 'Customer'
+          payerName: cardholderName || 'Customer'
         });
 
         setSuccess(true);
+        
+        // Save info to localStorage if checked
+        if (saveInfo) {
+          localStorage.setItem('savedEmail', email);
+          localStorage.setItem('savedWhatsapp', whatsapp);
+        }
       }
     } catch (error) {
       console.error('Payment capture error:', error);
@@ -323,792 +314,634 @@ export default function CheckoutPage() {
     }
   };
 
-  // Validate number function
-  const isValidNumber = (value: any): boolean => {
-    return typeof value === 'number' && !isNaN(value) && value > 0;
-  };
-
-  // Format USD amount safely
-  const formatUsdAmount = (amount: any): string => {
-    if (isValidNumber(amount)) {
-      return amount.toFixed(2);
-    }
-    return '0.00';
-  };
-
-  // Format exchange rate safely
-  const formatExchangeRate = (rate: any): string => {
-    if (isValidNumber(rate)) {
-      return (1 / rate).toFixed(2);
-    }
-    return '0.00';
-  };
-
-  // Refresh exchange rate
-const handleRefreshRate = async () => {
-  setLoadingRate(true);
-  try {
-    const rate = await getLkrToUsdRate();
-    console.log('Refresh - Received rate:', rate);
-    
-    if (rate && typeof rate === 'number' && !isNaN(rate) && rate > 0) {
-      setExchangeRate(rate);
-      
-      // Use sync version with the new rate
-      const calculatedUsd = convertLkrToUsd(lkrAmount, rate);
-      console.log('Refresh - Calculated USD:', calculatedUsd);
-      setUsdAmount(calculatedUsd);
-    } else {
-      throw new Error('Invalid rate');
-    }
-  } catch (error) {
-    console.error('Failed to refresh rate:', error);
-  } finally {
-    setLoadingRate(false);
-  }
-};
-
-  // Fetch real exchange rate on mount
-useEffect(() => {
-  const fetchExchangeRate = async () => {
-    setLoadingRate(true);
-    try {
-      console.log('Fetching exchange rate...');
-      
-      // Get the latest exchange rate
-      const rate = await getLkrToUsdRate();
-      console.log('Received rate:', rate);
-      
-      // Validate the rate
-      if (rate && typeof rate === 'number' && !isNaN(rate) && rate > 0) {
-        setExchangeRate(rate);
+  // Fetch exchange rate
+  useEffect(() => {
+    const fetchExchangeRate = async () => {
+      setLoadingRate(true);
+      try {
+        console.log('Fetching exchange rate...');
+        const rate = await getLkrToUsdRate();
         
-        // Use the sync version with the rate we just fetched
-        const convertedUsd = convertLkrToUsd(lkrAmount, rate);
-        console.log('Converted USD:', convertedUsd);
-        
-        if (convertedUsd && typeof convertedUsd === 'number' && !isNaN(convertedUsd)) {
+        if (rate && typeof rate === 'number' && !isNaN(rate) && rate > 0) {
+          setExchangeRate(rate);
+          const convertedUsd = convertLkrToUsd(lkrAmount, rate);
           setUsdAmount(convertedUsd);
         } else {
-          // Manual calculation as last resort
-          setUsdAmount(lkrAmount * rate);
+          throw new Error(`Invalid rate received: ${rate}`);
         }
-      } else {
-        throw new Error(`Invalid rate received: ${rate}`);
+      } catch (error) {
+        console.error('Failed to fetch exchange rate:', error);
+        const fallbackRate = 0.003225;
+        setExchangeRate(fallbackRate);
+        setUsdAmount(lkrAmount * fallbackRate);
+      } finally {
+        setLoadingRate(false);
+      }
+    };
+
+    fetchExchangeRate();
+  }, [lkrAmount]);
+
+  // Refresh exchange rate
+  const handleRefreshRate = async () => {
+    setLoadingRate(true);
+    try {
+      const rate = await getLkrToUsdRate();
+      if (rate && typeof rate === 'number' && !isNaN(rate) && rate > 0) {
+        setExchangeRate(rate);
+        setUsdAmount(convertLkrToUsd(lkrAmount, rate));
       }
     } catch (error) {
-      console.error('Failed to fetch exchange rate:', error);
-      // Fallback rate
-      const fallbackRate = 0.003225;
-      setExchangeRate(fallbackRate);
-      
-      // Manual calculation
-      setUsdAmount(lkrAmount * fallbackRate);
+      console.error('Failed to refresh rate:', error);
     } finally {
       setLoadingRate(false);
     }
   };
 
-  fetchExchangeRate();
-}, [lkrAmount]);
+  // Load saved info
+  useEffect(() => {
+    const savedEmail = localStorage.getItem('savedEmail');
+    const savedWhatsapp = localStorage.getItem('savedWhatsapp');
+    if (savedEmail) setEmail(savedEmail);
+    if (savedWhatsapp) setWhatsapp(savedWhatsapp);
+  }, []);
 
-  // Generate Premium PDF Receipt
-  const generatePremiumPDFReceipt = () => {
+  // Generate PDF Receipt
+  const generatePDFReceipt = () => {
     if (!paymentRecord) return;
 
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4'
-    });
+    const pdf = new jsPDF();
+    const primaryColor = [37, 99, 235];
+    const secondaryColor = [15, 23, 42];
 
-    // Brand Colors
-    const primaryColor = [37, 99, 235]; // Blue-600
-    const secondaryColor = [15, 23, 42]; // Slate-900
-    const accentColor = [245, 158, 11]; // Amber-500
-
-    // Header with Branding
+    // Header
     pdf.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    pdf.rect(0, 0, 210, 50, 'F');
-
-    // Company Name
+    pdf.rect(0, 0, 210, 40, 'F');
     pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(28);
+    pdf.setFontSize(24);
     pdf.setFont('helvetica', 'bold');
-    pdf.text('DZD-MARKETING', 105, 25, { align: 'center' });
-
-    // Tagline
-    pdf.setFontSize(10);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text('Premium Digital Services', 105, 35, { align: 'center' });
-
+    pdf.text('DZD-MARKETING', 105, 20, { align: 'center' });
+    
     // Receipt Title
     pdf.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
     pdf.setFontSize(18);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('PAYMENT RECEIPT', 105, 65, { align: 'center' });
+    pdf.text('PAYMENT RECEIPT', 105, 55, { align: 'center' });
 
-    // Decorative Line
-    pdf.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    pdf.setLineWidth(0.5);
-    pdf.line(70, 70, 140, 70);
-
-    // Receipt Details - Two Column Layout
-    pdf.setFontSize(9);
-    pdf.setFont('helvetica', 'normal');
-    
-    // Left Column
-    pdf.text('Receipt Number:', 20, 85);
-    pdf.text('Date:', 20, 92);
-    pdf.text('Time:', 20, 99);
-    
-    // Right Column Values
-    pdf.setFont('helvetica', 'bold');
-    pdf.text(`RCP-${paymentRecord.transactionId.slice(-8)}`, 70, 85);
-    pdf.text(new Date(paymentRecord.createdAt).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    }), 70, 92);
-    pdf.text(new Date(paymentRecord.createdAt).toLocaleTimeString(), 70, 99);
-
-    // Customer Information Section
-    pdf.setFillColor(245, 247, 250);
-    pdf.rect(20, 110, 170, 35, 'F');
-    
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    pdf.text('CUSTOMER INFORMATION', 25, 120);
-    
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
-    pdf.text(`Email: ${paymentRecord.email}`, 25, 130);
-    pdf.text(`WhatsApp: ${paymentRecord.whatsapp}`, 25, 138);
-
-    // Transaction Details Section
-    pdf.setFillColor(245, 247, 250);
-    pdf.rect(20, 155, 170, 30, 'F');
-    
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    pdf.text('TRANSACTION DETAILS', 25, 165);
-    
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
-    pdf.text(`Transaction ID: ${paymentRecord.transactionId}`, 25, 175);
-    pdf.text(`Payment Method: Credit/Debit Card`, 25, 183);
-
-    // Payment Summary Table
-    const startY = 200;
-    
-    // Table Header
-    pdf.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    pdf.rect(20, startY, 170, 10, 'F');
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFont('helvetica', 'bold');
+    // Details
     pdf.setFontSize(10);
-    pdf.text('Description', 25, startY + 7);
-    pdf.text('Amount', 165, startY + 7, { align: 'right' });
+    pdf.text(`Receipt: RCP-${paymentRecord.transactionId.slice(-8)}`, 20, 75);
+    pdf.text(`Date: ${new Date(paymentRecord.createdAt).toLocaleDateString()}`, 20, 82);
+    pdf.text(`Time: ${new Date(paymentRecord.createdAt).toLocaleTimeString()}`, 20, 89);
 
-    // Table Rows
-    pdf.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
-    pdf.setFontSize(10);
-    
-    // Row 1
-    pdf.setFont('helvetica', 'normal');
-    pdf.text('Amount (LKR)', 25, startY + 20);
+    // Customer
     pdf.setFont('helvetica', 'bold');
-    pdf.text(`LKR ${paymentRecord.lkrAmount.toFixed(2)}`, 165, startY + 20, { align: 'right' });
-    
-    // Row 2
+    pdf.text('CUSTOMER DETAILS', 20, 105);
     pdf.setFont('helvetica', 'normal');
-    pdf.text('Amount (USD)', 25, startY + 30);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text(`$${paymentRecord.usdAmount.toFixed(2)}`, 165, startY + 30, { align: 'right' });
-    
-    // Row 3
-    pdf.setFont('helvetica', 'normal');
-    pdf.text('Exchange Rate', 25, startY + 40);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text(`1 USD = ${(1/paymentRecord.exchangeRate).toFixed(2)} LKR`, 165, startY + 40, { align: 'right' });
+    pdf.text(`Email: ${paymentRecord.email}`, 20, 115);
+    pdf.text(`WhatsApp: ${paymentRecord.whatsapp}`, 20, 122);
+    pdf.text(`Cardholder: ${paymentRecord.payerName || 'N/A'}`, 20, 129);
 
-    // Total Line
-    pdf.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    pdf.setLineWidth(0.3);
-    pdf.line(20, startY + 47, 190, startY + 47);
+    // Payment
+    pdf.setFont('helvetica', 'bold');
+    pdf.text('PAYMENT DETAILS', 20, 145);
+    pdf.setFont('helvetica', 'normal');
+    pdf.text(`Transaction ID: ${paymentRecord.transactionId}`, 20, 155);
+    pdf.text(`Method: Credit/Debit Card`, 20, 162);
 
-    // Grand Total
+    // Amounts
+    pdf.setFont('helvetica', 'bold');
+    pdf.text('AMOUNT', 20, 180);
+    pdf.setFont('helvetica', 'normal');
+    pdf.text(`LKR: ${paymentRecord.lkrAmount.toFixed(2)}`, 20, 190);
+    pdf.text(`USD: $${paymentRecord.usdAmount.toFixed(2)}`, 20, 197);
+    pdf.text(`Rate: 1 USD = ${(1/paymentRecord.exchangeRate).toFixed(2)} LKR`, 20, 204);
+
+    // Total
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(12);
-    pdf.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    pdf.text('TOTAL PAID:', 25, startY + 60);
-    pdf.text(`LKR ${paymentRecord.lkrAmount.toFixed(2)}`, 165, startY + 60, { align: 'right' });
+    pdf.text(`TOTAL PAID: LKR ${paymentRecord.lkrAmount.toFixed(2)}`, 20, 225);
 
-    // Footer with Branding
-    pdf.setFillColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
-    pdf.rect(0, 250, 210, 47, 'F');
-    
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(10);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('DZD-MARKETING', 105, 265, { align: 'center' });
-    
+    // Footer
     pdf.setFontSize(8);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text('Thank you for your business!', 105, 275, { align: 'center' });
-    pdf.text('This is an electronically generated receipt. No signature required.', 105, 282, { align: 'center' });
-    
-    // QR Code Simulation (Decorative)
-    pdf.setFillColor(255, 255, 255);
-    for(let i = 0; i < 6; i++) {
-      for(let j = 0; j < 6; j++) {
-        if((i + j) % 2 === 0) {
-          pdf.rect(170 + i*3, 260 + j*3, 2, 2, 'F');
-        }
-      }
-    }
+    pdf.setTextColor(100);
+    pdf.text('Thank you for your business!', 105, 270, { align: 'center' });
+    pdf.text('This is an electronically generated receipt.', 105, 277, { align: 'center' });
 
-    // Save PDF
     pdf.save(`DZD-Receipt-${paymentRecord.transactionId.slice(0, 8)}.pdf`);
   };
 
-  // Copy transaction ID
+  // Copy to clipboard
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Loading guard - IMPROVED VERSION
-  if (loadingRate || !exchangeRate || exchangeRate === 0 || typeof exchangeRate !== 'number' || isNaN(exchangeRate)) {
+  // Loading state
+  if (loadingRate || !exchangeRate || exchangeRate === 0) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 to-gray-800 flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="w-12 h-12 animate-spin text-orange-500 mx-auto mb-4" />
-          <p className="text-gray-600">Fetching latest exchange rates...</p>
+          <div className="relative">
+            <div className="w-20 h-20 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-20 h-20 border-4 border-orange-500 border-b-transparent rounded-full animate-spin mx-auto mb-4 absolute top-0 left-1/2 transform -translate-x-1/2 opacity-50"></div>
+          </div>
+          <p className="text-white text-lg font-medium">Fetching latest exchange rates...</p>
+          <p className="text-gray-400 text-sm mt-2">Please wait a moment</p>
         </div>
       </div>
     );
   }
 
-  // Success State - Premium Receipt Screen
+  // Success State
   if (success && paymentRecord) {
     return (
-      <div className="min-h-screen bg-gray-50">
-        {/* Navigation */}
-        <nav className="bg-white border-b border-gray-200 sticky top-0 z-40">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex justify-between items-center h-16">
-              <div className="text-xl font-bold text-blue-600">DZD MARKETING</div>
-              
-              {/* Desktop Navigation */}
-              <div className="hidden md:flex space-x-8">
-                {navItems.map((item) => (
-                  <a key={item} href="#" className="text-sm text-gray-600 hover:text-blue-600">
-                    {item}
-                  </a>
-                ))}
-              </div>
-
-              {/* Mobile Menu Button */}
-              <button 
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2 rounded-lg hover:bg-gray-100"
-              >
-                <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Mobile Navigation */}
-            {mobileMenuOpen && (
-              <div className="md:hidden py-3 border-t border-gray-200">
-                {navItems.map((item) => (
-                  <a key={item} href="#" className="block py-2 text-sm text-gray-600 hover:text-blue-600">
-                    {item}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        </nav>
-
-        {/* Main Content */}
-        <main className="max-w-3xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-6 sm:py-8 md:py-12">
-          {/* Success Header */}
-          <div className="text-center mb-6 sm:mb-8">
-            <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 bg-green-100 rounded-full mb-3 sm:mb-4">
-              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-green-500 rounded-full flex items-center justify-center">
-                <CheckCircle className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
+      <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50">
+        <div className="max-w-2xl mx-auto px-4 py-12">
+          {/* Success Animation */}
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-24 h-24 bg-green-100 rounded-full mb-4 animate-bounce">
+              <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center">
+                <CheckCircle className="w-12 h-12 text-white" />
               </div>
             </div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 mb-2 px-2">
-              Payment Successful!
-            </h1>
-            <p className="text-sm sm:text-base text-gray-600 mb-3 px-3">
-              Your wallet has been credited with LKR {paymentRecord.lkrAmount.toFixed(2)}
-            </p>
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-green-50 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full">
-              <BadgeCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-600" />
-              <span className="text-xs sm:text-sm font-medium text-green-700">Transaction Confirmed</span>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Payment Successful! 🎉</h1>
+            <p className="text-gray-600">Your wallet has been credited with LKR {paymentRecord.lkrAmount.toFixed(2)}</p>
+            <div className="inline-block bg-green-100 px-4 py-2 rounded-full mt-4">
+              <span className="text-green-700 font-medium">Transaction Confirmed</span>
             </div>
           </div>
 
-          {/* Premium Receipt Card */}
-          <div className="bg-white rounded-lg sm:rounded-xl shadow-md sm:shadow-lg border border-gray-200 overflow-hidden mb-6 sm:mb-8">
-            {/* Receipt Header with Branding */}
-            <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-4 sm:px-5 md:px-6 py-4 sm:py-5">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-0">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-1.5 sm:gap-2">
-                    <Award className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span className="break-words">DZD-MARKETING</span>
-                  </h2>
-                  <p className="text-blue-100 text-xs sm:text-sm mt-0.5 sm:mt-1">Premium Digital Services</p>
-                </div>
-                <div className="bg-white/10 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg self-start sm:self-auto">
-                  <p className="text-[10px] sm:text-xs text-blue-200">Receipt #</p>
-                  <p className="text-xs sm:text-sm font-bold text-white break-all">RCP-{paymentRecord.transactionId.slice(-8)}</p>
+          {/* Receipt Card */}
+          <div className="bg-white rounded-2xl shadow-xl overflow-hidden mb-6">
+            <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
+              <div className="flex justify-between items-center">
+                <h2 className="text-xl font-bold text-white">DZD-MARKETING</h2>
+                <div className="bg-white/20 px-3 py-1 rounded-lg">
+                  <p className="text-xs text-blue-100">Receipt</p>
+                  <p className="text-sm font-bold text-white">RCP-{paymentRecord.transactionId.slice(-8)}</p>
                 </div>
               </div>
             </div>
 
-            {/* Receipt Body */}
-            <div className="p-4 sm:p-5 md:p-6">
-              {/* Date & Time */}
-              <div className="flex flex-col xs:flex-row xs:justify-between xs:items-center gap-2 xs:gap-0 text-xs sm:text-sm text-gray-500 mb-4 sm:mb-6 pb-3 sm:pb-4 border-b border-gray-100">
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span className="break-words">{new Date(paymentRecord.createdAt).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                  })}</span>
-                </div>
-                <span className="xs:text-right ml-5 xs:ml-0">{new Date(paymentRecord.createdAt).toLocaleTimeString()}</span>
+            <div className="p-6">
+              {/* Date */}
+              <div className="flex justify-between text-sm text-gray-500 mb-4 pb-4 border-b">
+                <span>{new Date(paymentRecord.createdAt).toLocaleDateString('en-US', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
+                })}</span>
+                <span>{new Date(paymentRecord.createdAt).toLocaleTimeString()}</span>
               </div>
 
-              {/* Customer Details - Premium Card */}
-              <div className="bg-gradient-to-br from-gray-50 to-gray-100/50 rounded-lg sm:rounded-xl p-4 sm:p-5 mb-4 sm:mb-6">
-                <h3 className="text-[10px] sm:text-xs font-semibold text-blue-600 uppercase tracking-wider mb-3 sm:mb-4 flex items-center gap-1.5 sm:gap-2">
-                  <Gem className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span>Customer Information</span>
-                </h3>
-                <div className="space-y-2.5 sm:space-y-3">
-                  <div className="flex items-start gap-2 sm:gap-3">
-                    <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10px] sm:text-xs text-gray-500">Email</p>
-                      <p className="text-xs sm:text-sm font-medium text-gray-900 break-all">{paymentRecord.email}</p>
-                    </div>
+              {/* Customer Info */}
+              <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                <h3 className="text-xs font-semibold text-blue-600 uppercase mb-3">Customer Information</h3>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-gray-400" />
+                    <span className="text-sm text-gray-600">{paymentRecord.email}</span>
                   </div>
-                  <div className="flex items-start gap-2 sm:gap-3">
-                    <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10px] sm:text-xs text-gray-500">WhatsApp</p>
-                      <p className="text-xs sm:text-sm font-medium text-gray-900 break-all">{paymentRecord.whatsapp}</p>
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-4 h-4 text-gray-400" />
+                    <span className="text-sm text-gray-600">{paymentRecord.whatsapp}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-gray-400" />
+                    <span className="text-sm text-gray-600">{paymentRecord.payerName}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Transaction ID - Premium Card */}
-              <div className="bg-gradient-to-br from-gray-50 to-gray-100/50 rounded-lg sm:rounded-xl p-4 sm:p-5 mb-4 sm:mb-6">
-                <h3 className="text-[10px] sm:text-xs font-semibold text-blue-600 uppercase tracking-wider mb-3 sm:mb-4 flex items-center gap-1.5 sm:gap-2">
-                  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span>Transaction Details</span>
-                </h3>
-                <div className="space-y-2.5 sm:space-y-3">
-                  <div className="flex flex-col xs:flex-row xs:items-center xs:justify-between gap-2 xs:gap-0">
-                    <span className="text-[10px] sm:text-xs text-gray-500">Transaction ID</span>
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      <code className="text-[10px] sm:text-xs bg-white px-2 py-1 rounded border border-gray-200 truncate max-w-[140px] xs:max-w-[180px] sm:max-w-none">
-                        {paymentRecord.transactionId.slice(0, 12)}...
-                      </code>
-                      <button
-                        onClick={() => copyToClipboard(paymentRecord.transactionId)}
-                        className="p-1.5 hover:bg-gray-200 rounded-lg transition-colors shrink-0"
-                      >
-                        {copied ? 
-                          <Check className="w-3 h-3 sm:w-4 sm:h-4 text-green-600" /> : 
-                          <Copy className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400" />
-                        }
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col xs:flex-row xs:items-center xs:justify-between gap-2 xs:gap-0">
-                    <span className="text-[10px] sm:text-xs text-gray-500">Payment Method</span>
-                    <span className="text-xs sm:text-sm font-medium text-gray-700 break-words">Credit/Debit Card</span>
-                  </div>
+              {/* Payment Summary */}
+              <div className="space-y-3">
+                <div className="flex justify-between py-2">
+                  <span className="text-gray-600">Amount in LKR</span>
+                  <span className="font-bold text-lg">LKR {paymentRecord.lkrAmount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between py-2 border-t">
+                  <span className="text-gray-600">Amount in USD</span>
+                  <span className="font-semibold">${paymentRecord.usdAmount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between py-2 border-t">
+                  <span className="text-gray-600">Exchange Rate</span>
+                  <span className="text-sm bg-blue-50 text-blue-600 px-2 py-1 rounded">
+                    1 USD = {(1/paymentRecord.exchangeRate).toFixed(2)} LKR
+                  </span>
+                </div>
+                <div className="flex justify-between py-3 border-t-2 border-dashed">
+                  <span className="font-bold text-gray-800">Total Paid</span>
+                  <span className="font-bold text-xl text-blue-600">LKR {paymentRecord.lkrAmount.toFixed(2)}</span>
                 </div>
               </div>
 
-              {/* Payment Summary - Premium Table */}
-              <div className="bg-gray-50 rounded-lg sm:rounded-xl p-4 sm:p-5">
-                <h3 className="text-[10px] sm:text-xs font-semibold text-blue-600 uppercase tracking-wider mb-3 sm:mb-4 flex items-center gap-1.5 sm:gap-2">
-                  <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span>Payment Summary</span>
-                </h3>
-                <div className="space-y-2 sm:space-y-3">
-                  <div className="flex justify-between items-center py-1.5 sm:py-2 border-b border-gray-200">
-                    <span className="text-xs sm:text-sm text-gray-600">Amount in LKR</span>
-                    <span className="text-base sm:text-lg font-bold text-gray-900">LKR {paymentRecord.lkrAmount.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-1.5 sm:py-2 border-b border-gray-200">
-                    <span className="text-xs sm:text-sm text-gray-600">Amount in USD</span>
-                    <span className="text-sm sm:text-base font-semibold text-gray-800">${paymentRecord.usdAmount.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-1.5 sm:py-2">
-                    <span className="text-xs sm:text-sm text-gray-600">Exchange Rate</span>
-                    <span className="text-[10px] sm:text-xs font-medium text-blue-600 bg-blue-50 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">
-                      1 USD = {(1/paymentRecord.exchangeRate).toFixed(2)} LKR
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center pt-2 sm:pt-3 mt-1 sm:mt-2 border-t-2 border-dashed border-gray-300">
-                    <span className="text-xs sm:text-sm font-semibold text-gray-700">Total Paid</span>
-                    <span className="text-lg sm:text-xl font-bold text-blue-600">LKR {paymentRecord.lkrAmount.toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer Note */}
-              <div className="mt-4 sm:mt-6 text-center">
-                <p className="text-[10px] sm:text-xs text-gray-400 px-2">
-                  This receipt will be sent to your email and WhatsApp
-                </p>
+              {/* Transaction ID */}
+              <div className="mt-4 p-3 bg-gray-50 rounded-lg flex items-center justify-between">
+                <code className="text-xs text-gray-600">ID: {paymentRecord.transactionId}</code>
+                <button
+                  onClick={() => copyToClipboard(paymentRecord.transactionId)}
+                  className="p-1 hover:bg-gray-200 rounded transition-colors"
+                >
+                  {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4 text-gray-400" />}
+                </button>
               </div>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col xs:flex-row gap-2 sm:gap-3 justify-center px-2">
+          <div className="flex gap-3">
             <button
-              onClick={generatePremiumPDFReceipt}
-              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-medium transition-colors shadow-md hover:shadow-lg w-full xs:w-auto"
+              onClick={generatePDFReceipt}
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
             >
-              <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span>Download PDF</span>
+              <Download className="w-4 h-4" />
+              Download Receipt
             </button>
             <button
               onClick={() => navigate('/dashboard/wallet')}
-              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-medium transition-colors w-full xs:w-auto"
+              className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
             >
-              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span>Go to Wallet</span>
+              <Wallet className="w-4 h-4" />
+              Go to Wallet
             </button>
           </div>
-        </main>
+        </div>
       </div>
     );
   }
 
-  // Checkout State
+  // Checkout Page
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Navigation with higher z-index */}
-      <nav className="bg-white border-b border-gray-200 sticky top-0 z-40">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      {/* Header */}
+      <header className="bg-white shadow-sm sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="text-xl font-bold text-blue-600">DZD MARKETING</div>
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => navigate(-1)}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5 text-gray-600" />
+              </button>
+              <h1 className="text-xl font-bold bg-gradient-to-r from-orange-500 to-blue-600 bg-clip-text text-transparent">
+                DZD MARKETING
+              </h1>
+            </div>
             
-            {/* Desktop Navigation */}
-            <div className="hidden md:flex space-x-8">
-              {navItems.map((item) => (
-                <a key={item} href="#" className="text-sm text-gray-600 hover:text-blue-600">
-                  {item}
-                </a>
-              ))}
+            {/* Trust Badge */}
+            <div className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-green-600" />
+              <span className="text-sm text-gray-600 hidden sm:inline">Secure Checkout</span>
             </div>
-
-            {/* Mobile Menu Button */}
-            <button 
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-lg hover:bg-gray-100"
-            >
-              <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
           </div>
-
-          {/* Mobile Navigation */}
-          {mobileMenuOpen && (
-            <div className="md:hidden py-3 border-t border-gray-200">
-              {navItems.map((item) => (
-                <a key={item} href="#" className="block py-2 text-sm text-gray-600 hover:text-blue-600">
-                  {item}
-                </a>
-              ))}
-            </div>
-          )}
         </div>
-      </nav>
+      </header>
 
       {/* Main Content */}
-      <main className="min-h-screen bg-white py-14 px-4">
-        <div className="max-w-7xl mx-auto">
-
-          {/* Transaction ID Display */}
-          <div className="text-center mb-4">
-            <p className="text-xs text-gray-400">
-              Transaction ID: <span className="font-mono font-medium">{transactionId || 'FT-9920-XPB-2024'}</span>
-            </p>
+      <main className="max-w-6xl mx-auto px-4 py-8">
+        {/* Progress Bar */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between max-w-md mx-auto">
+            <div className="flex items-center">
+              <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm">1</div>
+              <span className="ml-2 text-sm font-medium text-gray-900">Details</span>
+            </div>
+            <div className="w-12 h-0.5 bg-gray-300"></div>
+            <div className="flex items-center">
+              <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center text-gray-600 font-bold text-sm">2</div>
+              <span className="ml-2 text-sm font-medium text-gray-500">Payment</span>
+            </div>
+            <div className="w-12 h-0.5 bg-gray-300"></div>
+            <div className="flex items-center">
+              <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center text-gray-600 font-bold text-sm">3</div>
+              <span className="ml-2 text-sm font-medium text-gray-500">Confirm</span>
+            </div>
           </div>
+        </div>
 
-          {/* Section Heading */}
-          <div className="text-center mb-12">
-            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
-              Complete Your Payment
-            </h1>
-            <p className="text-gray-600 max-w-2xl mx-auto">
-              Secure checkout powered by PayPal with real-time exchange rates and instant confirmation
-            </p>
-            <div className="w-24 h-1 bg-gradient-to-r from-orange-500 to-blue-500 mx-auto mt-4 rounded-full"></div>
-          </div>
+        {/* Transaction ID */}
+        <div className="text-center mb-6">
+          <p className="text-xs text-gray-500">
+            Transaction ID: <span className="font-mono font-medium text-gray-700">{transactionId}</span>
+          </p>
+        </div>
 
-          {/* Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-
-            {/* ================= LEFT CARD ================= */}
-            <div className="relative rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-gray-800 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.4)] overflow-hidden">
-
-              {/* Soft Glow Aura */}
-              <div className="absolute -inset-1 bg-gradient-to-r from-orange-400/20 via-transparent to-blue-400/20 blur-2xl opacity-40 pointer-events-none" />
-
-              <div className="relative p-6 sm:p-8">
-
-                {/* Total Payable - WITH SAFE FORMATTING */}
-                <div className="mb-8">
-                  <p className="text-sm text-gray-400 mb-2">Total Payable Amount</p>
-                  <div className="flex flex-wrap items-end gap-2 sm:gap-3">
-                    <span className="text-3xl sm:text-4xl font-bold text-white">
-                      ${formatUsdAmount(usdAmount)}
-                    </span>
-                    <span className="text-base sm:text-lg text-gray-400 mb-1">USD</span>
-                  </div>
-                  <p className="text-orange-400 font-medium mt-2">
-                    LKR {lkrAmount?.toFixed(2) || '0.00'}
-                  </p>
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Left Column - Payment Form */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Amount Card */}
+            <div className="bg-white rounded-2xl shadow-lg p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-semibold text-gray-800">Payment Amount</h2>
+                <button
+                  onClick={handleRefreshRate}
+                  disabled={loadingRate}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition"
+                >
+                  <RefreshCw className={`w-4 h-4 text-gray-500 ${loadingRate ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+              
+              <div className="flex items-end gap-3 mb-4">
+                <span className="text-4xl font-bold text-gray-900">${usdAmount.toFixed(2)}</span>
+                <span className="text-gray-500 mb-1">USD</span>
+              </div>
+              
+              <div className="bg-blue-50 rounded-lg p-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-gray-600">Amount in LKR:</span>
+                  <span className="text-lg font-semibold text-blue-700">LKR {lkrAmount.toFixed(2)}</span>
                 </div>
-
-                {/* Exchange Info - WITH SAFE FORMATTING */}
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 sm:p-5 mb-8 backdrop-blur-md">
-                  <div className="flex justify-between items-center mb-4">
-                    <p className="text-xs uppercase tracking-widest text-gray-400">
-                      Exchange Information
-                    </p>
-                    <button
-                      onClick={handleRefreshRate}
-                      disabled={loadingRate}
-                      className="p-2 rounded-md hover:bg-white/10 transition"
-                    >
-                      <RefreshCw
-                        className={`w-4 h-4 text-gray-300 ${
-                          loadingRate ? "animate-spin" : ""
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:justify-between gap-3 sm:gap-0 text-sm">
-                    <div>
-                      <p className="text-gray-400">Base Currency</p>
-                      <p className="text-white font-medium">USD</p>
-                    </div>
-                    <div className="sm:text-right">
-                      <p className="text-gray-400">Current Rate</p>
-                      <p className="text-orange-400 font-medium">
-                        1USD = {formatExchangeRate(exchangeRate)} LKR
-                      </p>
-                    </div>
-                  </div>
+                <div className="flex justify-between items-center mt-2 text-sm">
+                  <span className="text-gray-500">Exchange Rate:</span>
+                  <span className="text-gray-700">1 USD = {(1/exchangeRate).toFixed(2)} LKR</span>
                 </div>
-
-                {/* SIMPLE CARD FIELDS FORM - This should now work */}
-                <div className="mb-8">
-                  <PayPalScriptProvider options={paypalOptions}>
-                    <PayPalCardFieldsProvider
-                      createOrder={createCardOrder}
-                      onApprove={onCardApprove}
-                      onError={(err) => {
-                        console.error('Card error:', err);
-                        setError('Payment failed. Please check your card details.');
-                      }}
-                    >
-                      <div className="bg-white/5 border border-white/10 rounded-xl p-4 mb-4">
-                        <PayPalCardFieldsForm />
-                      </div>
-                      
-                      <SubmitButton processing={processing} disabled={!agreeToTerms} />
-                    </PayPalCardFieldsProvider>
-                  </PayPalScriptProvider>
-                  
-                  {processing && (
-                    <div className="flex items-center justify-center gap-2 mt-3 text-orange-400">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span className="text-sm font-medium">Processing Secure Payment...</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Error Message */}
-                {error && (
-                  <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-3">
-                    <XCircle className="w-5 h-5 text-red-400 shrink-0" />
-                    <p className="text-sm text-red-400">{error}</p>
-                  </div>
-                )}
-
-                {/* Security - Fixed Mobile Layout */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-0 sm:flex sm:justify-between text-xs text-gray-400 border-t border-white/10 pt-6">
-                  <div className="flex items-center gap-2">
-                    <Shield className="w-4 h-4 shrink-0" />
-                    <span className="truncate">SSL</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Fingerprint className="w-4 h-4 shrink-0" />
-                    <span className="truncate">BIOMETRIC</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Zap className="w-4 h-4 shrink-0" />
-                    <span className="truncate">SECUREPAY</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-medium bg-white/10 px-2 py-1 rounded-full">PCI-DSS</span>
-                  </div>
-                </div>
-
-                {/* Live Rate Indicator */}
-                <div className="flex items-center gap-2 mt-4">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span className="text-xs text-green-400">Live Rate</span>
-                  <span className="text-xs text-gray-500 ml-auto">
-                    {new Date().toLocaleTimeString()}
-                  </span>
-                </div>
-
+                <p className="text-xs text-gray-400 mt-2 flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  Live rate updated {new Date().toLocaleTimeString()}
+                </p>
               </div>
             </div>
 
-            {/* ================= RIGHT CARD ================= */}
-            <div className="relative rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-gray-800 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.4)] overflow-hidden">
-
-              <div className="absolute -inset-1 bg-gradient-to-r from-blue-400/20 via-transparent to-orange-400/20 blur-2xl opacity-40 pointer-events-none" />
-
-              <div className="relative p-6 sm:p-8">
-
-                <div className="mb-8">
-                  <h2 className="text-xl font-semibold text-white">
-                    Checkout Details
-                  </h2>
-                  <p className="text-sm text-gray-400 mt-2">
-                    Please provide your contact information to finalize the transaction.
-                  </p>
-                </div>
-
-                {/* Email */}
-                <div className="mb-6">
-                  <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
-                    Email Address
-                  </label>
+            {/* Contact Information */}
+            <div className="bg-white rounded-2xl shadow-lg p-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Contact Information</h2>
+              
+              {/* Email */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Email Address <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-400/20 transition"
+                    placeholder="you@example.com"
+                    className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                      errors.email ? 'border-red-500' : 'border-gray-300'
+                    }`}
                   />
-                  {errors.email && (
-                    <p className="text-xs text-red-400 mt-2 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
-                      {errors.email}
-                    </p>
-                  )}
                 </div>
+                {errors.email && (
+                  <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" />
+                    {errors.email}
+                  </p>
+                )}
+              </div>
 
-                {/* WhatsApp */}
-                <div className="mb-6">
-                  <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
-                    WhatsApp Number
-                  </label>
+              {/* WhatsApp */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  WhatsApp Number <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
                     type="tel"
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
-                    placeholder="+94 XX XXX XXXX"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-400/20 transition"
+                    placeholder="077 XXX XXXX"
+                    className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                      errors.whatsapp ? 'border-red-500' : 'border-gray-300'
+                    }`}
                   />
-                  {errors.whatsapp && (
-                    <p className="text-xs text-red-400 mt-2 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
-                      {errors.whatsapp}
-                    </p>
-                  )}
-                  <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
-                    <Smartphone className="w-3 h-3" />
-                    Sri Lanka format: +94 76 123 4567
-                  </p>
                 </div>
-
-                {/* Terms */}
-                <div className="mb-6">
-                  <label className="flex items-start gap-3 text-sm text-gray-400">
-                    <input
-                      type="checkbox"
-                      checked={agreeToTerms}
-                      onChange={(e) => setAgreeToTerms(e.target.checked)}
-                      className="mt-1 accent-orange-500"
-                    />
-                    <span>
-                      I agree to the{" "}
-                      <span className="text-orange-400 hover:underline cursor-pointer">
-                        Terms of Service
-                      </span>{" "}
-                      and{" "}
-                      <span className="text-orange-400 hover:underline cursor-pointer">
-                        Privacy Policy
-                      </span>
-                    </span>
-                  </label>
-                  {errors.terms && (
-                    <p className="text-xs text-red-400 mt-2 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
-                      {errors.terms}
-                    </p>
-                  )}
-                </div>
-
-                {/* Transaction ID */}
-                <div className="text-center mt-8 pt-6 border-t border-white/10">
-                  <p className="text-xs text-gray-500">
-                    TRANSACTION ID: {transactionId}
+                {errors.whatsapp && (
+                  <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" />
+                    {errors.whatsapp}
                   </p>
-                  <p className="text-xs text-gray-600 mt-2">
-                    Authorized Payment Gateway Partner
-                  </p>
-                </div>
-
+                )}
+                <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                  <Smartphone className="w-3 h-3" />
+                  Sri Lanka format: 077 123 4567
+                </p>
               </div>
             </div>
 
-          </div>
+            {/* Card Payment Section */}
+            <div className="bg-white rounded-2xl shadow-lg p-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-blue-600" />
+                Card Details
+              </h2>
 
-          {/* ================= CUSTOM FOOTER NOTE ================= */}
-          <div className="mt-16 text-center">
-            <div className="inline-block bg-gray-50 border border-gray-200 rounded-full px-6 py-3 shadow-sm">
-              <p className="text-sm text-gray-600">
-                🔒 Secure payments powered by trusted gateway partners.  
-                Your transaction is encrypted and protected at every step.
-              </p>
+              <PayPalScriptProvider options={paypalOptions}>
+                <PayPalHostedFieldsProvider
+                  createOrder={createCardOrder}
+                  onApprove={onCardApprove}
+                  onError={(err) => {
+                    console.error('Payment error:', err);
+                    setError('Payment failed. Please check your card details.');
+                    setProcessing(false);
+                  }}
+                >
+                  {/* Cardholder Name */}
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Cardholder Name <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="cardholder-name"
+                      type="text"
+                      value={cardholderName}
+                      onChange={(e) => setCardholderName(e.target.value)}
+                      placeholder="Name as shown on card"
+                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                        errors.cardholderName ? 'border-red-500' : 'border-gray-300'
+                      }`}
+                    />
+                    {errors.cardholderName && (
+                      <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" />
+                        {errors.cardholderName}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Card Number */}
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Card Number <span className="text-red-500">*</span>
+                    </label>
+                    <div 
+                      id="card-number"
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent bg-white"
+                      style={{ height: '50px' }}
+                    ></div>
+                  </div>
+
+                  {/* Expiry and CVV */}
+                  <div className="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Expiry Date <span className="text-red-500">*</span>
+                      </label>
+                      <div 
+                        id="expiration-date"
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent bg-white"
+                        style={{ height: '50px' }}
+                      ></div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        CVV <span className="text-red-500">*</span>
+                      </label>
+                      <div 
+                        id="cvv"
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent bg-white"
+                        style={{ height: '50px' }}
+                      ></div>
+                    </div>
+                  </div>
+
+                  {/* Accepted Cards */}
+                  <div className="flex items-center gap-2 mb-4">
+                    <img src="https://raw.githubusercontent.com/danielmonettelli/paypal-card-fields/master/src/assets/visa.png" alt="Visa" className="h-6" />
+                    <img src="https://raw.githubusercontent.com/danielmonettelli/paypal-card-fields/master/src/assets/mastercard.png" alt="Mastercard" className="h-6" />
+                    <img src="https://raw.githubusercontent.com/danielmonettelli/paypal-card-fields/master/src/assets/amex.png" alt="Amex" className="h-6" />
+                    <img src="https://raw.githubusercontent.com/danielmonettelli/paypal-card-fields/master/src/assets/discover.png" alt="Discover" className="h-6" />
+                  </div>
+
+                  {/* Terms Checkbox */}
+                  <div className="mb-4">
+                    <label className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={agreeToTerms}
+                        onChange={(e) => setAgreeToTerms(e.target.checked)}
+                        className="mt-1"
+                      />
+                      <span className="text-sm text-gray-600">
+                        I agree to the <a href="#" className="text-blue-600 hover:underline">Terms of Service</a> and <a href="#" className="text-blue-600 hover:underline">Privacy Policy</a>
+                      </span>
+                    </label>
+                    {errors.terms && (
+                      <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" />
+                        {errors.terms}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Save Info Checkbox */}
+                  <div className="mb-6">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={saveInfo}
+                        onChange={(e) => setSaveInfo(e.target.checked)}
+                      />
+                      <span className="text-sm text-gray-600">Save my info for faster checkout next time</span>
+                    </label>
+                  </div>
+
+                  {/* Submit Button */}
+                  <SubmitPayment processing={processing} disabled={!agreeToTerms} />
+                </PayPalHostedFieldsProvider>
+              </PayPalScriptProvider>
+
+              {/* Error Message */}
+              {error && (
+                <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3">
+                  <XCircle className="w-5 h-5 text-red-500 shrink-0" />
+                  <p className="text-sm text-red-600">{error}</p>
+                </div>
+              )}
+
+              {/* Processing State */}
+              {processing && (
+                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                    <div>
+                      <p className="text-sm font-medium text-blue-700">Processing your payment...</p>
+                      <p className="text-xs text-blue-600 mt-1">Please don't close this window</p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-
-            <p className="text-xs text-gray-400 mt-4">
-              © {new Date().getFullYear()} DZD-MARKETING. All rights reserved.
-            </p>
           </div>
 
+          {/* Right Column - Order Summary */}
+          <div className="lg:col-span-1">
+            <div className="bg-white rounded-2xl shadow-lg p-6 sticky top-24">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Order Summary</h2>
+              
+              {/* Summary Items */}
+              <div className="space-y-3 mb-4 pb-4 border-b">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Amount (LKR)</span>
+                  <span className="font-medium">LKR {lkrAmount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Amount (USD)</span>
+                  <span className="font-medium">${usdAmount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Exchange Rate</span>
+                  <span className="text-blue-600 font-medium">1 USD = {(1/exchangeRate).toFixed(2)} LKR</span>
+                </div>
+              </div>
+
+              {/* Total */}
+              <div className="flex justify-between items-center mb-6">
+                <span className="font-semibold text-gray-800">Total to Pay</span>
+                <span className="text-2xl font-bold text-blue-600">${usdAmount.toFixed(2)}</span>
+              </div>
+
+              {/* Security Badges */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Shield className="w-4 h-4 text-green-600" />
+                  <span>256-bit SSL Encryption</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Lock className="w-4 h-4 text-green-600" />
+                  <span>PCI-DSS Compliant</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Fingerprint className="w-4 h-4 text-green-600" />
+                  <span>Secure Transaction</span>
+                </div>
+              </div>
+
+              {/* Trust Badge */}
+              <div className="mt-6 p-4 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 text-center">
+                  🔒 Your payment information is encrypted and secure. We never store your full card details.
+                </p>
+              </div>
+
+              {/* Need Help */}
+              <div className="mt-4 text-center">
+                <button className="text-sm text-blue-600 hover:underline flex items-center justify-center gap-1 mx-auto">
+                  <HelpCircle className="w-4 h-4" />
+                  Need help? Contact Support
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
+
+        {/* Footer */}
+        <footer className="mt-12 text-center">
+          <p className="text-xs text-gray-500">
+            © {new Date().getFullYear()} DZD-MARKETING. All rights reserved.
+          </p>
+          <div className="flex justify-center gap-4 mt-2 text-xs text-gray-400">
+            <a href="#" className="hover:text-gray-600">Privacy</a>
+            <a href="#" className="hover:text-gray-600">Terms</a>
+            <a href="#" className="hover:text-gray-600">Refunds</a>
+            <a href="#" className="hover:text-gray-600">Contact</a>
+          </div>
+        </footer>
       </main>
     </div>
   );
