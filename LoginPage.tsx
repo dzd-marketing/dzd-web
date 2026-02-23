@@ -22,18 +22,26 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const loadSiteKey = async () => {
-      try {
-        const config = await loadPublicConfig();
-        setSiteKey(config.CLOUDFLARE_TURNSTILE_SITE_KEY);
-      } catch (error) {
-        console.error('Failed to load Turnstile site key:', error);
-        setError('Failed to load security configuration');
-      }
-    };
-    loadSiteKey();
-  }, []);
+useEffect(() => {
+  const loadSiteKey = async () => {
+    try {
+      setConfigLoading(true);
+      const config = await loadPublicConfig();
+      
+      // 👈 ADD THIS CONSOLE LOG
+      console.log('Config loaded:', config);
+      console.log('Site key from config:', config.CLOUDFLARE_TURNSTILE_SITE_KEY);
+      
+      setSiteKey(config.CLOUDFLARE_TURNSTILE_SITE_KEY || '');
+    } catch (error) {
+      console.error('Failed to load Turnstile site key:', error);
+      setError('Failed to load security configuration');
+    } finally {
+      setConfigLoading(false);
+    }
+  };
+  loadSiteKey();
+}, []);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
