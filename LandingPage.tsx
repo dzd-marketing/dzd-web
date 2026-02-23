@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import Footer from './Footer';
 import { auth } from './firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 
 const RevealSection: React.FC<{ children: React.ReactNode, className?: string }> = ({ children, className = "" }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -81,7 +82,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
 
   // Check auth state
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUser(user);
     });
     return () => unsubscribe();

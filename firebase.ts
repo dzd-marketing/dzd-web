@@ -12,126 +12,41 @@ import {
   doc,
   updateDoc,
   deleteDoc,
-  Timestamp,
-  getDoc 
+  Timestamp 
 } from "firebase/firestore";
 
-import { loadFirebaseConfig } from './lib/config';
-
-const firebasePromise = (async () => {
-  const config = await loadFirebaseConfig();
-  
-  const firebaseConfig = {
-    apiKey: config.FIREBASE_API_KEY,
-    authDomain: config.FIREBASE_AUTH_DOMAIN,
-    projectId: config.FIREBASE_PROJECT_ID,
-    storageBucket: config.FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: config.FIREBASE_MESSAGING_SENDER_ID,
-    appId: config.FIREBASE_APP_ID,
-    measurementId: config.FIREBASE_MEASUREMENT_ID
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
-  
-  return { app, auth, db };
-})();
-
-// Create proxy objects that will forward calls once initialized
-const createAuthProxy = () => {
-  const proxy = new Proxy({}, {
-    get(target, prop) {
-      // For onAuthStateChanged, we need to handle it specially
-      if (prop === 'onAuthStateChanged') {
-        return (callback: (user: any) => void) => {
-          // Set up the listener once Firebase is initialized
-          let unsubscribe: (() => void) | null = null;
-          
-          firebasePromise.then(({ auth }) => {
-            unsubscribe = auth.onAuthStateChanged(callback);
-          });
-          
-          // Return a function that will unsubscribe once initialized
-          return () => {
-            if (unsubscribe) {
-              unsubscribe();
-            }
-          };
-        };
-      }
-      
-      // For other methods, return a function that returns a promise
-      return (...args: any[]) => {
-        return firebasePromise.then(({ auth }) => {
-          return auth[prop](...args);
-        });
-      };
-    }
-  });
-  return proxy;
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
 };
 
-// Update the createDbProxy function in firebase.ts
-const createDbProxy = () => {
-  const proxy = new Proxy({}, {
-    get(target, prop) {
-      // Handle doc() method specially
-      if (prop === 'doc') {
-        return (...args: any[]) => {
-          return firebasePromise.then(({ db }) => {
-            return db.doc(...args);
-          });
-        };
-      }
-      
-      // Handle collection() method
-      if (prop === 'collection') {
-        return (...args: any[]) => {
-          return firebasePromise.then(({ db }) => {
-            return db.collection(...args);
-          });
-        };
-      }
-      
-      // For all other methods
-      return (...args: any[]) => {
-        return firebasePromise.then(({ db }) => {
-          return db[prop](...args);
-        });
-      };
-    }
-  });
-  return proxy;
-};
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
 
-// Export proxy objects that work immediately
-export const auth = createAuthProxy();
-export const db = createDbProxy();
-export let app: any = null;
+// Initialize Services
+export const auth = getAuth(app);
+export const db = getFirestore(app);
 
-// Also set real values when ready for internal use
-firebasePromise.then((result) => {
-  app = result.app;
-  console.log('🔥 Firebase initialized');
-});
+// ============================================
+// FIRESTORE ORDERS HELPER FUNCTIONS
+// ============================================
 
-// Collection reference - use a function that waits
-export const getOrdersCollection = async () => {
-  const { db } = await firebasePromise;
-  return collection(db, 'orders');
-};
+// Collection reference
+export const ordersCollection = collection(db, 'orders');
 
 /**
- * Save a new order to Firestore
+ * Save a new order to Firestore after successful API order placement
  */
 export const saveOrderToFirestore = async (userId: string, orderData: any) => {
-  const { db } = await firebasePromise;
   try {
-    const ordersRef = collection(db, 'orders');
     const orderPayload = {
       userId: userId,
-      orderId: orderData.orderId,
+      orderId: orderData.orderId,           // from SMM API
       serviceId: orderData.serviceId,
       serviceName: orderData.serviceName,
       link: orderData.link,
@@ -146,7 +61,7 @@ export const saveOrderToFirestore = async (userId: string, orderData: any) => {
       updatedAt: serverTimestamp()
     };
 
-    const docRef = await addDoc(ordersRef, orderPayload);
+    const docRef = await addDoc(ordersCollection, orderPayload);
     return { id: docRef.id, ...orderPayload };
   } catch (error) {
     console.error("Error saving order to Firestore:", error);
@@ -158,11 +73,9 @@ export const saveOrderToFirestore = async (userId: string, orderData: any) => {
  * Get all orders for a specific user
  */
 export const getUserOrders = async (userId: string) => {
-  const { db } = await firebasePromise;
   try {
-    const ordersRef = collection(db, 'orders');
     const q = query(
-      ordersRef,
+      ordersCollection,
       where('userId', '==', userId),
       orderBy('createdAt', 'desc')
     );
@@ -174,6 +87,7 @@ export const getUserOrders = async (userId: string) => {
       orders.push({
         id: doc.id,
         ...doc.data(),
+        // Convert Firestore timestamps to ISO strings for easy display
         createdAt: doc.data().createdAt?.toDate?.().toISOString() || null,
         updatedAt: doc.data().updatedAt?.toDate?.().toISOString() || null
       });
@@ -187,10 +101,9 @@ export const getUserOrders = async (userId: string) => {
 };
 
 /**
- * Update an order's status
+ * Update an order's status from SMM API response
  */
 export const updateOrderStatus = async (orderDocId: string, statusData: any) => {
-  const { db } = await firebasePromise;
   try {
     const orderRef = doc(db, 'orders', orderDocId);
     await updateDoc(orderRef, {
@@ -209,10 +122,9 @@ export const updateOrderStatus = async (orderDocId: string, statusData: any) => 
 };
 
 /**
- * Delete an order
+ * Delete an order (if needed - refund/cancel scenario)
  */
 export const deleteOrder = async (orderDocId: string) => {
-  const { db } = await firebasePromise;
   try {
     const orderRef = doc(db, 'orders', orderDocId);
     await deleteDoc(orderRef);
@@ -227,7 +139,6 @@ export const deleteOrder = async (orderDocId: string) => {
  * Get a single order by Firestore document ID
  */
 export const getOrderById = async (orderDocId: string) => {
-  const { db } = await firebasePromise;
   try {
     const orderRef = doc(db, 'orders', orderDocId);
     const orderSnap = await getDoc(orderRef);
@@ -248,14 +159,12 @@ export const getOrderById = async (orderDocId: string) => {
 };
 
 /**
- * Get orders by status
+ * Get orders by status (for filtering)
  */
 export const getUserOrdersByStatus = async (userId: string, status: string) => {
-  const { db } = await firebasePromise;
   try {
-    const ordersRef = collection(db, 'orders');
     const q = query(
-      ordersRef,
+      ordersCollection,
       where('userId', '==', userId),
       where('status', '==', status),
       orderBy('createdAt', 'desc')
@@ -284,8 +193,8 @@ export const getUserOrdersByStatus = async (userId: string, status: string) => {
  * Batch update multiple orders statuses
  */
 export const batchUpdateOrderStatuses = async (updates: { orderDocId: string, statusData: any }[]) => {
-  await firebasePromise;
   try {
+    // Using Promise.all for parallel updates
     const updatePromises = updates.map(update => 
       updateOrderStatus(update.orderDocId, update.statusData)
     );

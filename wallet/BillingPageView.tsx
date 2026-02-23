@@ -11,14 +11,14 @@ import emailjs from '@emailjs/browser';
 import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
 
 // Separate URLs for different workers
-const BILLING_API_URL = import.meta.env.VITE_BILLING_API_URL;
-const PAYPAL_WORKER_URL = import.meta.env.VITE_PAYPAL_WORKER_URL;
+const BILLING_API_URL = import.meta.env.VITE_BILLING_API_URL || 'https://dzd-billing-api.sitewasd2026.workers.dev';
+const PAYPAL_WORKER_URL = import.meta.env.VITE_PAYPAL_WORKER_URL || 'https://test-paypal.sitewasd2026.workers.dev';
 
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
 const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL;
-const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
+const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || 'sb'; // Sandbox default
 
 // Exchange rate (you can fetch this dynamically)
 const LKR_TO_USD_RATE = 310; // 1 USD = 310 LKR

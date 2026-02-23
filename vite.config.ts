@@ -18,9 +18,6 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
-      },
-      build: {
-        target: 'es2022' // ✅ Add this line for top-level await support
       }
     };
 });

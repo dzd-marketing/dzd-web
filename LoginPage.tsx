@@ -4,7 +4,6 @@ import { Lock, User, Eye, EyeOff, X, Check, Loader2, Zap, Shield } from 'lucide-
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
-import Turnstile from 'react-turnstile';
 
 export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLogin: (u: any) => void, onClose: () => void, onSwitchToSignup: () => void }) {
   const [email, setEmail] = useState('');
@@ -13,13 +12,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaError, setCaptchaError] = useState(false);
-  const turnstileRef = useRef(null);
   const navigate = useNavigate();
-
-  // Get site key from environment variables
-  const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -31,57 +24,21 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     setSuccess(true);
     setError('');
     onLogin(userData); // Update parent component state
-
+    
     setTimeout(() => {
       onClose(); // Close login modal
       navigate('/dashboard'); // ✅ Redirect to dashboard
     }, 1500);
   };
 
-  const verifyCaptcha = async (token: string) => {
-    try {
-      // You'll need to create a backend endpoint to verify the token
-      const response = await fetch('/api/verify-captcha', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ token }),
-      });
-
-      const data = await response.json();
-      return data.success;
-    } catch (error) {
-      console.error('Captcha verification failed:', error);
-      return false;
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Validate captcha
-    if (!captchaToken) {
-      setError('Please complete the security check');
-      setCaptchaError(true);
-      return;
-    }
-
+    
     setLoading(true);
     setError('');
-
+    
     try {
-      // First verify the captcha with your backend
-      const isValidCaptcha = await verifyCaptcha(captchaToken);
-
-      if (!isValidCaptcha) {
-        setError('Security check failed. Please try again.');
-        setCaptchaToken(null);
-        setLoading(false);
-        return;
-      }
-
-      // Proceed with authentication
+      // Proceed with authentication directly without CAPTCHA
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
       handleAuthSuccess({ 
@@ -92,32 +49,14 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     } catch (err: any) {
       setError(err.message.includes('auth/invalid-credential') ? 'Invalid email address or password. please check and try again!' : err.message);
       setLoading(false);
-      // Reset captcha on failure
-      setCaptchaToken(null);
     }
   };
 
   const handleGoogleLogin = async () => {
-    // Google login might also need captcha verification
-    if (!captchaToken) {
-      setError('Please complete the security check');
-      setCaptchaError(true);
-      return;
-    }
-
     setLoading(true);
     setError('');
-
+    
     try {
-      const isValidCaptcha = await verifyCaptcha(captchaToken);
-
-      if (!isValidCaptcha) {
-        setError('Security check failed. Please try again.');
-        setCaptchaToken(null);
-        setLoading(false);
-        return;
-      }
-
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
@@ -130,7 +69,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     } catch (err: any) {
       setError(err.message);
       setLoading(false);
-      setCaptchaToken(null);
     }
   };
 
@@ -139,28 +77,13 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     navigate('/forgot');
   };
 
-  const onCaptchaVerify = (token: string) => {
-    setCaptchaToken(token);
-    setCaptchaError(false);
-    setError('');
-  };
-
-  const onCaptchaExpire = () => {
-    setCaptchaToken(null);
-  };
-
-  const onCaptchaError = () => {
-    setCaptchaError(true);
-    setError('Security check failed. Please try again.');
-  };
-
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-md animate-fade-in overflow-hidden">
       {/* Background Overlay Click to Close */}
       <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
-
+      
       <div className="relative w-full h-full sm:h-auto sm:max-w-5xl bg-[#020617] sm:rounded-[2.5rem] overflow-y-auto sm:overflow-hidden shadow-[0_48px_100px_-12px_rgba(0,0,0,1)] animate-scale-in border border-white/10">
-
+        
         {/* Premium Success Overlay */}
         {success && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-2xl animate-fade-in">
@@ -206,7 +129,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
                   DzD <span className="text-blue-500">Marketing</span>
                 </span>
               </div>
-
+              
               <h1 className="text-4xl xl:text-5xl font-black text-white leading-[1.1] mb-10 xl:mb-12 tracking-tighter">
                 Secure <br />Access<br />
                 <span className="text-blue-500">Authorized.</span>
@@ -316,18 +239,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
                   </div>
                 </div>
 
-                {/* Cloudflare Turnstile CAPTCHA */}
-<div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
-  <Turnstile
-    ref={turnstileRef}
-    sitekey={siteKey}
-    onVerify={onCaptchaVerify}
-    onExpire={onCaptchaExpire}
-    onError={onCaptchaError}
-    theme="dark"
-    className="scale-90 sm:scale-100"
-  />
-</div>
+                {/* Cloudflare Turnstile CAPTCHA - REMOVED */}
 
                 <button
                   type="submit"
@@ -367,7 +279,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
                 </svg>
                 Sign in with Google
               </button>
-
+              
               <p className="mt-8 lg:mt-10 text-center text-slate-600 font-bold text-[10px] lg:text-[11px] uppercase tracking-widest pb-4 lg:pb-0">
                 Don't have an account?{' '}
                 <button

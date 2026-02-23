@@ -21,8 +21,7 @@ import {
   Instagram,
   Youtube,
   ChevronRight,
-  LifeBuoy,
-  MessageCircle
+  LifeBuoy
 } from 'lucide-react';
 import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
