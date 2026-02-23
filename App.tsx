@@ -154,51 +154,53 @@ export default function App() {
     }
   }, [showLogin, showSignup]);
 
-  //----------------------start dev block----------------------
-  {/* thawakalikawa athhituwana ladi 
-  useEffect(() => {
-    const handleContextMenu = (e: MouseEvent) => e.preventDefault();
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === 'F12' ||
-        (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
-        (e.ctrlKey && e.key === 'U')
-      ) {
-        e.preventDefault();
-      }
-    };
+   //----------------------start dev block----------------------
+// useEffect(() => {
+//   const handleContextMenu = (e: MouseEvent) => e.preventDefault();
+//   const handleKeyDown = (e: KeyboardEvent) => {
+//     if (
+//       e.key === 'F12' ||
+//       (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+//       (e.ctrlKey && e.key === 'U')
+//     ) {
+//       e.preventDefault();
+//     }
+//   };
 
-    const antiDebug = setInterval(() => {
-      (function() {
-        (function a() {
-          try {
-            (function b(i) {
-              if (("" + i / i).length !== 1 || i % 20 === 0) {
-                (function() {}).constructor("debugger")();
-              } else {
-                debugger;
-              }
-              b(++i);
-            })(0);
-          } catch (e) {
-            setTimeout(a, 5000);
-          }
-        })();
-      })();
-    }, 1000);
+//   const showBlockedImage = () => {
+//     if (document.body.id !== 'blocked-screen') {
+//       document.body.id = 'blocked-screen';
+//       document.body.innerHTML = `
+//         <div style="background:#000; height:100vh; width:100vw; display:flex; align-items:center; justify-content:center; position:fixed; top:0; left:0; z-index:9999999;">
+//           <img src="https://raw.githubusercontent.com/Akashkavindu/MINI-BOT-SOURCE/refs/heads/main/middle-finger.jpg" style="width:100%; height:100%; object-fit:contain;" />
+//         </div>
+//       `;
+//     }
+//   };
 
-    document.addEventListener('contextmenu', handleContextMenu);
-    document.addEventListener('keydown', handleKeyDown);
+//   const checkDevTools = () => {
+//     const startTime = performance.now();
+//     debugger; 
+    
+//     const endTime = performance.now();
+    
+//     if (endTime - startTime > 100) {
+//       showBlockedImage();
+//     }
+//   };
 
-    return () => {
-      document.removeEventListener('contextmenu', handleContextMenu);
-      document.removeEventListener('keydown', handleKeyDown);
-      clearInterval(antiDebug);
-    };
-  }, []);
+//   const interval = setInterval(checkDevTools, 1000);
 
+//   document.addEventListener('contextmenu', handleContextMenu);
+//   document.addEventListener('keydown', handleKeyDown);
+
+//   return () => {
+//     document.removeEventListener('contextmenu', handleContextMenu);
+//     document.removeEventListener('keydown', handleKeyDown);
+//     clearInterval(interval);
+//   };
+// }, []);
   //----------------------end dev block----------------------
-   */}
 
   const toggleTheme = () => {
     const newTheme = theme === 'dark' ? 'light' : 'dark';
