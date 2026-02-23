@@ -11,7 +11,7 @@ const CookieBanner: React.FC = () => {
   const [isVisible, setIsVisible] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [settings, setSettings] = useState<CookieSettings>({
-    necessary: true, // Always true and disabled
+    necessary: true,
     functional: false,
     analytics: false,
     marketing: false
@@ -19,10 +19,8 @@ const CookieBanner: React.FC = () => {
   const [isClosing, setIsClosing] = useState(false);
 
   useEffect(() => {
-    // Check if user has already made cookie choices
     const cookieConsent = localStorage.getItem('cookie_consent');
     if (!cookieConsent) {
-      // Show banner after 1 second
       const timer = setTimeout(() => setIsVisible(true), 1000);
       return () => clearTimeout(timer);
     } else {
@@ -54,16 +52,6 @@ const CookieBanner: React.FC = () => {
     localStorage.setItem('cookie_consent', JSON.stringify(settingsToSave));
     setIsClosing(true);
     
-    // Apply cookie settings
-    if (settingsToSave.analytics) {
-      // Initialize analytics
-      console.log('Analytics enabled');
-    }
-    if (settingsToSave.marketing) {
-      // Initialize marketing cookies
-      console.log('Marketing enabled');
-    }
-    
     setTimeout(() => {
       setIsVisible(false);
       setIsClosing(false);
@@ -83,7 +71,7 @@ const CookieBanner: React.FC = () => {
   };
 
   const toggleSetting = (key: keyof CookieSettings) => {
-    if (key === 'necessary') return; // Can't toggle necessary
+    if (key === 'necessary') return;
     setSettings(prev => ({
       ...prev,
       [key]: !prev[key]
@@ -136,12 +124,16 @@ const CookieBanner: React.FC = () => {
           backdrop-filter: blur(10px);
           border-top: 1px solid rgba(0, 0, 0, 0.1);
           box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.1);
-          padding: 20px;
+          padding: 16px;
+          max-height: 90vh;
+          overflow-y: auto;
         }
         
         @media (min-width: 768px) {
           .cookie-banner-container {
             padding: 24px 32px;
+            max-height: none;
+            overflow-y: visible;
           }
         }
         
@@ -159,7 +151,7 @@ const CookieBanner: React.FC = () => {
         .cookie-main {
           display: flex;
           flex-direction: column;
-          gap: 20px;
+          gap: 16px;
         }
         
         @media (min-width: 768px) {
@@ -167,6 +159,7 @@ const CookieBanner: React.FC = () => {
             flex-direction: row;
             align-items: center;
             justify-content: space-between;
+            gap: 20px;
           }
         }
         
@@ -175,13 +168,13 @@ const CookieBanner: React.FC = () => {
         }
         
         .cookie-title {
-          font-size: 16px;
+          font-size: 15px;
           font-weight: 700;
           color: #1e293b;
-          margin-bottom: 8px;
+          margin-bottom: 6px;
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 6px;
           letter-spacing: -0.02em;
         }
         
@@ -190,10 +183,15 @@ const CookieBanner: React.FC = () => {
         }
         
         .cookie-description {
-          font-size: 14px;
+          font-size: 13px;
           color: #64748b;
           line-height: 1.5;
-          max-width: 800px;
+        }
+        
+        @media (min-width: 768px) {
+          .cookie-description {
+            font-size: 14px;
+          }
         }
         
         .dark .cookie-description {
@@ -206,29 +204,48 @@ const CookieBanner: React.FC = () => {
           font-weight: 500;
           border-bottom: 1px dotted #2563eb;
           cursor: pointer;
-        }
-        
-        .cookie-link:hover {
-          color: #1d4ed8;
-          border-bottom-style: solid;
+          display: inline-block;
         }
         
         .cookie-actions {
           display: flex;
           flex-wrap: wrap;
-          gap: 12px;
+          gap: 8px;
           align-items: center;
+          width: 100%;
+        }
+        
+        @media (min-width: 480px) {
+          .cookie-actions {
+            width: auto;
+            flex-wrap: nowrap;
+          }
         }
         
         .cookie-btn {
-          padding: 12px 24px;
+          padding: 10px 16px;
           border-radius: 50px;
-          font-size: 14px;
+          font-size: 13px;
           font-weight: 600;
           cursor: pointer;
           transition: all 0.3s;
           border: none;
           white-space: nowrap;
+          flex: 1;
+        }
+        
+        @media (min-width: 480px) {
+          .cookie-btn {
+            flex: 0 1 auto;
+            padding: 10px 20px;
+          }
+        }
+        
+        @media (min-width: 768px) {
+          .cookie-btn {
+            padding: 12px 24px;
+            font-size: 14px;
+          }
         }
         
         .cookie-btn-primary {
@@ -237,9 +254,8 @@ const CookieBanner: React.FC = () => {
           box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
         }
         
-        .cookie-btn-primary:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+        .cookie-btn-primary:active {
+          transform: scale(0.98);
         }
         
         .cookie-btn-secondary {
@@ -253,35 +269,32 @@ const CookieBanner: React.FC = () => {
           border-color: #334155;
         }
         
-        .cookie-btn-secondary:hover {
+        .cookie-btn-secondary:active {
           background: #f1f5f9;
-          border-color: #94a3b8;
         }
         
-        .dark .cookie-btn-secondary:hover {
+        .dark .cookie-btn-secondary:active {
           background: #1e293b;
-          border-color: #475569;
         }
         
         .cookie-btn-text {
           background: transparent;
           color: #64748b;
-          padding: 12px 16px;
         }
         
         .dark .cookie-btn-text {
           color: #94a3b8;
         }
         
-        .cookie-btn-text:hover {
-          color: #2563eb;
+        .cookie-btn-text:active {
           background: rgba(37, 99, 235, 0.1);
+          color: #2563eb;
         }
         
-        /* Details Panel */
+        /* Details Panel - Mobile Optimized */
         .cookie-details-panel {
-          margin-top: 24px;
-          padding-top: 24px;
+          margin-top: 20px;
+          padding-top: 20px;
           border-top: 1px solid #e2e8f0;
           animation: fadeIn 0.3s ease;
         }
@@ -291,15 +304,17 @@ const CookieBanner: React.FC = () => {
         }
         
         .cookie-settings-grid {
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: 16px;
-          margin: 20px 0;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          margin: 16px 0;
         }
         
         @media (min-width: 640px) {
           .cookie-settings-grid {
+            display: grid;
             grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
           }
         }
         
@@ -311,9 +326,17 @@ const CookieBanner: React.FC = () => {
         
         .cookie-setting-card {
           background: #f8fafc;
-          border-radius: 16px;
-          padding: 16px;
+          border-radius: 14px;
+          padding: 14px;
           border: 1px solid #e2e8f0;
+          display: flex;
+          flex-direction: column;
+        }
+        
+        @media (min-width: 640px) {
+          .cookie-setting-card {
+            padding: 16px;
+          }
         }
         
         .dark .cookie-setting-card {
@@ -329,9 +352,15 @@ const CookieBanner: React.FC = () => {
         }
         
         .cookie-setting-name {
-          font-size: 15px;
+          font-size: 14px;
           font-weight: 600;
           color: #1e293b;
+        }
+        
+        @media (min-width: 640px) {
+          .cookie-setting-name {
+            font-size: 15px;
+          }
         }
         
         .dark .cookie-setting-name {
@@ -339,17 +368,20 @@ const CookieBanner: React.FC = () => {
         }
         
         .cookie-setting-badge {
-          font-size: 10px;
+          font-size: 9px;
           font-weight: 600;
-          padding: 4px 8px;
+          padding: 3px 6px;
           border-radius: 50px;
           background: #e2e8f0;
           color: #475569;
+          white-space: nowrap;
         }
         
-        .dark .cookie-setting-badge {
-          background: #1e293b;
-          color: #94a3b8;
+        @media (min-width: 640px) {
+          .cookie-setting-badge {
+            font-size: 10px;
+            padding: 4px 8px;
+          }
         }
         
         .cookie-setting-badge.required {
@@ -358,22 +390,37 @@ const CookieBanner: React.FC = () => {
         }
         
         .cookie-setting-description {
-          font-size: 12px;
+          font-size: 11px;
           color: #64748b;
-          line-height: 1.5;
+          line-height: 1.4;
           margin-bottom: 12px;
+          flex: 1;
+        }
+        
+        @media (min-width: 640px) {
+          .cookie-setting-description {
+            font-size: 12px;
+          }
         }
         
         .dark .cookie-setting-description {
           color: #94a3b8;
         }
         
-        /* Toggle Switch */
+        /* Toggle Switch - Smaller on mobile */
         .cookie-toggle {
           position: relative;
           display: inline-block;
-          width: 44px;
-          height: 24px;
+          width: 40px;
+          height: 22px;
+          align-self: flex-start;
+        }
+        
+        @media (min-width: 640px) {
+          .cookie-toggle {
+            width: 44px;
+            height: 24px;
+          }
         }
         
         .cookie-toggle input {
@@ -401,8 +448,8 @@ const CookieBanner: React.FC = () => {
         .toggle-slider:before {
           position: absolute;
           content: "";
-          height: 20px;
-          width: 20px;
+          height: 18px;
+          width: 18px;
           left: 2px;
           bottom: 2px;
           background-color: white;
@@ -410,12 +457,25 @@ const CookieBanner: React.FC = () => {
           border-radius: 50%;
         }
         
+        @media (min-width: 640px) {
+          .toggle-slider:before {
+            height: 20px;
+            width: 20px;
+          }
+        }
+        
         input:checked + .toggle-slider {
           background: linear-gradient(135deg, #2563eb, #1d4ed8);
         }
         
         input:checked + .toggle-slider:before {
-          transform: translateX(20px);
+          transform: translateX(18px);
+        }
+        
+        @media (min-width: 640px) {
+          input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+          }
         }
         
         input:disabled + .toggle-slider {
@@ -423,11 +483,32 @@ const CookieBanner: React.FC = () => {
           cursor: not-allowed;
         }
         
+        /* Footer Actions - Mobile Optimized */
         .cookie-footer-actions {
           display: flex;
-          justify-content: flex-end;
-          gap: 12px;
+          flex-direction: column-reverse;
+          gap: 8px;
           margin-top: 20px;
+        }
+        
+        @media (min-width: 480px) {
+          .cookie-footer-actions {
+            flex-direction: row;
+            justify-content: flex-end;
+            gap: 12px;
+          }
+        }
+        
+        .cookie-footer-actions .cookie-btn {
+          width: 100%;
+          padding: 14px 16px;
+        }
+        
+        @media (min-width: 480px) {
+          .cookie-footer-actions .cookie-btn {
+            width: auto;
+            padding: 12px 24px;
+          }
         }
       `}</style>
 
@@ -437,7 +518,7 @@ const CookieBanner: React.FC = () => {
             <div className="cookie-main">
               <div className="cookie-text">
                 <div className="cookie-title">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="10" />
                     <circle cx="8" cy="8" r="1" fill="currentColor" />
                     <circle cx="16" cy="9" r="1" fill="currentColor" />
@@ -446,20 +527,19 @@ const CookieBanner: React.FC = () => {
                   Cookie Consent
                 </div>
                 <p className="cookie-description">
-                  We use cookies to enhance your browsing experience, serve personalized content, and analyze our traffic. 
-                  By clicking "Accept All", you consent to our use of cookies.{' '}
+                  We use cookies to enhance your experience.{' '}
                   <span onClick={() => setShowDetails(!showDetails)} className="cookie-link">
-                    {showDetails ? 'Hide details' : 'Customize settings'}
+                    {showDetails ? 'Hide settings' : 'Customize settings'}
                   </span>
                 </p>
               </div>
               
               <div className="cookie-actions">
                 <button onClick={handleDecline} className="cookie-btn cookie-btn-text">
-                  Decline All
+                  Decline
                 </button>
                 <button onClick={handleSaveSettings} className="cookie-btn cookie-btn-secondary">
-                  Save Settings
+                  Settings
                 </button>
                 <button onClick={handleAcceptAll} className="cookie-btn cookie-btn-primary">
                   Accept All
@@ -477,14 +557,10 @@ const CookieBanner: React.FC = () => {
                       <span className="cookie-setting-badge required">Required</span>
                     </div>
                     <p className="cookie-setting-description">
-                      Essential for website functionality. Cannot be disabled.
+                      Essential for website functionality.
                     </p>
                     <label className="cookie-toggle">
-                      <input 
-                        type="checkbox" 
-                        checked={settings.necessary}
-                        disabled
-                      />
+                      <input type="checkbox" checked={settings.necessary} disabled />
                       <span className="toggle-slider"></span>
                     </label>
                   </div>
@@ -496,7 +572,7 @@ const CookieBanner: React.FC = () => {
                       <span className="cookie-setting-badge">Optional</span>
                     </div>
                     <p className="cookie-setting-description">
-                      Enable enhanced functionality like chat support and remember preferences.
+                      Enhanced features like chat support.
                     </p>
                     <label className="cookie-toggle">
                       <input 
@@ -515,7 +591,7 @@ const CookieBanner: React.FC = () => {
                       <span className="cookie-setting-badge">Optional</span>
                     </div>
                     <p className="cookie-setting-description">
-                      Help us improve by collecting anonymous usage data.
+                      Anonymous usage data to improve site.
                     </p>
                     <label className="cookie-toggle">
                       <input 
@@ -534,7 +610,7 @@ const CookieBanner: React.FC = () => {
                       <span className="cookie-setting-badge">Optional</span>
                     </div>
                     <p className="cookie-setting-description">
-                      Used for targeted advertising and marketing campaigns.
+                      Targeted advertising and campaigns.
                     </p>
                     <label className="cookie-toggle">
                       <input 
