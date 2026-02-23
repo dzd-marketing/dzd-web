@@ -45,22 +45,22 @@ const WhatsAppPopup: React.FC<WhatsAppPopupProps> = ({ whatsappLink }) => {
       <style>{`
         @keyframes slideUp {
           from {
-            transform: translateY(100%) translateX(-50%);
+            transform: translateY(100%);
             opacity: 0;
           }
           to {
-            transform: translateY(0) translateX(-50%);
+            transform: translateY(0);
             opacity: 1;
           }
         }
         
         @keyframes slideDown {
           from {
-            transform: translateY(0) translateX(-50%);
+            transform: translateY(0);
             opacity: 1;
           }
           to {
-            transform: translateY(100%) translateX(-50%);
+            transform: translateY(100%);
             opacity: 0;
           }
         }
@@ -85,45 +85,23 @@ const WhatsAppPopup: React.FC<WhatsAppPopupProps> = ({ whatsappLink }) => {
         
         .whatsapp-popup-container {
           position: fixed;
-          bottom: 90px;
-          left: 50%;
-          transform: translateX(-50%);
+          bottom: 20px;
+          left: 20px;
+          right: 20px;
           z-index: 9999;
-          width: 90%;
-          max-width: 360px;
+          display: flex;
+          justify-content: center;
           animation: ${isClosing ? 'slideDown 0.3s ease forwards' : 'slideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'};
         }
         
-        /* Desktop positioning */
+        /* Desktop positioning - left bottom */
         @media (min-width: 768px) {
           .whatsapp-popup-container {
             bottom: 30px;
-            left: auto;
-            right: 30px;
-            transform: none;
-            animation: ${isClosing ? 'slideRight 0.3s ease forwards' : 'slideLeft 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'};
-          }
-          
-          @keyframes slideLeft {
-            from {
-              transform: translateX(100%);
-              opacity: 0;
-            }
-            to {
-              transform: translateX(0);
-              opacity: 1;
-            }
-          }
-          
-          @keyframes slideRight {
-            from {
-              transform: translateX(0);
-              opacity: 1;
-            }
-            to {
-              transform: translateX(100%);
-              opacity: 0;
-            }
+            left: 30px;
+            right: auto;
+            width: 380px;
+            justify-content: flex-start;
           }
         }
         
@@ -137,6 +115,14 @@ const WhatsAppPopup: React.FC<WhatsAppPopupProps> = ({ whatsappLink }) => {
           position: relative;
           overflow: hidden;
           animation: glow 3s infinite;
+          width: 100%;
+          max-width: 400px;
+        }
+        
+        @media (min-width: 768px) {
+          .whatsapp-popup-card {
+            width: 100%;
+          }
         }
         
         .whatsapp-popup-card::before {
@@ -165,21 +151,23 @@ const WhatsAppPopup: React.FC<WhatsAppPopupProps> = ({ whatsappLink }) => {
         
         .close-button {
           position: absolute;
-          top: 15px;
-          right: 15px;
-          width: 32px;
-          height: 32px;
+          top: 12px;
+          right: 12px;
+          width: 28px;
+          height: 28px;
           border-radius: 50%;
           background: rgba(255, 255, 255, 0.05);
           border: 1px solid rgba(255, 255, 255, 0.1);
           color: #94a3b8;
-          font-size: 20px;
+          font-size: 18px;
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
           transition: all 0.3s;
           z-index: 10;
+          padding: 0;
+          line-height: 1;
         }
         
         .close-button:hover {
@@ -193,6 +181,7 @@ const WhatsAppPopup: React.FC<WhatsAppPopupProps> = ({ whatsappLink }) => {
           display: flex;
           align-items: center;
           gap: 15px;
+          padding-right: 25px; /* Make room for close button */
         }
         
         /* Mobile layout */
@@ -200,6 +189,7 @@ const WhatsAppPopup: React.FC<WhatsAppPopupProps> = ({ whatsappLink }) => {
           .content-wrapper {
             flex-direction: column;
             text-align: center;
+            padding-right: 0;
           }
         }
         
