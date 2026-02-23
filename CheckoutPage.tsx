@@ -162,16 +162,17 @@ export default function CheckoutPage() {
     return () => unsubscribe();
   }, []);
 
-  // PayPal configuration
-  const paypalOptions = {
-    clientId: PAYPAL_CLIENT_ID,
-    currency: 'USD',
-    intent: 'capture',
-    components: 'hosted-fields',
-    'enable-funding': 'card',
-    'disable-funding': 'credit,bancontact,eps,giropay,ideal,mybank,p24,sepa,sofort,venmo'
-  };
-
+// Update your PayPal options
+const paypalOptions = {
+  clientId: PAYPAL_CLIENT_ID,
+  currency: 'USD',
+  intent: 'capture',
+  components: 'hosted-fields',
+  'enable-funding': 'card',
+  'disable-funding': 'credit,bancontact,eps,giropay,ideal,mybank,p24,sepa,sofort,venmo',
+  // Add this to specify it's for standard PayPal, not Braintree
+  vault: false,
+};
   // Validate form
   const validateForm = (): boolean => {
     const newErrors = {
