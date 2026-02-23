@@ -3,17 +3,25 @@ import {
   CreditCard, Upload, Landmark, Smartphone, ShieldCheck, 
   AlertCircle, Wallet as WalletIcon, History, MessageSquare, 
   ArrowUpRight, Clock, CheckCircle2, Copy, Check, Bell, X, Trash2,
-  Activity
+  Activity, DollarSign, Zap
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase'; 
-import emailjs from '@emailjs/browser'; // EmailJS Import kara
+import emailjs from '@emailjs/browser';
+import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
 
-const WORKER_URL = import.meta.env.VITE_WORKER_URL;
+// Separate URLs for different workers
+const BILLING_API_URL = import.meta.env.VITE_BILLING_API_URL;
+const PAYPAL_WORKER_URL = import.meta.env.VITE_PAYPAL_WORKER_URL;
+
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
 const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL;
+const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
+
+// Exchange rate (you can fetch this dynamically)
+const LKR_TO_USD_RATE = 310; // 1 USD = 310 LKR
 
 export default function BillingPageView({ user: propUser }: any) {
   const navigate = useNavigate();
@@ -21,12 +29,19 @@ export default function BillingPageView({ user: propUser }: any) {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   
+  // Bank Transfer States
   const [amount, setAmount] = useState('');
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [copied, setCopied] = useState(false);
-  const [userBalance, setUserBalance] = useState({ total_balance: "0.00", pending_balance: "0.00" });
   
+  // PayPal States
+  const [paypalAmount, setPaypalAmount] = useState('10');
+  const [paymentMethod, setPaymentMethod] = useState<'bank' | 'paypal'>('bank');
+  const [paypalProcessing, setPaypalProcessing] = useState(false);
+  
+  // Common States
+  const [userBalance, setUserBalance] = useState({ total_balance: "0.00", pending_balance: "0.00" });
   const [history, setHistory] = useState<any[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -37,6 +52,16 @@ export default function BillingPageView({ user: propUser }: any) {
   });
   const [showHeader, setShowHeader] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
+
+  // PayPal Configuration
+  const paypalOptions = {
+    clientId: PAYPAL_CLIENT_ID,
+    currency: 'USD',
+    intent: 'capture',
+    'disable-funding': 'credit,card'
+  };
+
+  const presetAmounts = [10, 25, 50, 100, 250, 500];
 
   // Auth & User logic
   useEffect(() => {
@@ -96,29 +121,95 @@ export default function BillingPageView({ user: propUser }: any) {
     setTimeout(() => setToast(prev => ({ ...prev, show: false })), 3000);
   };
 
-  const fetchBalance = async (uid: string) => {
-    try {
-      const response = await fetch(`${WORKER_URL}/get-balance?userId=${uid}`);
-      const data = await response.json();
-      setUserBalance({
-        total_balance: parseFloat(data.total_balance || 0).toFixed(2),
-        pending_balance: parseFloat(data.pending_balance || 0).toFixed(2)
-      });
-    } catch (error) { console.error("Balance fetch error:", error); }
-  };
-
-  const fetchHistory = async (uid: string) => {
-    try {
-      const response = await fetch(`${WORKER_URL}/get-history?userId=${uid}`);
-      const data = await response.json();
-      setHistory(data);
-      const alerts = data.filter((item: any) => 
-        (item.status === 'approved' || item.status === 'rejected') && 
-        !clearedNotifications.includes(item.id || item.created_at)
+const fetchBalance = async (uid: string) => {
+  try {
+    // Get balance from your billing API
+    const response = await fetch(`${BILLING_API_URL}/get-balance?userId=${uid}`);
+    const data = await response.json();
+    
+    // Also get PayPal payments total to ensure balance is accurate
+    const paymentsResponse = await fetch(`${PAYPAL_WORKER_URL}/get-payments?userId=${uid}`);
+    const paymentsData = await paymentsResponse.json();
+    
+    // Calculate total from PayPal payments
+    let paypalTotal = 0;
+    if (paymentsData?.payments && Array.isArray(paymentsData.payments)) {
+      paypalTotal = paymentsData.payments.reduce((sum: number, payment: any) => 
+        sum + parseFloat(payment.amount_lkr || 0), 0
       );
-      setNotifications(alerts);
-    } catch (error) { console.error("History fetch error:", error); }
-  };
+    }
+    
+    // Your billing API should already include PayPal payments
+    // But if not, you can combine them:
+    setUserBalance({
+      total_balance: parseFloat(data.total_balance || 0).toFixed(2),
+      pending_balance: parseFloat(data.pending_balance || 0).toFixed(2)
+    });
+  } catch (error) { 
+    console.error("Balance fetch error:", error); 
+  }
+};
+
+const fetchHistory = async (uid: string) => {
+  try {
+    // Get deposits from your existing table (bank transfers)
+    const depositsResponse = await fetch(`${BILLING_API_URL}/get-history?userId=${uid}`);
+    const deposits = await depositsResponse.json();
+    
+    // Get PayPal payments from the payments table
+    const paymentsResponse = await fetch(`${PAYPAL_WORKER_URL}/get-payments?userId=${uid}`);
+    const paymentsData = await paymentsResponse.json();
+    
+    // Combine both histories
+    let allTransactions = [];
+    
+    // Format deposits (bank transfers)
+    if (Array.isArray(deposits)) {
+      const formattedDeposits = deposits.map((item: any) => ({
+        id: item.id,
+        amount: item.amount,
+        status: item.status,
+        created_at: item.created_at,
+        type: item.receipt_url === 'order-deduction' ? 'debit' : 'credit',
+        method: 'bank_transfer',
+        description: item.receipt_url === 'order-deduction' ? 'Order Payment' : 'Bank Deposit'
+      }));
+      allTransactions = [...allTransactions, ...formattedDeposits];
+    }
+    
+    // Format PayPal payments
+    if (paymentsData?.payments && Array.isArray(paymentsData.payments)) {
+      const formattedPayments = paymentsData.payments.map((item: any) => ({
+        id: item.id,
+        amount: item.amount_lkr,
+        status: item.status.toLowerCase() === 'completed' ? 'approved' : item.status,
+        created_at: item.created_at,
+        type: 'credit',
+        method: 'paypal',
+        description: `PayPal Deposit $${item.amount_usd}`,
+        transactionId: item.transaction_id
+      }));
+      allTransactions = [...allTransactions, ...formattedPayments];
+    }
+    
+    // Sort by date (newest first)
+    allTransactions.sort((a, b) => 
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    
+    setHistory(allTransactions);
+    
+    // Notifications for approved/rejected bank transfers only
+    const alerts = deposits.filter((item: any) => 
+      (item.status === 'approved' || item.status === 'rejected') && 
+      !clearedNotifications.includes(item.id || item.created_at)
+    );
+    setNotifications(alerts);
+    
+  } catch (error) { 
+    console.error("History fetch error:", error); 
+  }
+};
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -136,7 +227,70 @@ export default function BillingPageView({ user: propUser }: any) {
     setShowNotifications(false);
   };
 
-  // --- EMAIL SENDING LOGIC ---
+  // PayPal Functions - Using PAYPAL_WORKER_URL
+  const createPayPalOrder = async () => {
+    try {
+      console.log('Creating PayPal order via:', PAYPAL_WORKER_URL);
+      const response = await fetch(`${PAYPAL_WORKER_URL}/create-paypal-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: paypalAmount,
+          userId: currentUser?.uid
+        })
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('PayPal worker error:', response.status, errorText);
+        throw new Error(`Failed to create order: ${response.status}`);
+      }
+      
+      const order = await response.json();
+      return order.id;
+    } catch (error) {
+      console.error('Error creating PayPal order:', error);
+      throw error;
+    }
+  };
+
+  const onPayPalApprove = async (data: any) => {
+    setPaypalProcessing(true);
+    try {
+      const response = await fetch(`${PAYPAL_WORKER_URL}/capture-paypal-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: data.orderID,
+          userId: currentUser?.uid
+        })
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Capture error:', response.status, errorText);
+        throw new Error(`Failed to capture payment: ${response.status}`);
+      }
+      
+      const captureData = await response.json();
+      
+      if (captureData.status === 'COMPLETED') {
+        const usdAmount = parseFloat(paypalAmount);
+        const lkrAmount = usdAmount * LKR_TO_USD_RATE;
+        
+        showNotification(`Successfully added $${usdAmount} (LKR ${lkrAmount.toFixed(2)}) to your wallet!`, 'success');
+        fetchBalance(currentUser?.uid);
+        fetchHistory(currentUser?.uid);
+      }
+    } catch (error) {
+      console.error('PayPal capture error:', error);
+      showNotification('Payment failed. Please try again.', 'error');
+    } finally {
+      setPaypalProcessing(false);
+    }
+  };
+
+  // Bank Transfer Functions - Using BILLING_API_URL
   const sendAdminEmail = async (userName: string, userEmail: string, depositAmount: string) => {
     try {
       const templateParams = {
@@ -174,11 +328,9 @@ export default function BillingPageView({ user: propUser }: any) {
     formData.append("receipt", selectedFile);
 
     try {
-      const response = await fetch(`${WORKER_URL}/submit-deposit`, { method: "POST", body: formData });
+      const response = await fetch(`${BILLING_API_URL}/submit-deposit`, { method: "POST", body: formData });
       if (response.ok) {
-        // Submit eka success unama EmailJS eka call karanawa
         await sendAdminEmail(userName, currentUser.email || "N/A", amount);
-        
         showNotification("Deposit submitted for verification successfully!", "success");
         setAmount(''); 
         setSelectedFile(null); 
@@ -435,6 +587,9 @@ export default function BillingPageView({ user: propUser }: any) {
                 <h3 className="text-4xl font-black tracking-tighter tabular-nums flex items-baseline gap-2">
                   <span className="text-lg opacity-60">LKR</span> {userBalance.total_balance}
                 </h3>
+                <p className="text-sm opacity-80 mt-2">
+                  ≈ ${(parseFloat(userBalance.total_balance) / LKR_TO_USD_RATE).toFixed(2)} USD
+                </p>
               </div>
               <WalletIcon size={120} className="absolute -right-6 -bottom-6 opacity-10 rotate-12" />
             </div>
@@ -454,105 +609,217 @@ export default function BillingPageView({ user: propUser }: any) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* BANK DETAILS */}
-            <div className="lg:col-span-5 space-y-6">
-              <h3 className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1 font-mono">PAYMENT DETAILS</h3>
-              <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="w-10 h-10 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-500">
-                    <Landmark size={20} />
-                  </div>
-                  <button onClick={() => copyToClipboard("71782008")} className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
-                    {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} className="text-slate-400" />}
-                  </button>
-                </div>
-                <div className="space-y-0.5 mb-3">
-                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
-                  <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Bank of Ceylon (BOC)</p>
-                </div>
-                <div className="space-y-0.5 mb-3">
-                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
-                  <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Example</p>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-0.5">
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
-                    <h4 className="text-md font-mono font-black text-blue-500 tracking-wider">71782008</h4>
-                  </div>
-                  <div className="space-y-0.5">
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
-                    <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Mawanella</p>
-                  </div>
-                </div>
-              </div>
+          {/* Payment Method Selector */}
+          <div className="flex gap-3 p-1 bg-slate-100 dark:bg-white/5 rounded-2xl max-w-md mx-auto">
+            <button
+              onClick={() => setPaymentMethod('bank')}
+              className={`flex-1 py-3 px-4 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all ${
+                paymentMethod === 'bank'
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                  : 'text-slate-500 hover:text-blue-600'
+              }`}
+            >
+              Bank Transfer
+            </button>
+            <button
+              onClick={() => setPaymentMethod('paypal')}
+              className={`flex-1 py-3 px-4 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all ${
+                paymentMethod === 'paypal'
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                  : 'text-slate-500 hover:text-blue-600'
+              }`}
+            >
+              PayPal
+            </button>
+          </div>
 
-              <div className="bg-white dark:bg-[#0f172a]/40 rounded-2xl p-5 border border-slate-200 dark:border-white/5 flex items-center gap-4">
-                <div className="w-9 h-9 bg-orange-500/10 rounded-lg flex items-center justify-center text-orange-500 font-black italic text-[10px]">ez</div>
-                <div>
-                  <p className="text-[8px] font-black text-slate-400 uppercase">Mobile Wallet (eZ Cash)</p>
-                  <p className="text-md font-mono font-black text-slate-900 dark:text-white">0766247995</p>
-                </div>
-              </div>
-            </div>
+{paymentMethod === 'paypal' && (
+  <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] p-6 md:p-8 border border-slate-200 dark:border-white/5 shadow-sm">
+    <h3 className="text-lg font-black text-slate-900 dark:text-white tracking-tight mb-6 flex items-center gap-2 font-mono uppercase">
+      <DollarSign size={18} className="text-blue-500" /> PayPal Deposit (LKR)
+    </h3>
 
-            {/* DEPOSIT FORM */}
-            <div className="lg:col-span-7">
-              <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] p-6 md:p-8 border border-slate-200 dark:border-white/5 shadow-sm">
-                <h3 className="text-lg font-black text-slate-900 dark:text-white tracking-tight mb-6 flex items-center gap-2 font-mono uppercase">
-                  <ArrowUpRight size={18} className="text-blue-500" /> UPLOAD DEPOSIT
-                </h3>
+    <div className="space-y-6">
+      {/* Preset LKR Amounts */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        {[1000, 2500, 5000, 10000, 25000, 50000].map((amt) => (
+          <button
+            key={amt}
+            onClick={() => setPaypalAmount(amt.toString())}
+            className={`p-3 rounded-xl border font-black text-sm transition-all ${
+              paypalAmount === amt.toString()
+                ? 'bg-blue-600 text-white border-blue-600'
+                : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-blue-500'
+            }`}
+          >
+            LKR {amt.toLocaleString()}
+          </button>
+        ))}
+      </div>
 
-                <form onSubmit={handleUpload} className="space-y-6">
-                  <div className="space-y-2">
-                    <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Amount (LKR)</label>
-                    <div className="relative">
-                      <input 
-                        type="number"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-black/20 border border-slate-200 dark:border-white/5 rounded-xl py-4 px-5 text-lg font-black text-slate-900 dark:text-white focus:ring-2 ring-blue-500/20 outline-none pl-14"
-                        placeholder="0.00"
-                        required
-                      />
-                      <span className="absolute left-5 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[10px] border-r border-slate-200 dark:border-white/10 pr-3">LKR</span>
+      {/* Custom LKR Amount Input */}
+      <div className="space-y-2">
+        <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">
+          Amount (LKR)
+        </label>
+        <div className="relative">
+          <input 
+            type="number"
+            value={paypalAmount}
+            onChange={(e) => setPaypalAmount(e.target.value)}
+            min="100"
+            step="100"
+            className="w-full bg-slate-50 dark:bg-black/20 border border-slate-200 dark:border-white/5 rounded-xl py-4 px-5 text-lg font-black text-slate-900 dark:text-white focus:ring-2 ring-blue-500/20 outline-none pl-14"
+            placeholder="1000"
+          />
+          <span className="absolute left-5 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[10px] border-r border-slate-200 dark:border-white/10 pr-3">LKR</span>
+        </div>
+        <p className="text-[8px] text-slate-400 mt-1">
+          Minimum: LKR 100 • Maximum: LKR 500,000
+        </p>
+      </div>
+
+      {/* Live USD Conversion Preview */}
+      {paypalAmount && parseFloat(paypalAmount) >= 100 && (
+        <div className="bg-blue-500/5 p-4 rounded-xl border border-blue-500/20 animate-fade-in">
+          <div className="flex justify-between items-center">
+            <span className="text-[9px] font-black uppercase text-slate-400">USD Equivalent</span>
+            <span className="text-lg font-black text-blue-600">
+              ≈ ${(parseFloat(paypalAmount) / LKR_TO_USD_RATE).toFixed(2)}
+            </span>
+          </div>
+          <p className="text-[7px] text-slate-400 mt-1">
+            Rate: 1 USD = {LKR_TO_USD_RATE} LKR (Live rates applied at checkout)
+          </p>
+        </div>
+      )}
+
+{/* Proceed to Checkout Button */}
+<button
+  onClick={() => navigate('/dashboard/checkout', { 
+    state: { 
+      lkrAmount: parseFloat(paypalAmount)
+    } 
+  })}
+  disabled={!paypalAmount || parseFloat(paypalAmount) < 100}
+  className="w-full bg-blue-600 text-white px-4 sm:px-6 py-3 sm:py-4 rounded-xl font-black text-[10px] sm:text-[11px] uppercase tracking-[0.2em] sm:tracking-[0.3em] shadow-lg shadow-blue-600/20 hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1 sm:gap-2"
+>
+  <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+  <span className="whitespace-nowrap">Proceed to Secure Checkout</span>
+</button>
+
+      <div className="bg-blue-500/5 border border-blue-500/10 p-4 rounded-xl flex items-start gap-3">
+        <Zap className="text-blue-500 shrink-0" size={16} />
+        <p className="text-[9px] font-bold text-slate-500 uppercase leading-relaxed">
+          You'll pay in USD at current exchange rate. Your wallet will be credited with LKR instantly.
+        </p>
+      </div>
+    </div>
+  </div>
+)}
+
+          {/* Bank Transfer Section */}
+          {paymentMethod === 'bank' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* BANK DETAILS */}
+              <div className="lg:col-span-5 space-y-6">
+                <h3 className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1 font-mono">PAYMENT DETAILS</h3>
+                <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="w-10 h-10 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-500">
+                      <Landmark size={20} />
+                    </div>
+                    <button onClick={() => copyToClipboard("71782008")} className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
+                      {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} className="text-slate-400" />}
+                    </button>
+                  </div>
+                  <div className="space-y-0.5 mb-3">
+                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
+                    <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Bank of Ceylon (BOC)</p>
+                  </div>
+                  <div className="space-y-0.5 mb-3">
+                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
+                    <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Example</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-0.5">
+                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
+                      <h4 className="text-md font-mono font-black text-blue-500 tracking-wider">71782008</h4>
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
+                      <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Mawanella</p>
                     </div>
                   </div>
+                </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest font-mono">Upload_Slip</label>
-                    <label className="flex flex-col items-center justify-center w-full min-h-[160px] border-2 border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50 dark:bg-black/10 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 transition-all p-4 text-center">
-                      {selectedFile ? (
-                        <div className="text-blue-500 font-black text-[9px] uppercase flex items-center gap-2">
-                          <CheckCircle2 size={16} /> {selectedFile.name.substring(0, 20)}
-                        </div>
-                      ) : (
-                        <>
-                          <Upload size={20} className="text-slate-400 mb-1" />
-                          <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Select Image</span>
-                        </>
-                      )}
-                      <input type="file" className="hidden" accept="image/*" onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)} required />
-                    </label>
+                <div className="bg-white dark:bg-[#0f172a]/40 rounded-2xl p-5 border border-slate-200 dark:border-white/5 flex items-center gap-4">
+                  <div className="w-9 h-9 bg-orange-500/10 rounded-lg flex items-center justify-center text-orange-500 font-black italic text-[10px]">ez</div>
+                  <div>
+                    <p className="text-[8px] font-black text-slate-400 uppercase">Mobile Wallet (eZ Cash)</p>
+                    <p className="text-md font-mono font-black text-slate-900 dark:text-white">0766247995</p>
                   </div>
+                </div>
+              </div>
 
-                  <div className="bg-amber-500/5 border border-amber-500/10 p-4 rounded-xl flex items-start gap-3">
-                    <AlertCircle className="text-amber-500 shrink-0" size={16} />
-                    <p className="text-[9px] font-bold text-slate-500 uppercase leading-relaxed">
-                      Verification takes 15-30 mins. False uploads lead to termination.
-                    </p>
-                  </div>
+              {/* DEPOSIT FORM */}
+              <div className="lg:col-span-7">
+                <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] p-6 md:p-8 border border-slate-200 dark:border-white/5 shadow-sm">
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white tracking-tight mb-6 flex items-center gap-2 font-mono uppercase">
+                    <ArrowUpRight size={18} className="text-blue-500" /> UPLOAD DEPOSIT
+                  </h3>
 
-                  <button 
-                    disabled={uploading}
-                    className="w-full bg-blue-600 text-white py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.3em] shadow-lg shadow-blue-600/20 hover:bg-blue-700 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 flex items-center justify-center min-h-[56px]"
-                  >
-                    {uploading ? "SYNCING..." : "UPLOAD RECEIPT"}
-                  </button>
-                </form>
+                  <form onSubmit={handleUpload} className="space-y-6">
+                    <div className="space-y-2">
+                      <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Amount (LKR)</label>
+                      <div className="relative">
+                        <input 
+                          type="number"
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                          className="w-full bg-slate-50 dark:bg-black/20 border border-slate-200 dark:border-white/5 rounded-xl py-4 px-5 text-lg font-black text-slate-900 dark:text-white focus:ring-2 ring-blue-500/20 outline-none pl-14"
+                          placeholder="0.00"
+                          required
+                        />
+                        <span className="absolute left-5 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[10px] border-r border-slate-200 dark:border-white/10 pr-3">LKR</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest font-mono">Upload_Slip</label>
+                      <label className="flex flex-col items-center justify-center w-full min-h-[160px] border-2 border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50 dark:bg-black/10 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 transition-all p-4 text-center">
+                        {selectedFile ? (
+                          <div className="text-blue-500 font-black text-[9px] uppercase flex items-center gap-2">
+                            <CheckCircle2 size={16} /> {selectedFile.name.substring(0, 20)}
+                          </div>
+                        ) : (
+                          <>
+                            <Upload size={20} className="text-slate-400 mb-1" />
+                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Select Image</span>
+                          </>
+                        )}
+                        <input type="file" className="hidden" accept="image/*" onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)} required />
+                      </label>
+                    </div>
+
+                    <div className="bg-amber-500/5 border border-amber-500/10 p-4 rounded-xl flex items-start gap-3">
+                      <AlertCircle className="text-amber-500 shrink-0" size={16} />
+                      <p className="text-[9px] font-bold text-slate-500 uppercase leading-relaxed">
+                        Verification takes 15-30 mins. False uploads lead to termination.
+                      </p>
+                    </div>
+
+                    <button 
+                      disabled={uploading}
+                      className="w-full bg-blue-600 text-white py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.3em] shadow-lg shadow-blue-600/20 hover:bg-blue-700 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 flex items-center justify-center min-h-[56px]"
+                    >
+                      {uploading ? "SYNCING..." : "UPLOAD RECEIPT"}
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

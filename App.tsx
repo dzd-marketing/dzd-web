@@ -23,6 +23,7 @@ import Footer from './Footer';
 import WaBoost from './waboost/WhatsAppBoostView';
 import Maintain from './Maintenance.tsx' // Maintance page 
 import WhatsAppPopup from './WhatsAppPopup';
+import CheckoutPage from './CheckoutPage';
 
 
 const LoadingSpinner = () => {
@@ -122,38 +123,29 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    setTheme(savedTheme);
+    document.documentElement.classList.toggle('dark', savedTheme === 'dark');
     
-useEffect(() => {
-  const savedTheme = localStorage.getItem('theme') || 'light';
-  setTheme(savedTheme);
-  document.documentElement.classList.toggle('dark', savedTheme === 'dark');
-  
-  const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
-    if (firebaseUser) {
-      try {
-        // Wait for Firestore to be ready
-        const userDocRef = doc(db, 'users', firebaseUser.uid);
-        const userDoc = await getDoc(userDocRef);
-        
+    const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
+      if (firebaseUser) {
+        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
         if (userDoc.exists()) {
           setUser({ uid: firebaseUser.uid, email: firebaseUser.email, ...userDoc.data() });
         } else {
           setUser({ uid: firebaseUser.uid, email: firebaseUser.email, name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] });
         }
-      } catch (error) {
-        console.error('Error fetching user doc:', error);
-        setUser({ uid: firebaseUser.uid, email: firebaseUser.email });
+      } else {
+        setUser(null);
       }
-    } else {
-      setUser(null);
-    }
-    setLoading(false);
-  });
+      setLoading(false);
+    });
 
-  return () => unsubscribe();
-}, []);
+    return () => unsubscribe();
+  }, []);
 
-    
   useEffect(() => {
     if (showLogin || showSignup) {
       document.body.classList.add('overflow-hidden');
@@ -236,6 +228,7 @@ useEffect(() => {
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
               <Route path="*" element={<Navigate to="/" />} />
               <Route path="/maintain" element={<Maintain />} />
+              <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
             </Routes>
           </main>
 
@@ -263,3 +256,4 @@ useEffect(() => {
     </BrowserRouter>
   );
 }
+
