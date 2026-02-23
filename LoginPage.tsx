@@ -18,6 +18,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const [captchaError, setCaptchaError] = useState(false);
   const [siteKey, setSiteKey] = useState<string>(''); // 👈 ADD THIS STATE
   const [configLoading, setConfigLoading] = useState(true); // 👈 ADD LOADING STATE
+  const [captchaKey, setCaptchaKey] = useState(0); // Add this line
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
@@ -144,6 +145,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
       setError(err.message);
       setLoading(false);
       setCaptchaToken(null);
+      setCaptchaKey(prev => prev + 1);
     }
   };
 
@@ -332,6 +334,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
                 {/* Cloudflare Turnstile CAPTCHA */}
 <div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
   <Turnstile
+    key={captchaKey}
     ref={turnstileRef}
     sitekey={siteKey}
     onVerify={onCaptchaVerify}
