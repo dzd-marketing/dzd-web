@@ -11,7 +11,11 @@ import {
   Star, Gem, BadgeCheck, Sparkles
 } from 'lucide-react';
 import { auth } from './firebase';
-import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
+import { 
+  PayPalScriptProvider, 
+  PayPalCardFieldsProvider, 
+  PayPalCardFieldsForm 
+} from '@paypal/react-paypal-js';
 import { getLkrToUsdRate, convertLkrToUsd, convertUsdToLkr, formatCurrency } from './src/utils/currency';
 import jsPDF from 'jspdf';
 
@@ -72,6 +76,13 @@ export default function CheckoutPage() {
     email: '',
     whatsapp: '',
     terms: ''
+  });
+
+  // Card field state
+  const [cardFieldsValid, setCardFieldsValid] = useState({
+    number: false,
+    expiry: false,
+    cvv: false
   });
 
   // Navigation items
@@ -148,12 +159,12 @@ export default function CheckoutPage() {
     return () => unsubscribe();
   }, []);
 
-  // PayPal configuration
+  // PayPal configuration for card fields
   const paypalOptions = {
     clientId: PAYPAL_CLIENT_ID,
     currency: 'USD',
     intent: 'capture',
-    'disable-funding': 'credit,card'
+    components: 'card-fields', // Only load card fields component
   };
 
   // Transaction ID generator
@@ -205,14 +216,14 @@ export default function CheckoutPage() {
     return !Object.values(newErrors).some(error => error !== '');
   };
 
-  // Create PayPal order
-  const createPayPalOrder = async () => {
+  // Create order for card payment
+  const createCardOrder = async () => {
     if (!validateForm()) {
       throw new Error('Please fix form errors');
     }
 
     try {
-      const response = await fetch(`${PAYPAL_WORKER_URL}/create-paypal-order`, {
+      const response = await fetch(`${PAYPAL_WORKER_URL}/create-card-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -240,17 +251,17 @@ export default function CheckoutPage() {
     }
   };
 
-  // Handle successful payment
-  const onPayPalApprove = async (data: any) => {
+  // Handle successful card payment
+  const onCardApprove = async (data: any) => {
     setProcessing(true);
     setError('');
 
     try {
-      const response = await fetch(`${PAYPAL_WORKER_URL}/capture-paypal-order`, {
+      const response = await fetch(`${PAYPAL_WORKER_URL}/capture-card-payment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          orderId: data.orderID,
+          orderId: data.orderId,
           userId: currentUser?.uid || 'guest',
           email,
           whatsapp,
@@ -278,7 +289,7 @@ export default function CheckoutPage() {
           usdAmount,
           exchangeRate,
           transactionId: captureData.id,
-          orderId: data.orderID,
+          orderId: data.orderId,
           status: captureData.status,
           createdAt: new Date().toISOString(),
           payerName: captureData.payer?.name?.given_name || 'Customer'
@@ -467,7 +478,7 @@ useEffect(() => {
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
     pdf.text(`Transaction ID: ${paymentRecord.transactionId}`, 25, 175);
-    pdf.text(`Payment Method: PayPal (Secure Gateway)`, 25, 183);
+    pdf.text(`Payment Method: Credit/Debit Card`, 25, 183);
 
     // Payment Summary Table
     const startY = 200;
@@ -710,7 +721,7 @@ useEffect(() => {
                   </div>
                   <div className="flex flex-col xs:flex-row xs:items-center xs:justify-between gap-2 xs:gap-0">
                     <span className="text-[10px] sm:text-xs text-gray-500">Payment Method</span>
-                    <span className="text-xs sm:text-sm font-medium text-gray-700 break-words">PayPal (Secure Gateway)</span>
+                    <span className="text-xs sm:text-sm font-medium text-gray-700 break-words">Credit/Debit Card</span>
                   </div>
                 </div>
               </div>
@@ -896,17 +907,72 @@ useEffect(() => {
                   </div>
                 </div>
 
-                {/* PayPal */}
+                {/* Card Fields Component */}
                 <div className="mb-8">
                   <PayPalScriptProvider options={paypalOptions}>
-                    <PayPalButtons
-                      style={{ layout: "vertical", height: 45 }}
-                      createOrder={createPayPalOrder}
-                      onApprove={onPayPalApprove}
-                      onError={() => setError("Payment failed. Please try again.")}
-                      disabled={processing || !agreeToTerms}
-                      forceReRender={[usdAmount]}
-                    />
+                    <PayPalCardFieldsProvider
+                      createOrder={createCardOrder}
+                      onApprove={onCardApprove}
+                      onError={(err) => {
+                        console.error('Card error:', err);
+                        setError('Payment failed. Please check your card details.');
+                      }}
+                      onValidate={({ errors }) => {
+                        setCardFieldsValid({
+                          number: !errors.number,
+                          expiry: !errors.expiryDate,
+                          cvv: !errors.cvv
+                        });
+                      }}
+                    >
+                      <div className="space-y-4">
+                        {/* Card Number Field */}
+                        <div>
+                          <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
+                            Card Number
+                          </label>
+                          <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white">
+                            <PayPalCardFieldsForm.CardNumberField className="w-full bg-transparent outline-none text-white placeholder-gray-500" />
+                          </div>
+                        </div>
+
+                        {/* Expiry and CVV Row */}
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
+                              Expiry Date
+                            </label>
+                            <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white">
+                              <PayPalCardFieldsForm.ExpiryField className="w-full bg-transparent outline-none text-white placeholder-gray-500" />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
+                              CVV
+                            </label>
+                            <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white">
+                              <PayPalCardFieldsForm.CVVField className="w-full bg-transparent outline-none text-white placeholder-gray-500" />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Submit Button */}
+                        <button
+                          type="submit"
+                          disabled={processing || !agreeToTerms || !cardFieldsValid.number || !cardFieldsValid.expiry || !cardFieldsValid.cvv}
+                          className="w-full bg-gradient-to-r from-orange-500 to-blue-500 text-white py-3 rounded-xl font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-6"
+                        >
+                          {processing ? (
+                            <span className="flex items-center justify-center gap-2">
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              Processing...
+                            </span>
+                          ) : (
+                            'Pay Now'
+                          )}
+                        </button>
+                      </div>
+                    </PayPalCardFieldsProvider>
                   </PayPalScriptProvider>
                   
                   {processing && (
