@@ -39,45 +39,58 @@ const firebasePromise = (async () => {
   return { app, auth, db };
 })();
 
-// Export auth and db - they'll be set when promise resolves
-export let auth: any = null;
-export let db: any = null;
+// Create proxy objects that will forward calls once initialized
+const createAuthProxy = () => {
+  const proxy = new Proxy({}, {
+    get(target, prop) {
+      return (...args: any[]) => {
+        return firebasePromise.then(({ auth }) => {
+          if (prop === 'onAuthStateChanged') {
+            return auth[prop](...args);
+          }
+          return auth[prop](...args);
+        });
+      };
+    }
+  });
+  return proxy;
+};
+
+const createDbProxy = () => {
+  const proxy = new Proxy({}, {
+    get(target, prop) {
+      return (...args: any[]) => {
+        return firebasePromise.then(({ db }) => {
+          return db[prop](...args);
+        });
+      };
+    }
+  });
+  return proxy;
+};
+
+// Export proxy objects that work immediately
+export const auth = createAuthProxy();
+export const db = createDbProxy();
 export let app: any = null;
 
-// Set the exports when promise resolves
+// Also set real values when ready for internal use
 firebasePromise.then((result) => {
-  auth = result.auth;
-  db = result.db;
   app = result.app;
-  
-  // Log success (optional)
-  console.log('🔥 Firebase initialized successfully');
-}).catch((error) => {
-  console.error('❌ Firebase initialization failed:', error);
+  console.log('🔥 Firebase initialized');
 });
 
-// Collection reference - use a function that waits for db
-export const getOrdersCollection = () => {
-  if (!db) {
-    // Return a promise that resolves with the collection when db is ready
-    return firebasePromise.then(({ db }) => collection(db, 'orders'));
-  }
+// Collection reference - use a function that waits
+export const getOrdersCollection = async () => {
+  const { db } = await firebasePromise;
   return collection(db, 'orders');
 };
 
-// Helper to ensure firebase is ready
-const ensureFirebase = async () => {
-  if (!db) {
-    await firebasePromise;
-  }
-  return { auth, db, app };
-};
-
 /**
- * Save a new order to Firestore after successful API order placement
+ * Save a new order to Firestore
  */
 export const saveOrderToFirestore = async (userId: string, orderData: any) => {
-  await ensureFirebase();
+  const { db } = await firebasePromise;
   try {
     const ordersRef = collection(db, 'orders');
     const orderPayload = {
@@ -109,7 +122,7 @@ export const saveOrderToFirestore = async (userId: string, orderData: any) => {
  * Get all orders for a specific user
  */
 export const getUserOrders = async (userId: string) => {
-  await ensureFirebase();
+  const { db } = await firebasePromise;
   try {
     const ordersRef = collection(db, 'orders');
     const q = query(
@@ -138,10 +151,10 @@ export const getUserOrders = async (userId: string) => {
 };
 
 /**
- * Update an order's status from SMM API response
+ * Update an order's status
  */
 export const updateOrderStatus = async (orderDocId: string, statusData: any) => {
-  await ensureFirebase();
+  const { db } = await firebasePromise;
   try {
     const orderRef = doc(db, 'orders', orderDocId);
     await updateDoc(orderRef, {
@@ -163,7 +176,7 @@ export const updateOrderStatus = async (orderDocId: string, statusData: any) => 
  * Delete an order
  */
 export const deleteOrder = async (orderDocId: string) => {
-  await ensureFirebase();
+  const { db } = await firebasePromise;
   try {
     const orderRef = doc(db, 'orders', orderDocId);
     await deleteDoc(orderRef);
@@ -178,7 +191,7 @@ export const deleteOrder = async (orderDocId: string) => {
  * Get a single order by Firestore document ID
  */
 export const getOrderById = async (orderDocId: string) => {
-  await ensureFirebase();
+  const { db } = await firebasePromise;
   try {
     const orderRef = doc(db, 'orders', orderDocId);
     const orderSnap = await getDoc(orderRef);
@@ -202,7 +215,7 @@ export const getOrderById = async (orderDocId: string) => {
  * Get orders by status
  */
 export const getUserOrdersByStatus = async (userId: string, status: string) => {
-  await ensureFirebase();
+  const { db } = await firebasePromise;
   try {
     const ordersRef = collection(db, 'orders');
     const q = query(
@@ -235,7 +248,7 @@ export const getUserOrdersByStatus = async (userId: string, status: string) => {
  * Batch update multiple orders statuses
  */
 export const batchUpdateOrderStatuses = async (updates: { orderDocId: string, statusData: any }[]) => {
-  await ensureFirebase();
+  await firebasePromise;
   try {
     const updatePromises = updates.map(update => 
       updateOrderStatus(update.orderDocId, update.statusData)
