@@ -72,9 +72,29 @@ const createAuthProxy = () => {
   return proxy;
 };
 
+// Update the createDbProxy function in firebase.ts
 const createDbProxy = () => {
   const proxy = new Proxy({}, {
     get(target, prop) {
+      // Handle doc() method specially
+      if (prop === 'doc') {
+        return (...args: any[]) => {
+          return firebasePromise.then(({ db }) => {
+            return db.doc(...args);
+          });
+        };
+      }
+      
+      // Handle collection() method
+      if (prop === 'collection') {
+        return (...args: any[]) => {
+          return firebasePromise.then(({ db }) => {
+            return db.collection(...args);
+          });
+        };
+      }
+      
+      // For all other methods
       return (...args: any[]) => {
         return firebasePromise.then(({ db }) => {
           return db[prop](...args);
