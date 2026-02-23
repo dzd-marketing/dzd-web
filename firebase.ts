@@ -16,11 +16,12 @@ import {
   getDoc 
 } from "firebase/firestore";
 
-import { loadConfig } from './lib/config';
+import { loadFirebaseConfig } from './lib/config';
 
 // Create a promise that will resolve with firebase instances
 const firebasePromise = (async () => {
-  const config = await loadConfig();
+  // Use loadFirebaseConfig instead of loadConfig
+  const config = await loadFirebaseConfig();
   
   const firebaseConfig = {
     apiKey: config.FIREBASE_API_KEY,
