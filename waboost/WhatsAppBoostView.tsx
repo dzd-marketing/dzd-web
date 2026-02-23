@@ -26,10 +26,10 @@ export default function WhatsAppBoostView({
 }: WhatsAppBoostProps) {
   
   const [totalBalance, setTotalBalance] = useState<string>("0.00");
-  const [loading, setLoading] = useState({ balance: false, executing: false });
+  const [loading, setLoading] = useState({ balance: false, executing: false, sessions: false });
   const [link, setLink] = useState('');
   const [type, setType] = useState<'follow' | 'react'>('follow');
-  const [quantity, setQuantity] = useState<string>("55"); // Default to 55
+  const [quantity, setQuantity] = useState<string>("0"); // Auto-set from API
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>(["❤️"]);
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
@@ -37,16 +37,29 @@ export default function WhatsAppBoostView({
   const allEmojis = ["❤️", "💙", "💚", "💛", "🤍", "😂", "😃", "😍", "😪", "😒", "😡", "👍", "👎", "👊", "👌", "🙏", "🎉", "✨", "🎀", "🎭", "🌝", "🌚", "🌈", "⚡"];
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
-  // Quantity Options (55 increments)
-  const qtyOptions = [55, 110, 165, 220, 275, 330, 385, 440, 495, 550, 605, 660, 715, 770, 825, 880, 935, 1000];
+  // --- API එකෙන් Session Count එක ලබා ගැනීම ---
+  const fetchSessionData = useCallback(async () => {
+    setLoading(prev => ({ ...prev, sessions: true }));
+    try {
+      // කෙලින්ම Vercel API එකට GET request එකක් යවනවා
+      const response = await fetch('/api/send-signal'); 
+      const data = await response.json();
+      if (data.success) {
+        setQuantity(data.count.toString());
+      }
+    } catch (error) {
+      console.error("Session Fetch Error:", error);
+    } finally {
+      setLoading(prev => ({ ...prev, sessions: false }));
+    }
+  }, []);
 
-  // Cost Calculation logic (100 = 35 LKR for followers)
+  // මිල ගණනය කිරීම (API එකෙන් එන Quantity එක මත)
   const currentQty = parseInt(quantity) || 0;
   let totalCost = 0;
   if (type === 'follow') {
     totalCost = (currentQty * 35) / 100;
   } else {
-    // Reactions: first 100 free, then 5 per 100 (Based on your original logic)
     totalCost = currentQty > 100 ? ((currentQty - 100) * 5) / 100 : 0;
   }
 
@@ -62,12 +75,13 @@ export default function WhatsAppBoostView({
   }, [cleanBaseUrl, syncAppBalance]);
 
   useEffect(() => {
+    fetchSessionData(); // Load වෙද්දීම sessions ගණන ගන්නවා
     if (user?.uid) {
       refreshBalance(user.uid);
       const interval = setInterval(() => refreshBalance(user.uid), 20000);
       return () => clearInterval(interval);
     }
-  }, [user?.uid, refreshBalance]);
+  }, [user?.uid, refreshBalance, fetchSessionData]);
 
   const handleExecute = async () => {
     if (!link.includes('whatsapp.com/channel/')) {
@@ -100,7 +114,7 @@ export default function WhatsAppBoostView({
       };
 
       const USERS_PER_APP = 50;
-      let remaining = currentQty + 10; 
+      let remaining = currentQty; 
       let appIdCounter = 1;
 
       while (remaining > 0) {
@@ -201,30 +215,18 @@ export default function WhatsAppBoostView({
               </div>
             )}
 
+            {/* --- මෙතනයි වෙනස කළේ: Active Nodes (Sessions) Display --- */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Select Quantity</label>
-                    <div className="relative">
-                        <select 
-                          value={quantity} 
-                          onChange={(e) => setQuantity(e.target.value)}
-                          className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 pl-4 pr-10 text-xs font-black dark:text-white outline-none appearance-none focus:ring-2 ring-blue-500/20"
-                        >
-                          {qtyOptions.map(option => {
-                            const isLocked = option > 165;
-                            return (
-                              <option key={option} value={option} disabled={isLocked} className="dark:bg-slate-900">
-                                {option} {isLocked ? '🔒' : ''}
-                              </option>
-                            );
-                          })}
-                        </select>
-                        <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
+                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Active Users</label>
+                    <div className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white flex items-center justify-between h-[52px]">
+                        <span>{loading.sessions ? "Loading..." : quantity}</span>
+                        <Lock size={12} className="text-slate-500 opacity-50" />
                     </div>
                 </div>
                 <div className="space-y-1.5">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Total Cost</label>
-                    <div className="w-full bg-blue-500/5 border border-blue-500/20 rounded-2xl py-4 px-5 text-center flex items-center justify-center h-[50px]">
+                    <div className="w-full bg-blue-500/5 border border-blue-500/20 rounded-2xl py-4 px-5 text-center flex items-center justify-center h-[52px]">
                         <span className="text-[11px] font-black text-blue-500">
                             {totalCost > 0 ? `LKR ${totalCost.toFixed(2)}` : (type === 'react' ? 'PROMO: FREE' : '0.00')}
                         </span>
@@ -234,13 +236,13 @@ export default function WhatsAppBoostView({
 
             <button
               onClick={handleExecute}
-              disabled={loading.executing || !link || (type === 'react' && selectedEmojis.length === 0)}
+              disabled={loading.executing || !link || (type === 'react' && selectedEmojis.length === 0) || quantity === "0"}
               className="w-full py-5 rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] transition-all active:scale-[0.98] disabled:opacity-20 text-white shadow-xl bg-gradient-to-r from-blue-600 to-blue-800"
             >
               {loading.executing ? (
                 <div className="flex items-center justify-center gap-2">
                   <Loader2 size={16} className="animate-spin" />
-                  <span>DEPLOING TO NODES...</span>
+                  <span>DEPLOYING TO NODES...</span>
                 </div>
               ) : (
                 <div className="flex items-center justify-center gap-2">
