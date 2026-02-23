@@ -4,6 +4,7 @@ import { Lock, User, Eye, EyeOff, X, Check, Loader2, Zap, Shield } from 'lucide-
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import Turnstile from 'react-turnstile';
 
 export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLogin: (u: any) => void, onClose: () => void, onSwitchToSignup: () => void }) {
   const [email, setEmail] = useState('');
@@ -12,7 +13,13 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState(false);
+  const turnstileRef = useRef(null);
   const navigate = useNavigate();
+
+  // Get site key from environment variables
+  const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -31,14 +38,50 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     }, 1500);
   };
 
+  const verifyCaptcha = async (token: string) => {
+    try {
+      // You'll need to create a backend endpoint to verify the token
+      const response = await fetch('/api/verify-captcha', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ token }),
+      });
+      
+      const data = await response.json();
+      return data.success;
+    } catch (error) {
+      console.error('Captcha verification failed:', error);
+      return false;
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Validate captcha
+    if (!captchaToken) {
+      setError('Please complete the security check');
+      setCaptchaError(true);
+      return;
+    }
+
     setLoading(true);
     setError('');
     
     try {
-      // Proceed with authentication directly without CAPTCHA
+      // First verify the captcha with your backend
+      const isValidCaptcha = await verifyCaptcha(captchaToken);
+      
+      if (!isValidCaptcha) {
+        setError('Security check failed. Please try again.');
+        setCaptchaToken(null);
+        setLoading(false);
+        return;
+      }
+
+      // Proceed with authentication
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
       handleAuthSuccess({ 
@@ -49,14 +92,32 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     } catch (err: any) {
       setError(err.message.includes('auth/invalid-credential') ? 'Invalid email address or password. please check and try again!' : err.message);
       setLoading(false);
+      // Reset captcha on failure
+      setCaptchaToken(null);
     }
   };
 
   const handleGoogleLogin = async () => {
+    // Google login might also need captcha verification
+    if (!captchaToken) {
+      setError('Please complete the security check');
+      setCaptchaError(true);
+      return;
+    }
+
     setLoading(true);
     setError('');
     
     try {
+      const isValidCaptcha = await verifyCaptcha(captchaToken);
+      
+      if (!isValidCaptcha) {
+        setError('Security check failed. Please try again.');
+        setCaptchaToken(null);
+        setLoading(false);
+        return;
+      }
+
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
@@ -69,12 +130,28 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     } catch (err: any) {
       setError(err.message);
       setLoading(false);
+      setCaptchaToken(null);
     }
   };
 
   const handleRestoreClick = () => {
     onClose();
     navigate('/forgot');
+  };
+
+  const onCaptchaVerify = (token: string) => {
+    setCaptchaToken(token);
+    setCaptchaError(false);
+    setError('');
+  };
+
+  const onCaptchaExpire = () => {
+    setCaptchaToken(null);
+  };
+
+  const onCaptchaError = () => {
+    setCaptchaError(true);
+    setError('Security check failed. Please try again.');
   };
 
   return (
@@ -239,7 +316,18 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
                   </div>
                 </div>
 
-                {/* Cloudflare Turnstile CAPTCHA - REMOVED */}
+                {/* Cloudflare Turnstile CAPTCHA */}
+<div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
+  <Turnstile
+    ref={turnstileRef}
+    sitekey={siteKey}
+    onVerify={onCaptchaVerify}
+    onExpire={onCaptchaExpire}
+    onError={onCaptchaError}
+    theme="dark"
+    className="scale-90 sm:scale-100"
+  />
+</div>
 
                 <button
                   type="submit"
