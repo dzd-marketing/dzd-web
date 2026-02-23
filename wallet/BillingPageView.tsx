@@ -455,46 +455,49 @@ export default function BillingPageView({ user: propUser }: any) {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* BANK DETAILS */}
-            <div className="lg:col-span-5 space-y-6">
-              <h3 className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1 font-mono">PAYMENT DETAILS</h3>
-              <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="w-10 h-10 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-500">
-                    <Landmark size={20} />
-                  </div>
-                  <button onClick={() => copyToClipboard("71782008")} className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
-                    {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} className="text-slate-400" />}
-                  </button>
-                </div>
-                <div className="space-y-0.5 mb-3">
-                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
-                  <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Bank of Ceylon (BOC)</p>
-                </div>
-                <div className="space-y-0.5 mb-3">
-                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
-                  <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Example</p>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-0.5">
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
-                    <h4 className="text-md font-mono font-black text-blue-500 tracking-wider">71782008</h4>
-                  </div>
-                  <div className="space-y-0.5">
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
-                    <p className="text-[11px] font-black text-slate-900 dark:text-white uppercase">Mawanella</p>
-                  </div>
-                </div>
-              </div>
+{/* BANK DETAILS */}
+<div className="lg:col-span-5 space-y-6">
+  <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono">PAYMENT DETAILS</h3>
+  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
+    <div className="flex justify-between items-start mb-4">
+      <div className="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-500">
+        <Landmark size={24} />
+      </div>
+      <button onClick={() => copyToClipboard("71782008")} className="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
+        {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} className="text-slate-400" />}
+      </button>
+    </div>
+    
+    <div className="space-y-1 mb-4">
+      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
+      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Sampath Bank</p>
+    </div>
+    
+    <div className="space-y-1 mb-4">
+      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
+      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">M.D.C Dissanayaka</p>
+    </div>
+    
+    <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-1">
+        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
+        <h4 className="text-lg font-mono font-black text-blue-500 tracking-wider">1064 5519 3809</h4>
+      </div>
+      <div className="space-y-1">
+        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
+        <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Kegalle</p>
+      </div>
+    </div>
+  </div>
 
-              <div className="bg-white dark:bg-[#0f172a]/40 rounded-2xl p-5 border border-slate-200 dark:border-white/5 flex items-center gap-4">
-                <div className="w-9 h-9 bg-orange-500/10 rounded-lg flex items-center justify-center text-orange-500 font-black italic text-[10px]">ez</div>
-                <div>
-                  <p className="text-[8px] font-black text-slate-400 uppercase">Mobile Wallet (eZ Cash)</p>
-                  <p className="text-md font-mono font-black text-slate-900 dark:text-white">0766247995</p>
-                </div>
-              </div>
-            </div>
+  <div className="bg-white dark:bg-[#0f172a]/40 rounded-2xl p-6 border border-slate-200 dark:border-white/5 flex items-center gap-4">
+    <div className="w-11 h-11 bg-orange-500/10 rounded-xl flex items-center justify-center text-orange-500 font-black italic text-sm">ez</div>
+    <div>
+      <p className="text-[10px] font-black text-slate-400 uppercase">Mobile Wallet (eZ Cash)</p>
+      <p className="text-lg font-mono font-black text-slate-900 dark:text-white">0766247995</p>
+    </div>
+  </div>
+</div>
 
             {/* DEPOSIT FORM */}
             <div className="lg:col-span-7">
