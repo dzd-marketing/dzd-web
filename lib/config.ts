@@ -4,7 +4,7 @@ export const loadConfig = async () => {
   if (appConfig) return appConfig;
   
   const token = await auth.currentUser?.getIdToken();
-  const res = await fetch('/api/hukannathuwa palayan huththo', {
+  const res = await fetch('/api/hukannathuwa-palayan-huththo', {
     headers: { 'Authorization': `Bearer ${token}` }
   });
   
