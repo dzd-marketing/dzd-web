@@ -454,7 +454,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
     if (serviceName === 'WhatsApp') {
       navigate('/wa-boost');
     } else {
-      navigate('/services'); // or '/dashboard' – adjust as needed
+      navigate('/dashboard/services'); // or '/dashboard' – adjust as needed
     }
   };
 
