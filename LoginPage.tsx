@@ -16,6 +16,8 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaError, setCaptchaError] = useState(false);
+  const [siteKey, setSiteKey] = useState<string>(''); // 👈 ADD THIS STATE
+  const [configLoading, setConfigLoading] = useState(true); // 👈 ADD LOADING STATE
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
