@@ -40,7 +40,7 @@ export const loadConfig = async () => {
     configPromise = (async () => {
       try {
         // Dynamically import auth to avoid circular dependency
-        const { auth } = await import('./firebase');
+        const { auth } = await import('../firebase');
         
         // Wait for auth to be ready
         const token = await new Promise((resolve) => {
