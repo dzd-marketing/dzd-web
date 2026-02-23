@@ -4,7 +4,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', process.env.FRONTEND_URL || '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Firebase-Init');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Firebase-Init, X-Public-Access');
 
   // Handle preflight requests
   if (req.method === 'OPTIONS') {
@@ -17,11 +17,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    // Check if this is a Firebase initialization request (no auth required)
+    // Check request types
     const isFirebaseInit = req.headers['x-firebase-init'] === 'true';
+    const isPublicAccess = req.headers['x-public-access'] === 'true';
     
-    // For non-Firebase requests, require authentication
-    if (!isFirebaseInit) {
+    // Allow public access for login/signup pages and Firebase init
+    if (!isFirebaseInit && !isPublicAccess) {
       const authHeader = req.headers.authorization;
       
       if (!authHeader || !authHeader.startsWith('Bearer ')) {
