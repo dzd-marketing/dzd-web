@@ -154,6 +154,50 @@ export default function App() {
     }
   }, [showLogin, showSignup]);
 
+  //----------------------start dev block----------------------
+  useEffect(() => {
+    const handleContextMenu = (e: MouseEvent) => e.preventDefault();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'F12' ||
+        (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+        (e.ctrlKey && e.key === 'U')
+      ) {
+        e.preventDefault();
+      }
+    };
+
+    const antiDebug = setInterval(() => {
+      (function() {
+        (function a() {
+          try {
+            (function b(i) {
+              if (("" + i / i).length !== 1 || i % 20 === 0) {
+                (function() {}).constructor("debugger")();
+              } else {
+                debugger;
+              }
+              b(++i);
+            })(0);
+          } catch (e) {
+            setTimeout(a, 5000);
+          }
+        })();
+      })();
+    }, 1000);
+
+    document.addEventListener('contextmenu', handleContextMenu);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('contextmenu', handleContextMenu);
+      document.removeEventListener('keydown', handleKeyDown);
+      clearInterval(antiDebug);
+    };
+  }, []);
+
+  //----------------------end dev block----------------------
+
   const toggleTheme = () => {
     const newTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(newTheme);
