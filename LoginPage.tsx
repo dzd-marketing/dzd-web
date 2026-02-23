@@ -19,7 +19,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const navigate = useNavigate();
 
   // Get site key from environment variables
-  const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
+  const siteKey = process.env.CLOUDFLARE_TURNSTILE_SITE_KEY;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
