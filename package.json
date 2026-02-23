@@ -9,23 +9,27 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@paypal/react-paypal-js": "^8.9.2",
+    "firebase": "^12.9.0",
+    "lucide-react": "0.463.0",
+    "nodemailer": "^8.0.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-router-dom": "6.28.0",
-    "lucide-react": "0.463.0",
-    "firebase": "^12.9.0",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
+    "react-router-dom": "6.28.0",
+    "react-turnstile": "^1.1.5",
     "rehype-raw": "^7.0.0",
-    "nodemailer": "^8.0.1",
-    "react-turnstile": "^1.1.5"
+    "remark-gfm": "^4.0.1",
+    "jspdf": "^4.2.0",
+    "html2canvas": "^1.4.1"
   },
   "devDependencies": {
+    "@emailjs/browser": "^4.4.1",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
-    "typescript": "~5.8.2",
-    "vite": "^6.2.0",
     "mongoose": "^9.2.1",
-    "@emailjs/browser": "^4.4.1"
+    "typescript": "~5.8.2",
+    "vite": "^6.4.1",
+    "@vercel/node": "^5.6.6"
   }
 }
