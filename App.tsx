@@ -24,6 +24,8 @@ import WaBoost from './waboost/WhatsAppBoostView';
 import Maintain from './Maintenance.tsx' // Maintance page 
 import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
+import CookieBanner from './CookieBanner';
+
 
 
 const LoadingSpinner = () => {
