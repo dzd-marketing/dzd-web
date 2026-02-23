@@ -14,6 +14,8 @@ import {
   deleteDoc,
   Timestamp 
 } from "firebase/firestore";
+import { getConfig } from './lib/config';
+const config = getConfig();
 
 const firebaseConfig = {
       apiKey: config.FIREBASE_API_KEY,
