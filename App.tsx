@@ -23,7 +23,6 @@ import Footer from './Footer';
 import WaBoost from './waboost/WhatsAppBoostView';
 import Maintain from './Maintenance.tsx' // Maintance page 
 import WhatsAppPopup from './WhatsAppPopup';
-import CheckoutPage from './CheckoutPage';
 
 
 const LoadingSpinner = () => {
@@ -228,7 +227,6 @@ export default function App() {
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
               <Route path="*" element={<Navigate to="/" />} />
               <Route path="/maintain" element={<Maintain />} />
-              <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
             </Routes>
           </main>
 
