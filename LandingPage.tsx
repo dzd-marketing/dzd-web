@@ -81,7 +81,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
 
   // Check auth state
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = auth.onAuthStateChanged((user) => {
       setUser(user);
     });
     return () => unsubscribe();
