@@ -132,7 +132,7 @@ useEffect(() => {
     if (firebaseUser) {
       try {
         // Wait for Firestore to be ready
-        const userDocRef = await db.doc(`users/${firebaseUser.uid}`);
+        const userDocRef = doc(db, 'users', firebaseUser.uid);
         const userDoc = await getDoc(userDocRef);
         
         if (userDoc.exists()) {
