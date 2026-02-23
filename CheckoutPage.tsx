@@ -17,7 +17,7 @@ import {
   PayPalHostedField,
   usePayPalHostedFields
 } from '@paypal/react-paypal-js';
-import { getLkrToUsdRate, convertLkrToUsd, convertUsdToLkr, formatCurrency } from './src/utils/currency';
+import { getLkrToUsdRate, convertLkrToUsd } from './src/utils/currency';
 import jsPDF from 'jspdf';
 
 const PAYPAL_WORKER_URL = import.meta.env.VITE_PAYPAL_WORKER_URL;
@@ -47,20 +47,26 @@ interface PaymentRecord {
 const SubmitPayment = ({ processing, disabled }: { processing: boolean; disabled: boolean }) => {
   const hostedFields = usePayPalHostedFields();
 
-  const handleClick = () => {
-    if (typeof hostedFields.submit !== "function") {
+  const handleClick = async () => {
+    if (!hostedFields || typeof hostedFields.submit !== "function") {
       console.error("Hosted fields not ready");
       return;
     }
     
-    // Get cardholder name from input
-    const cardholderName = (document.getElementById('cardholder-name') as HTMLInputElement)?.value || 'Customer';
+    const cardholderName = (document.getElementById('cardholder-name') as HTMLInputElement)?.value;
     
-    hostedFields.submit({
-      cardholderName: cardholderName
-    }).catch((err) => {
+    if (!cardholderName) {
+      alert('Please enter cardholder name');
+      return;
+    }
+    
+    try {
+      await hostedFields.submit({
+        cardholderName: cardholderName
+      });
+    } catch (err) {
       console.error("Submit error:", err);
-    });
+    }
   };
 
   return (
@@ -92,7 +98,6 @@ export default function CheckoutPage() {
 
   // Transaction ID from URL or generate new
   const [transactionId, setTransactionId] = useState(params.transactionId || '');
-  const [darkMode, setDarkMode] = useState(false);
 
   // Form state
   const [email, setEmail] = useState('');
@@ -113,7 +118,6 @@ export default function CheckoutPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [paymentRecord, setPaymentRecord] = useState<PaymentRecord | null>(null);
   const [copied, setCopied] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Validation errors
   const [errors, setErrors] = useState({
@@ -122,9 +126,6 @@ export default function CheckoutPage() {
     cardholderName: '',
     terms: ''
   });
-
-  // Navigation items
-  const navItems = ['Home', 'About Us', 'Terms', 'Contact', 'Support'];
 
   // Scroll to top on mount
   useEffect(() => {
@@ -162,17 +163,16 @@ export default function CheckoutPage() {
     return () => unsubscribe();
   }, []);
 
-// Update your PayPal options
-const paypalOptions = {
-  clientId: PAYPAL_CLIENT_ID,
-  currency: 'USD',
-  intent: 'capture',
-  components: 'hosted-fields',
-  'enable-funding': 'card',
-  'disable-funding': 'credit,bancontact,eps,giropay,ideal,mybank,p24,sepa,sofort,venmo',
-  // Add this to specify it's for standard PayPal, not Braintree
-  vault: false,
-};
+  // PayPal options - FIXED: Removed vault: false which was causing issues
+  const paypalOptions = {
+    clientId: PAYPAL_CLIENT_ID,
+    currency: 'USD',
+    intent: 'capture',
+    components: 'hosted-fields',
+    'enable-funding': 'card',
+    'disable-funding': 'credit,bancontact,eps,giropay,ideal,mybank,p24,sepa,sofort,venmo'
+  };
+
   // Validate form
   const validateForm = (): boolean => {
     const newErrors = {
@@ -765,39 +765,108 @@ const paypalOptions = {
                     )}
                   </div>
 
-                  {/* Card Number */}
+                  {/* Card Number - FIXED: Using PayPalHostedField component */}
                   <div className="mb-4">
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Card Number <span className="text-red-500">*</span>
                     </label>
-                    <div 
+                    <PayPalHostedField
                       id="card-number"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent bg-white"
-                      style={{ height: '50px' }}
-                    ></div>
+                      hostedFieldType="number"
+                      options={{
+                        selector: '#card-number',
+                        placeholder: '4111 1111 1111 1111',
+                        style: {
+                          'input': {
+                            'color': '#000',
+                            'font-family': 'system-ui, -apple-system, sans-serif',
+                            'font-size': '16px',
+                            'padding': '12px',
+                            'width': '100%',
+                            'border': '1px solid #d1d5db',
+                            'border-radius': '8px',
+                            'background': '#fff'
+                          },
+                          'input:focus': {
+                            'outline': 'none',
+                            'border-color': '#3b82f6',
+                            'box-shadow': '0 0 0 2px rgba(59,130,246,0.2)'
+                          },
+                          'input.invalid': {
+                            'border-color': '#ef4444'
+                          }
+                        }
+                      }}
+                    />
                   </div>
 
-                  {/* Expiry and CVV */}
+                  {/* Expiry and CVV - FIXED: Using PayPalHostedField components */}
                   <div className="grid grid-cols-2 gap-4 mb-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Expiry Date <span className="text-red-500">*</span>
                       </label>
-                      <div 
+                      <PayPalHostedField
                         id="expiration-date"
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent bg-white"
-                        style={{ height: '50px' }}
-                      ></div>
+                        hostedFieldType="expirationDate"
+                        options={{
+                          selector: '#expiration-date',
+                          placeholder: 'MM/YY',
+                          style: {
+                            'input': {
+                              'color': '#000',
+                              'font-family': 'system-ui, -apple-system, sans-serif',
+                              'font-size': '16px',
+                              'padding': '12px',
+                              'width': '100%',
+                              'border': '1px solid #d1d5db',
+                              'border-radius': '8px',
+                              'background': '#fff'
+                            },
+                            'input:focus': {
+                              'outline': 'none',
+                              'border-color': '#3b82f6',
+                              'box-shadow': '0 0 0 2px rgba(59,130,246,0.2)'
+                            },
+                            'input.invalid': {
+                              'border-color': '#ef4444'
+                            }
+                          }
+                        }}
+                      />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         CVV <span className="text-red-500">*</span>
                       </label>
-                      <div 
+                      <PayPalHostedField
                         id="cvv"
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent bg-white"
-                        style={{ height: '50px' }}
-                      ></div>
+                        hostedFieldType="cvv"
+                        options={{
+                          selector: '#cvv',
+                          placeholder: '123',
+                          style: {
+                            'input': {
+                              'color': '#000',
+                              'font-family': 'system-ui, -apple-system, sans-serif',
+                              'font-size': '16px',
+                              'padding': '12px',
+                              'width': '100%',
+                              'border': '1px solid #d1d5db',
+                              'border-radius': '8px',
+                              'background': '#fff'
+                            },
+                            'input:focus': {
+                              'outline': 'none',
+                              'border-color': '#3b82f6',
+                              'box-shadow': '0 0 0 2px rgba(59,130,246,0.2)'
+                            },
+                            'input.invalid': {
+                              'border-color': '#ef4444'
+                            }
+                          }
+                        }}
+                      />
                     </div>
                   </div>
 
