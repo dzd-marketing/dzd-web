@@ -45,7 +45,6 @@ import {
 } from 'lucide-react';
 import Footer from './Footer';
 import { auth } from './firebase';
-import { onAuthStateChanged } from 'firebase/auth';
 
 const RevealSection: React.FC<{ children: React.ReactNode, className?: string }> = ({ children, className = "" }) => {
   const ref = useRef<HTMLDivElement>(null);
