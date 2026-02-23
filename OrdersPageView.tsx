@@ -304,7 +304,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   };
 
 // ============================================
-// REFRESH ORDER STATUSES FROM SMM API
+// REFRESH ORDER STATUSES FROM SMM API (Only recent orders)
 // ============================================
 const refreshOrderStatuses = async () => {
   if (!orders.length || !currentUser) return;
@@ -312,15 +312,35 @@ const refreshOrderStatuses = async () => {
   setRefreshing(true);
   
   try {
+    // Get orders from the last 24 hours only
+    const oneDayAgo = new Date();
+    oneDayAgo.setDate(oneDayAgo.getDate() - 1); // 24 hours ago
+    
+    // Filter to only get orders placed in the last 24 hours
+    const recentOrders = orders.filter(order => {
+      if (!order.date) return false;
+      const orderDate = new Date(order.date);
+      return orderDate >= oneDayAgo;
+    });
+
+    console.log(`Refreshing ${recentOrders.length} recent orders (skipping ${orders.length - recentOrders.length} older orders)`);
+
+    // If no recent orders, just exit
+    if (recentOrders.length === 0) {
+      console.log('No recent orders to refresh');
+      setRefreshing(false);
+      return;
+    }
+
     const updatedOrders = await Promise.all(
-      orders.map(async (order) => {
+      recentOrders.map(async (order) => {
         try {
           const statusData = await fetchSmmApi({
             action: 'status',
             order: order.orderId
           });
           
-          // ✅ FIX: Check if statusData has a valid status field
+          // ✅ Check if statusData has a valid status field
           if (statusData && typeof statusData === 'object' && statusData.status) {
             // Only update if we have a valid status
             await updateOrderStatus(order.id, statusData);
@@ -344,8 +364,25 @@ const refreshOrderStatuses = async () => {
         }
       })
     );
+
+    // Now merge the updated recent orders with the unchanged older orders
+    const updatedOrdersMap = new Map();
     
-    setOrders(updatedOrders);
+    // First, add all current orders to the map
+    orders.forEach(order => {
+      updatedOrdersMap.set(order.id, order);
+    });
+    
+    // Then override with the updated recent orders
+    updatedOrders.forEach(updatedOrder => {
+      updatedOrdersMap.set(updatedOrder.id, updatedOrder);
+    });
+    
+    // Convert map back to array
+    const finalOrders = Array.from(updatedOrdersMap.values());
+    
+    setOrders(finalOrders);
+    
   } catch (err) {
     console.error('Status refresh failed:', err);
   } finally {
@@ -692,8 +729,12 @@ const handleManualRefresh = async () => {
   setRefreshing(true);
   
   try {
+    // First load fresh orders from Firebase to get any new ones
     await loadUserOrders();
+    
+    // Then refresh statuses (now only recent orders will be updated)
     await refreshOrderStatuses();
+    
     if (currentUser) {
       await fetchUserBalance(currentUser.uid);
     }
