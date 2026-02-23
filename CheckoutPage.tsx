@@ -13,8 +13,9 @@ import {
 import { auth } from './firebase';
 import { 
   PayPalScriptProvider, 
-  PayPalCardFieldsProvider, 
-  PayPalCardFieldsForm 
+  PayPalCardFieldsProvider,
+  PayPalCardFieldsForm,
+  usePayPalCardFields
 } from '@paypal/react-paypal-js';
 import { getLkrToUsdRate, convertLkrToUsd, convertUsdToLkr, formatCurrency } from './src/utils/currency';
 import jsPDF from 'jspdf';
@@ -41,6 +42,34 @@ interface PaymentRecord {
   createdAt: string;
   payerName?: string;
 }
+
+// Submit Button Component using the hook
+const SubmitButton = ({ processing, disabled }: { processing: boolean; disabled: boolean }) => {
+  const { cardFields } = usePayPalCardFields();
+
+  const handleClick = () => {
+    if (typeof cardFields?.submit !== "function") return;
+    cardFields.submit()
+      .catch((err) => console.error("Submit error:", err));
+  };
+
+  return (
+    <button
+      onClick={handleClick}
+      disabled={processing || disabled}
+      className="w-full bg-gradient-to-r from-orange-500 to-blue-500 text-white py-3 rounded-xl font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-6"
+    >
+      {processing ? (
+        <span className="flex items-center justify-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          Processing...
+        </span>
+      ) : (
+        'Pay with Card'
+      )}
+    </button>
+  );
+};
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -76,13 +105,6 @@ export default function CheckoutPage() {
     email: '',
     whatsapp: '',
     terms: ''
-  });
-
-  // Card field state
-  const [cardFieldsValid, setCardFieldsValid] = useState({
-    number: false,
-    expiry: false,
-    cvv: false
   });
 
   // Navigation items
@@ -175,16 +197,6 @@ export default function CheckoutPage() {
     return `${prefix}-${timestamp}-${random}`;
   };
 
-  // Navigation with loading buffer
-  const navigateWithBuffer = (path: string, state?: any) => {
-    setIsNavigating(true);
-    
-    setTimeout(() => {
-      navigate(path, state);
-      setTimeout(() => setIsNavigating(false), 100);
-    }, 300);
-  };
-
   // Validate form
   const validateForm = (): boolean => {
     const newErrors = {
@@ -223,6 +235,8 @@ export default function CheckoutPage() {
     }
 
     try {
+      console.log('Creating card order with amount:', usdAmount?.toFixed(2));
+      
       const response = await fetch(`${PAYPAL_WORKER_URL}/create-card-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -239,10 +253,12 @@ export default function CheckoutPage() {
 
       if (!response.ok) {
         const error = await response.text();
+        console.error('Order creation failed:', error);
         throw new Error(`Failed to create order: ${error}`);
       }
 
       const order = await response.json();
+      console.log('Order created:', order.id);
       return order.id;
     } catch (error) {
       console.error('Order creation error:', error);
@@ -257,6 +273,8 @@ export default function CheckoutPage() {
     setError('');
 
     try {
+      console.log('Approving card payment for order:', data.orderId);
+      
       const response = await fetch(`${PAYPAL_WORKER_URL}/capture-card-payment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -907,7 +925,7 @@ useEffect(() => {
                   </div>
                 </div>
 
-                {/* Card Fields Component */}
+                {/* SIMPLE CARD FIELDS FORM - This should now work */}
                 <div className="mb-8">
                   <PayPalScriptProvider options={paypalOptions}>
                     <PayPalCardFieldsProvider
@@ -917,61 +935,12 @@ useEffect(() => {
                         console.error('Card error:', err);
                         setError('Payment failed. Please check your card details.');
                       }}
-                      onValidate={({ errors }) => {
-                        setCardFieldsValid({
-                          number: !errors.number,
-                          expiry: !errors.expiryDate,
-                          cvv: !errors.cvv
-                        });
-                      }}
                     >
-                      <div className="space-y-4">
-                        {/* Card Number Field */}
-                        <div>
-                          <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
-                            Card Number
-                          </label>
-                          <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white">
-                            <PayPalCardFieldsForm.CardNumberField className="w-full bg-transparent outline-none text-white placeholder-gray-500" />
-                          </div>
-                        </div>
-
-                        {/* Expiry and CVV Row */}
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
-                              Expiry Date
-                            </label>
-                            <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white">
-                              <PayPalCardFieldsForm.ExpiryField className="w-full bg-transparent outline-none text-white placeholder-gray-500" />
-                            </div>
-                          </div>
-                          <div>
-                            <label className="block text-xs uppercase tracking-widest text-gray-400 mb-2">
-                              CVV
-                            </label>
-                            <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white">
-                              <PayPalCardFieldsForm.CVVField className="w-full bg-transparent outline-none text-white placeholder-gray-500" />
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Submit Button */}
-                        <button
-                          type="submit"
-                          disabled={processing || !agreeToTerms || !cardFieldsValid.number || !cardFieldsValid.expiry || !cardFieldsValid.cvv}
-                          className="w-full bg-gradient-to-r from-orange-500 to-blue-500 text-white py-3 rounded-xl font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-6"
-                        >
-                          {processing ? (
-                            <span className="flex items-center justify-center gap-2">
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                              Processing...
-                            </span>
-                          ) : (
-                            'Pay Now'
-                          )}
-                        </button>
+                      <div className="bg-white/5 border border-white/10 rounded-xl p-4 mb-4">
+                        <PayPalCardFieldsForm />
                       </div>
+                      
+                      <SubmitButton processing={processing} disabled={!agreeToTerms} />
                     </PayPalCardFieldsProvider>
                   </PayPalScriptProvider>
                   
