@@ -155,6 +155,7 @@ export default function App() {
   }, [showLogin, showSignup]);
 
   //----------------------start dev block----------------------
+  {/* thawakalikawa athhituwana ladi 
   useEffect(() => {
     const handleContextMenu = (e: MouseEvent) => e.preventDefault();
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -197,6 +198,7 @@ export default function App() {
   }, []);
 
   //----------------------end dev block----------------------
+   */}
 
   const toggleTheme = () => {
     const newTheme = theme === 'dark' ? 'light' : 'dark';
