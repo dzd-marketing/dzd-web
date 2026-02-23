@@ -314,7 +314,7 @@ const refreshOrderStatuses = async () => {
   try {
     // Get orders from the last 24 hours only
     const oneDayAgo = new Date();
-    oneDayAgo.setDate(oneDayAgo.getDate() - 1); // 24 hours ago
+    oneDayAgo.setHours(oneDayAgo.getHours() - 6);
     
     // Filter to only get orders placed in the last 24 hours
     const recentOrders = orders.filter(order => {
