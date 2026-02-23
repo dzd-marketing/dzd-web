@@ -18,9 +18,7 @@ import {
 
 import { loadFirebaseConfig } from './lib/config';
 
-// Create a promise that will resolve with firebase instances
 const firebasePromise = (async () => {
-  // Use loadFirebaseConfig instead of loadConfig
   const config = await loadFirebaseConfig();
   
   const firebaseConfig = {
