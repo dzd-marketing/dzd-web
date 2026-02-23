@@ -128,22 +128,35 @@ export default function App() {
     setTheme(savedTheme);
     document.documentElement.classList.toggle('dark', savedTheme === 'dark');
     
-    const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
-      if (firebaseUser) {
-        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+useEffect(() => {
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  setTheme(savedTheme);
+  document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+  
+  const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
+    if (firebaseUser) {
+      try {
+        // Wait for Firestore to be ready
+        const userDocRef = await db.doc(`users/${firebaseUser.uid}`);
+        const userDoc = await getDoc(userDocRef);
+        
         if (userDoc.exists()) {
           setUser({ uid: firebaseUser.uid, email: firebaseUser.email, ...userDoc.data() });
         } else {
           setUser({ uid: firebaseUser.uid, email: firebaseUser.email, name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] });
         }
-      } else {
-        setUser(null);
+      } catch (error) {
+        console.error('Error fetching user doc:', error);
+        setUser({ uid: firebaseUser.uid, email: firebaseUser.email });
       }
-      setLoading(false);
-    });
+    } else {
+      setUser(null);
+    }
+    setLoading(false);
+  });
 
-    return () => unsubscribe();
-  }, []);
+  return () => unsubscribe();
+}, []);
 
   useEffect(() => {
     if (showLogin || showSignup) {
