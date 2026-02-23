@@ -5,7 +5,7 @@ import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import Turnstile from 'react-turnstile';
-import { loadConfig } from './lib/config'; // Add this import
+import { loadPublicConfig } from './lib/config'; // Add this import
 
 export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLogin: (u: any) => void, onClose: () => void, onSwitchToSignup: () => void }) {
   const [email, setEmail] = useState('');
@@ -24,7 +24,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   useEffect(() => {
     const loadSiteKey = async () => {
       try {
-        const config = await loadConfig();
+        const config = await loadPublicConfig();
         setSiteKey(config.CLOUDFLARE_TURNSTILE_SITE_KEY);
       } catch (error) {
         console.error('Failed to load Turnstile site key:', error);
