@@ -78,7 +78,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 // Updated email HTML section in your API
 
 await transporter.sendMail({
-  from: `"DzD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
+  from: `"DzD Marketing" <${process.env.ZOHO_EMAIL_RESET_USER}>`,
   to: email,
   subject: 'Your password reset code for DzD Marketing',
   html: `
