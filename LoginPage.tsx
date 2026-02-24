@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, Eye, EyeOff, X, Check, Loader2, Zap, Shield } from 'lucide-react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import Turnstile from 'react-turnstile';
@@ -94,116 +94,108 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     }
   };
 
-  const handleGoogleLogin = async () => {
-    if (!captchaToken) {
-      setError('Please complete the security check');
-      setCaptchaError(true);
+const handleGoogleLogin = async () => {
+  if (!captchaToken) {
+    setError('Please complete the security check');
+    setCaptchaError(true);
+    return;
+  }
+
+  setLoading(true);
+  setError('');
+  
+  try {
+    const isValidCaptcha = await verifyCaptcha(captchaToken);
+    
+    if (!isValidCaptcha) {
+      setError('Security check failed. Please try again.');
+      setCaptchaToken(null);
+      setLoading(false);
       return;
     }
 
-    setLoading(true);
-    setError('');
-    
-    try {
-      const isValidCaptcha = await verifyCaptcha(captchaToken);
-      
-      if (!isValidCaptcha) {
-        setError('Security check failed. Please try again.');
-        setCaptchaToken(null);
-        setLoading(false);
-        return;
-      }
+    // Initialize Google OAuth
+    const client = google.accounts.oauth2.initCodeClient({
+      client_id: googleClientId,
+      scope: 'email profile openid',
+      ux_mode: 'popup',
+      callback: async (response) => {
+        if (response.code) {
+          try {
+            // Exchange code for tokens
+            const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
+              body: new URLSearchParams({
+                code: response.code,
+                client_id: googleClientId,
+                client_secret: googleClientSecret,
+                redirect_uri: 'postmessage',
+                grant_type: 'authorization_code',
+              }),
+            });
 
-      // Initialize Google OAuth
-      const client = google.accounts.oauth2.initCodeClient({
-        client_id: googleClientId,
-        scope: 'email profile openid',
-        ux_mode: 'popup',
-        callback: async (response) => {
-          if (response.code) {
-            try {
-              // Exchange code for tokens
-              const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: new URLSearchParams({
-                  code: response.code,
-                  client_id: googleClientId,
-                  client_secret: googleClientSecret,
-                  redirect_uri: 'postmessage',
-                  grant_type: 'authorization_code',
-                }),
+            const tokens = await tokenResponse.json();
+            
+            // Create Firebase credential with the ID token
+            const credential = GoogleAuthProvider.credential(tokens.id_token);
+            
+            // Sign in to Firebase with the credential
+            const userCredential = await signInWithCredential(auth, credential);
+            
+            // Now we can safely write to Firestore because user is authenticated
+            const userRef = doc(db, 'users', userCredential.user.uid);
+            const userDoc = await getDoc(userRef);
+            
+            const userData = {
+              email: userCredential.user.email,
+              name: userCredential.user.displayName,
+              photoURL: userCredential.user.photoURL,
+              lastLogin: new Date(),
+              provider: 'google'
+            };
+
+            if (!userDoc.exists()) {
+              await setDoc(userRef, {
+                ...userData,
+                createdAt: new Date(),
+                uid: userCredential.user.uid
               });
-
-              const tokens = await tokenResponse.json();
-              
-              // Get user info from Google
-              const userInfoResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-                headers: { 
-                  'Authorization': `Bearer ${tokens.access_token}` 
-                }
-              });
-              const userInfo = await userInfoResponse.json();
-
-              // Sign in to Firebase with the ID token
-              const { getAuth, signInWithCustomToken } = await import('firebase/auth');
-              
-              // Create a custom token or use signInWithCredential
-              // For this flow, we'll create/update user in Firestore directly
-              
-              // Check if user exists in Firestore
-              const userRef = doc(db, 'users', userInfo.sub);
-              const userDoc = await getDoc(userRef);
-              
-              const userData = {
-                email: userInfo.email,
-                name: userInfo.name,
-                photoURL: userInfo.picture,
-                lastLogin: new Date(),
-                provider: 'google'
-              };
-
-              if (!userDoc.exists()) {
-                await setDoc(userRef, {
-                  ...userData,
-                  createdAt: new Date(),
-                  uid: userInfo.sub
-                });
-              } else {
-                await setDoc(userRef, userData, { merge: true });
-              }
-
-              handleAuthSuccess({
-                uid: userInfo.sub,
-                email: userInfo.email,
-                name: userInfo.name,
-                photoURL: userInfo.picture
-              });
-
-            } catch (exchangeError) {
-              console.error('Token exchange failed:', exchangeError);
-              setError('Google sign-in failed. Please try again.');
-              setLoading(false);
+            } else {
+              await setDoc(userRef, userData, { merge: true });
             }
+
+            handleAuthSuccess({
+              uid: userCredential.user.uid,
+              email: userCredential.user.email,
+              name: userCredential.user.displayName,
+              photoURL: userCredential.user.photoURL
+            });
+
+          } catch (exchangeError) {
+            console.error('Token exchange failed:', exchangeError);
+            setError('Google sign-in failed. Please try again.');
+            setLoading(false);
           }
-        },
-        error_callback: (error) => {
-          console.error('Google OAuth error:', error);
-          setError('Google sign-in failed. Please try again.');
-          setLoading(false);
         }
-      });
+      },
+      error_callback: (error) => {
+        console.error('Google OAuth error:', error);
+        setError('Google sign-in failed. Please try again.');
+        setLoading(false);
+      }
+    });
 
-      client.requestCode();
+    client.requestCode();
 
-    } catch (err: any) {
-      setError(err.message || 'Google sign-in failed');
-      setLoading(false);
-      setCaptchaToken(null);
-    }
-  };
+  } catch (err: any) {
+    setError(err.message || 'Google sign-in failed');
+    setLoading(false);
+    setCaptchaToken(null);
+  }
+};
 
   const handleRestoreClick = () => {
     onClose();
