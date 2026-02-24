@@ -25,7 +25,6 @@ import Maintain from './Maintenance.tsx' // Maintance page
 import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
-import ForgotPasswordPage from 'ForgotPasswordPage';
 
 
 
