@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, Eye, EyeOff, X, Check, Loader2, Zap, Shield } from 'lucide-react';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import Turnstile from 'react-turnstile';
 
@@ -18,8 +18,10 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
-  // Get site key from environment variables
+  // Get environment variables
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const googleClientSecret = import.meta.env.VITE_GOOGLE_CLIENT_SECRET;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -30,17 +32,16 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const handleAuthSuccess = (userData: any) => {
     setSuccess(true);
     setError('');
-    onLogin(userData); // Update parent component state
+    onLogin(userData);
     
     setTimeout(() => {
-      onClose(); // Close login modal
-      navigate('/dashboard'); // ✅ Redirect to dashboard
+      onClose();
+      navigate('/dashboard');
     }, 1500);
   };
 
   const verifyCaptcha = async (token: string) => {
     try {
-      // You'll need to create a backend endpoint to verify the token
       const response = await fetch('/api/verify-captcha', {
         method: 'POST',
         headers: {
@@ -60,7 +61,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validate captcha
     if (!captchaToken) {
       setError('Please complete the security check');
       setCaptchaError(true);
@@ -71,7 +71,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     setError('');
     
     try {
-      // First verify the captcha with your backend
       const isValidCaptcha = await verifyCaptcha(captchaToken);
       
       if (!isValidCaptcha) {
@@ -81,7 +80,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
         return;
       }
 
-      // Proceed with authentication
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
       handleAuthSuccess({ 
@@ -92,13 +90,11 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     } catch (err: any) {
       setError(err.message.includes('auth/invalid-credential') ? 'Invalid email address or password. please check and try again!' : err.message);
       setLoading(false);
-      // Reset captcha on failure
       setCaptchaToken(null);
     }
   };
 
   const handleGoogleLogin = async () => {
-    // Google login might also need captcha verification
     if (!captchaToken) {
       setError('Please complete the security check');
       setCaptchaError(true);
@@ -118,17 +114,92 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
         return;
       }
 
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const result = await signInWithPopup(auth, provider);
-      const userDoc = await getDoc(doc(db, 'users', result.user.uid));
-      handleAuthSuccess({ 
-        uid: result.user.uid, 
-        email: result.user.email, 
-        ...(userDoc.exists() ? userDoc.data() : { name: result.user.displayName }) 
+      // Initialize Google OAuth
+      const client = google.accounts.oauth2.initCodeClient({
+        client_id: googleClientId,
+        scope: 'email profile openid',
+        ux_mode: 'popup',
+        callback: async (response) => {
+          if (response.code) {
+            try {
+              // Exchange code for tokens
+              const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams({
+                  code: response.code,
+                  client_id: googleClientId,
+                  client_secret: googleClientSecret,
+                  redirect_uri: 'postmessage',
+                  grant_type: 'authorization_code',
+                }),
+              });
+
+              const tokens = await tokenResponse.json();
+              
+              // Get user info from Google
+              const userInfoResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { 
+                  'Authorization': `Bearer ${tokens.access_token}` 
+                }
+              });
+              const userInfo = await userInfoResponse.json();
+
+              // Sign in to Firebase with the ID token
+              const { getAuth, signInWithCustomToken } = await import('firebase/auth');
+              
+              // Create a custom token or use signInWithCredential
+              // For this flow, we'll create/update user in Firestore directly
+              
+              // Check if user exists in Firestore
+              const userRef = doc(db, 'users', userInfo.sub);
+              const userDoc = await getDoc(userRef);
+              
+              const userData = {
+                email: userInfo.email,
+                name: userInfo.name,
+                photoURL: userInfo.picture,
+                lastLogin: new Date(),
+                provider: 'google'
+              };
+
+              if (!userDoc.exists()) {
+                await setDoc(userRef, {
+                  ...userData,
+                  createdAt: new Date(),
+                  uid: userInfo.sub
+                });
+              } else {
+                await setDoc(userRef, userData, { merge: true });
+              }
+
+              handleAuthSuccess({
+                uid: userInfo.sub,
+                email: userInfo.email,
+                name: userInfo.name,
+                photoURL: userInfo.picture
+              });
+
+            } catch (exchangeError) {
+              console.error('Token exchange failed:', exchangeError);
+              setError('Google sign-in failed. Please try again.');
+              setLoading(false);
+            }
+          }
+        },
+        error_callback: (error) => {
+          console.error('Google OAuth error:', error);
+          setError('Google sign-in failed. Please try again.');
+          setLoading(false);
+        }
       });
+
+      client.requestCode();
+
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Google sign-in failed');
       setLoading(false);
       setCaptchaToken(null);
     }
@@ -317,17 +388,17 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
                 </div>
 
                 {/* Cloudflare Turnstile CAPTCHA */}
-<div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
-  <Turnstile
-    ref={turnstileRef}
-    sitekey={siteKey}
-    onVerify={onCaptchaVerify}
-    onExpire={onCaptchaExpire}
-    onError={onCaptchaError}
-    theme="dark"
-    className="scale-90 sm:scale-100"
-  />
-</div>
+                <div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
+                  <Turnstile
+                    ref={turnstileRef}
+                    sitekey={siteKey}
+                    onVerify={onCaptchaVerify}
+                    onExpire={onCaptchaExpire}
+                    onError={onCaptchaError}
+                    theme="dark"
+                    className="scale-90 sm:scale-100"
+                  />
+                </div>
 
                 <button
                   type="submit"
