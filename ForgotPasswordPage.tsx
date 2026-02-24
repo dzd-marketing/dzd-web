@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, ArrowLeft, Zap, ArrowRight, Key, Lock, CheckCircle } from 'lucide-react';
 
-export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: () => void }) {
+export default function ForgotPasswordPage({ onLoginClick, onSignupClick }: { onLoginClick?: () => void; onSignupClick?: () => void }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -113,7 +113,10 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
 
       if (data.success) {
         setSuccess('Password updated successfully! Redirecting to login...');
-        setTimeout(() => navigate('/'), 2000);
+          setTimeout(() => {
+    navigate('/');  // Go to homepage
+    onLoginClick?.(); // Trigger login modal
+  }, 2000);
       } else {
         setError(data.error || 'Failed to update password');
       }
@@ -331,7 +334,10 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 dark:bg-blue-600/10 blur-3xl rounded-full -mr-16 -mt-16 pointer-events-none"></div>
           
           <button 
-            onClick={() => navigate('/login')} 
+              onClick={() => {
+    navigate('/');  // Go to homepage
+    onLoginClick?.(); // Trigger login modal
+  }}
             className="group flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-white transition-colors mb-8 text-[10px] font-black uppercase tracking-widest"
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
