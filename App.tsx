@@ -279,6 +279,8 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" />} />
               <Route path="/maintain" element={<Maintain />} />
               <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
+              <Route path="/login" element={<LoginPage onLogin={handleAuth} />} />
+
             </Routes>
           </main>
 
