@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Mail, ArrowLeft, ShieldCheck, Zap, ArrowRight, Key, Lock, CheckCircle } from 'lucide-react';
-import { auth, db } from './firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { useNavigate } from 'react-router-dom';
+import { Mail, ArrowLeft, Zap, ArrowRight, Key, Lock, CheckCircle } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -14,78 +11,34 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState<'email' | 'code' | 'newPassword'>('email');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [resetCode, setResetCode] = useState('');
   const [userId, setUserId] = useState('');
   const navigate = useNavigate();
 
-  // Generate 6-digit random code
-  const generateResetCode = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
-  };
-
-  // Send email via SMTP using your backend API
-  const sendResetCodeEmail = async (email: string, code: string) => {
-    try {
-      const response = await fetch('/api/send-reset-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code })
-      });
-      
-      const data = await response.json();
-      return data.success;
-    } catch (error) {
-      console.error('Email send failed:', error);
-      return false;
-    }
-  };
-
-  // STEP 1: Check if email exists in Firestore
+  // STEP 1: Send reset code
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
     try {
-      // Check if user exists in Firestore
-      const usersRef = collection(db, 'users');
-      const q = query(usersRef, where('email', '==', email));
-      const querySnapshot = await getDocs(q);
-
-      if (querySnapshot.empty) {
-        setError('No account found with this email address');
-        setLoading(false);
-        return;
-      }
-
-      const userDoc = querySnapshot.docs[0];
-      setUserId(userDoc.id);
-
-      // Generate reset code
-      const code = generateResetCode();
-      setResetCode(code);
-
-      // Store reset code in Firestore with expiration (15 minutes)
-      await fetch('/api/store-reset-code', {
+      const response = await fetch('/api/password-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          userId: userDoc.id, 
-          code, 
-          expiresAt: new Date(Date.now() + 15 * 60 * 1000) // 15 minutes
+          action: 'send-reset-code',
+          email 
         })
       });
 
-      // Send email with reset code
-      const emailSent = await sendResetCodeEmail(email, code);
-      
-      if (emailSent) {
+      const data = await response.json();
+
+      if (data.success) {
+        setUserId(data.userId);
         setSuccess('Reset code sent to your email!');
         setStep('code');
       } else {
-        setError('Failed to send email. Please try again.');
+        setError(data.message || 'Failed to send reset code');
       }
-
     } catch (err: any) {
       setError(err.message || 'An error occurred');
     } finally {
@@ -100,11 +53,14 @@ export default function ForgotPasswordPage() {
     setError('');
 
     try {
-      // Verify code from Firestore
-      const response = await fetch('/api/verify-reset-code', {
+      const response = await fetch('/api/password-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, code })
+        body: JSON.stringify({ 
+          action: 'verify-code',
+          userId,
+          code 
+        })
       });
 
       const data = await response.json();
@@ -113,7 +69,7 @@ export default function ForgotPasswordPage() {
         setSuccess('Code verified! Please set your new password.');
         setStep('newPassword');
       } else {
-        setError('Invalid or expired code');
+        setError(data.message || 'Invalid or expired code');
       }
     } catch (err: any) {
       setError('Verification failed');
@@ -128,7 +84,6 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     setError('');
 
-    // Validate passwords
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match');
       setLoading(false);
@@ -142,15 +97,15 @@ export default function ForgotPasswordPage() {
     }
 
     try {
-      // Update password in Firebase Auth and Firestore
-      const response = await fetch('/api/update-password', {
+      const response = await fetch('/api/password-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          userId, 
+          action: 'update-password',
+          userId,
           email,
-          newPassword,
-          code: resetCode 
+          code,
+          newPassword
         })
       });
 
@@ -158,15 +113,6 @@ export default function ForgotPasswordPage() {
 
       if (data.success) {
         setSuccess('Password updated successfully! Redirecting to login...');
-        
-        // Clear the reset code from Firestore
-        await fetch('/api/clear-reset-code', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId })
-        });
-
-        // Redirect to login after 2 seconds
         setTimeout(() => navigate('/'), 2000);
       } else {
         setError(data.error || 'Failed to update password');
