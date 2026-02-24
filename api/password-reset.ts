@@ -316,15 +316,15 @@ await transporter.sendMail({
             You're receiving this email because a password reset code was requested for your DzD Marketing account.
           </p>
           <p class="footer-text" style="margin-bottom: 16px;">
-            If this wasn't you, please ignore this email or <a href="#" style="color: #2563eb; text-decoration: none;">contact support</a> immediately.
+            If this wasn't you, please ignore this email or <a href="https://www.dzd-marketing.site/Contact" style="color: #2563eb; text-decoration: none;">contact support</a> immediately.
           </p>
           
           <div class="footer-links">
-            <a href="#">Help</a>
+            <a href="https://www.dzd-marketing.site/about-us">About-Us</a>
             <span style="color: #e1e4e8;">•</span>
-            <a href="#">Privacy</a>
+            <a href="https://www.dzd-marketing.site/support">Support</a>
             <span style="color: #e1e4e8;">•</span>
-            <a href="#">Terms</a>
+            <a href="https://www.dzd-marketing.site/Contact">Contact</a>
           </div>
           
           <p class="footer-text" style="margin-top: 24px;">
