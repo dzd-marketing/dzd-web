@@ -113,7 +113,7 @@ export default function ForgotPasswordPage() {
 
       if (data.success) {
         setSuccess('Password updated successfully! Redirecting to login...');
-        setTimeout(() => navigate('/'), 2000);
+        setTimeout(() => navigate('/login'), 2000);
       } else {
         setError(data.error || 'Failed to update password');
       }
@@ -331,7 +331,7 @@ export default function ForgotPasswordPage() {
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 dark:bg-blue-600/10 blur-3xl rounded-full -mr-16 -mt-16 pointer-events-none"></div>
           
           <button 
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/login')}
             className="group flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-white transition-colors mb-8 text-[10px] font-black uppercase tracking-widest"
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
@@ -342,7 +342,7 @@ export default function ForgotPasswordPage() {
 
           <div className="mt-10 sm:mt-12 pt-6 sm:pt-8 border-t border-slate-100 dark:border-white/5 text-center">
             <p className="text-slate-400 dark:text-slate-500 text-[10px] font-bold uppercase tracking-widest">
-              Need help? <a href="#" className="text-blue-600 hover:underline">Contact Support</a>
+              Need help? <a href="https://www.dzd-marketing.site/Contact" className="text-blue-600 hover:underline">Contact Support</a>
             </p>
           </div>
         </div>
