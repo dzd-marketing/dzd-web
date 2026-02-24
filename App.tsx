@@ -265,7 +265,7 @@ export default function App() {
               <Route path="/" element={<LandingPage onSignupClick={openSignup} onLoginClick={openLogin} />} />
               <Route path="/onboarding" element={<OnboardingPage user={user} onComplete={handleOnboardingComplete} />} />
               <Route path="/dashboard/*" element={<DashboardPage user={user} />} />
-              <Route path="/forgot" element={<ForgotPasswordPage />} />
+              <Route path="/forgot" element={<ForgotPasswordPage onSignupClick={openSignup} />} />
               <Route path="/support" element={<SupportView />} />
               <Route path="/support/how-to-use" element={<HowToUseView />} />
               <Route path="/support/article/:slug" element={<ArticleView />} />
