@@ -25,6 +25,7 @@ import Maintain from './Maintenance.tsx' // Maintance page
 import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
+import ForgotPasswordPage from 'ForgotPasswordPage';
 
 
 
@@ -262,7 +263,7 @@ export default function App() {
 
           <main className={`selection-blue transition-all duration-300 ${(showLogin || showSignup) ? 'blur-[8px] scale-[0.99] opacity-50 pointer-events-none' : ''}`}>
             <Routes>
-              <Route path="/" element={<LandingPage onSignupClick={openSignup} />} />
+              <Route path="/" element={<LandingPage onSignupClick={openSignup} onLoginClick={openLogin} />} />
               <Route path="/onboarding" element={<OnboardingPage user={user} onComplete={handleOnboardingComplete} />} />
               <Route path="/dashboard/*" element={<DashboardPage user={user} />} />
               <Route path="/forgot" element={<ForgotPasswordPage />} />
