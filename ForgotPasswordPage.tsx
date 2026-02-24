@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, ArrowLeft, Zap, ArrowRight, Key, Lock, CheckCircle } from 'lucide-react';
-import { onAuthStateChanged } from 'firebase/auth';
 
 export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: () => void }) {
   const [email, setEmail] = useState('');
@@ -14,22 +13,6 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
   const [success, setSuccess] = useState('');
   const [userId, setUserId] = useState('');
   const navigate = useNavigate();
-   const [user, setUser] = useState<any>(null);
-
-    useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const handleCreateAccount = () => {
-    if (user) {
-      navigate('/dashboard/services');
-    } else {
-      onSignupClick?.();
-    }
-  };
 
   // STEP 1: Send reset code
   const handleEmailSubmit = async (e: React.FormEvent) => {
@@ -348,7 +331,7 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 dark:bg-blue-600/10 blur-3xl rounded-full -mr-16 -mt-16 pointer-events-none"></div>
           
           <button 
-            onClick={handleCreateAccount}
+            onClick={() => navigate('/login')} 
             className="group flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-white transition-colors mb-8 text-[10px] font-black uppercase tracking-widest"
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
