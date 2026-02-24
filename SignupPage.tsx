@@ -17,11 +17,11 @@ import {
 } from "lucide-react";
 import {
   createUserWithEmailAndPassword,
-  signInWithPopup,
+  signInWithCredential,
   GoogleAuthProvider,
   signOut
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { useNavigate } from "react-router-dom";
 import Turnstile from 'react-turnstile';
@@ -101,8 +101,10 @@ export default function SignupPage({
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
-  // Get site key from environment variables
+  // Get environment variables
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const googleClientSecret = import.meta.env.VITE_GOOGLE_CLIENT_SECRET;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -274,29 +276,87 @@ export default function SignupPage({
         return;
       }
 
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const result = await signInWithPopup(auth, provider);
-      const userData = { 
-        fullName: result.user.displayName || '', 
-        username: result.user.email?.split('@')[0] || '', 
-        email: result.user.email || '', 
-        onboarded: false,
-        createdAt: new Date().toISOString()
-      };
-      await setDoc(doc(db, 'users', result.user.uid), userData, { merge: true });
-      
-      showToast('Successfully signed up with Google! Redirecting...', 'success');
-      setTimeout(() => {
-        onClose();
-        navigate('/dashboard');
-      }, 1500);
-      
+      // Initialize Google OAuth
+      const client = google.accounts.oauth2.initCodeClient({
+        client_id: googleClientId,
+        scope: 'email profile openid',
+        ux_mode: 'popup',
+        callback: async (response) => {
+          if (response.code) {
+            try {
+              // Exchange code for tokens
+              const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams({
+                  code: response.code,
+                  client_id: googleClientId,
+                  client_secret: googleClientSecret,
+                  redirect_uri: 'postmessage',
+                  grant_type: 'authorization_code',
+                }),
+              });
+
+              const tokens = await tokenResponse.json();
+              
+              // Create Firebase credential with the ID token
+              const credential = GoogleAuthProvider.credential(tokens.id_token);
+              
+              // Sign in to Firebase with the credential
+              const userCredential = await signInWithCredential(auth, credential);
+              
+              // Check if user exists in Firestore
+              const userRef = doc(db, 'users', userCredential.user.uid);
+              const userDoc = await getDoc(userRef);
+              
+              const userData = {
+                fullName: userCredential.user.displayName || '',
+                username: userCredential.user.email?.split('@')[0] || '',
+                email: userCredential.user.email || '',
+                photoURL: userCredential.user.photoURL || '',
+                onboarded: false,
+                lastLogin: new Date().toISOString(),
+                provider: 'google'
+              };
+
+              if (!userDoc.exists()) {
+                await setDoc(userRef, {
+                  ...userData,
+                  createdAt: new Date().toISOString()
+                });
+              } else {
+                await setDoc(userRef, userData, { merge: true });
+              }
+              
+              showToast('Successfully signed up with Google! Redirecting...', 'success');
+              setTimeout(() => {
+                onClose();
+                navigate('/dashboard');
+              }, 1500);
+              
+            } catch (exchangeError) {
+              console.error('Token exchange failed:', exchangeError);
+              showToast('Google sign-up failed. Please try again.', 'error');
+              setLoading(false);
+            }
+          }
+        },
+        error_callback: (error) => {
+          console.error('Google OAuth error:', error);
+          showToast('Google sign-up failed. Please try again.', 'error');
+          setLoading(false);
+        }
+      });
+
+      client.requestCode();
+
     } catch (error: any) {
       const errorMessage = getFirebaseErrorMessage(error.code);
       showToast(errorMessage, 'error');
       setLoading(false);
-      setCaptchaToken(null); // Reset captcha on error
+      setCaptchaToken(null);
     }
   };
 
