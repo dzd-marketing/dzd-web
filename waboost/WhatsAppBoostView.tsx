@@ -54,13 +54,13 @@ export default function WhatsAppBoostView({
     }
   }, []);
 
-  // මිල ගණනය කිරීම (API එකෙන් එන Quantity එක මත)
+  // මිල ගණනය කිරීම (Reactions සේවාව සම්පූර්ණයෙන්ම නොමිලේ)
   const currentQty = parseInt(quantity) || 0;
   let totalCost = 0;
   if (type === 'follow') {
     totalCost = (currentQty * 35) / 100;
   } else {
-    totalCost = currentQty > 100 ? ((currentQty - 100) * 5) / 100 : 0;
+    totalCost = 0; // Reactions full free
   }
 
   const refreshBalance = useCallback(async (uid: string) => {
@@ -88,7 +88,9 @@ export default function WhatsAppBoostView({
       setStatus({ type: 'error', msg: 'INVALID CHANNEL LINK' });
       return;
     }
-    if (parseFloat(totalBalance) < totalCost) {
+
+    // Followers සඳහා පමණක් බැලන්ස් එක පරීක්ෂා කරයි
+    if (type === 'follow' && parseFloat(totalBalance) < totalCost) {
       setStatus({ type: 'error', msg: 'INSUFFICIENT BALANCE' });
       return;
     }
@@ -215,7 +217,6 @@ export default function WhatsAppBoostView({
               </div>
             )}
 
-            {/* --- මෙතනයි වෙනස කළේ: Active Nodes (Sessions) Display --- */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Active Users</label>
@@ -228,7 +229,7 @@ export default function WhatsAppBoostView({
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Total Cost</label>
                     <div className="w-full bg-blue-500/5 border border-blue-500/20 rounded-2xl py-4 px-5 text-center flex items-center justify-center h-[52px]">
                         <span className="text-[11px] font-black text-blue-500">
-                            {totalCost > 0 ? `LKR ${totalCost.toFixed(2)}` : (type === 'react' ? 'PROMO: FREE' : '0.00')}
+                            {totalCost > 0 ? `LKR ${totalCost.toFixed(2)}` : 'FREE'}
                         </span>
                     </div>
                 </div>
