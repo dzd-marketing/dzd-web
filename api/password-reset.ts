@@ -75,52 +75,274 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         createdAt: admin.firestore.Timestamp.now()
       });
 
-      // Send email
-      await transporter.sendMail({
-        from: `"DzD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
-        to: email,
-        subject: 'Password Reset Code - DzD Marketing',
-        html: `
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <style>
-              body { font-family: 'Inter', Arial, sans-serif; line-height: 1.6; color: #1e293b; }
-              .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-              .header { background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; padding: 30px; border-radius: 30px 30px 0 0; }
-              .content { background: #f8fafc; padding: 30px; border-radius: 0 0 30px 30px; border: 1px solid #e2e8f0; }
-              .code-box { background: #2563eb; padding: 20px; text-align: center; border-radius: 20px; margin: 25px 0; }
-              .reset-code { color: white; font-size: 48px; font-weight: 900; letter-spacing: 8px; }
-              .footer { margin-top: 30px; font-size: 10px; color: #94a3b8; text-align: center; }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <div class="header">
-                <h1 style="margin: 0; font-size: 24px;">DzD Marketing</h1>
-                <p style="opacity: 0.9; margin: 5px 0 0;">Password Reset Request</p>
-              </div>
-              <div class="content">
-                <p style="color: #4b5563;">You requested to reset your password. Use the following 6-digit code:</p>
-                
-                <div class="code-box">
-                  <span class="reset-code">${resetCode}</span>
-                </div>
-                
-                <p style="color: #4b5563;">This code will expire in <strong>15 minutes</strong>.</p>
-                <p style="color: #94a3b8; font-size: 14px;">If you didn't request this, please ignore this email.</p>
-                
-                <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 25px 0;">
-                
-                <p style="color: #94a3b8; font-size: 12px; text-align: center;">
-                  © 2026 DzD Marketing. All rights reserved.
-                </p>
-              </div>
+// Updated email HTML section in your API
+
+await transporter.sendMail({
+  from: `"DzD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
+  to: email,
+  subject: 'Your password reset code for DzD Marketing',
+  html: `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <style>
+        * {
+          margin: 0;
+          padding: 0;
+          box-sizing: border-box;
+        }
+        
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+          line-height: 1.5;
+          color: #24292e;
+          background-color: #ffffff;
+        }
+        
+        .container {
+          max-width: 600px;
+          margin: 0 auto;
+          padding: 32px 24px;
+        }
+        
+        .header {
+          margin-bottom: 32px;
+        }
+        
+        .logo {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 24px;
+        }
+        
+        .logo-icon {
+          width: 32px;
+          height: 32px;
+          background: linear-gradient(135deg, #2563eb, #7c3aed);
+          border-radius: 8px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        
+        .logo-icon span {
+          color: white;
+          font-weight: bold;
+          font-size: 18px;
+        }
+        
+        .logo-text {
+          font-size: 18px;
+          font-weight: 600;
+          color: #1f2937;
+        }
+        
+        .logo-text span {
+          color: #2563eb;
+        }
+        
+        .title {
+          font-size: 20px;
+          font-weight: 600;
+          color: #1f2937;
+          margin-bottom: 8px;
+        }
+        
+        .subtitle {
+          font-size: 14px;
+          color: #6b7280;
+          margin-bottom: 32px;
+        }
+        
+        .code-container {
+          background-color: #f6f8fa;
+          border: 1px solid #e1e4e8;
+          border-radius: 12px;
+          padding: 32px;
+          margin-bottom: 32px;
+          text-align: center;
+        }
+        
+        .code-label {
+          font-size: 12px;
+          font-weight: 600;
+          color: #6b7280;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 16px;
+        }
+        
+        .reset-code {
+          font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', monospace;
+          font-size: 42px;
+          font-weight: 600;
+          letter-spacing: 8px;
+          color: #1f2937;
+          margin-bottom: 16px;
+        }
+        
+        .code-footer {
+          font-size: 13px;
+          color: #6b7280;
+        }
+        
+        .warning-box {
+          background-color: #fff8c5;
+          border: 1px solid #f9d71c;
+          border-radius: 12px;
+          padding: 20px;
+          margin-bottom: 32px;
+        }
+        
+        .warning-title {
+          font-size: 14px;
+          font-weight: 600;
+          color: #735f0d;
+          margin-bottom: 8px;
+        }
+        
+        .warning-text {
+          font-size: 13px;
+          color: #735f0d;
+          margin-bottom: 8px;
+        }
+        
+        .warning-text:last-child {
+          margin-bottom: 0;
+        }
+        
+        .divider {
+          height: 1px;
+          background-color: #e1e4e8;
+          margin: 32px 0;
+        }
+        
+        .footer {
+          text-align: center;
+        }
+        
+        .footer-text {
+          font-size: 12px;
+          color: #6b7280;
+          margin-bottom: 8px;
+        }
+        
+        .footer-links {
+          font-size: 12px;
+        }
+        
+        .footer-links a {
+          color: #2563eb;
+          text-decoration: none;
+          margin: 0 8px;
+        }
+        
+        .footer-links a:hover {
+          text-decoration: underline;
+        }
+        
+        @media only screen and (max-width: 480px) {
+          .container {
+            padding: 24px 16px;
+          }
+          
+          .code-container {
+            padding: 24px 16px;
+          }
+          
+          .reset-code {
+            font-size: 32px;
+            letter-spacing: 4px;
+          }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <!-- Header with Logo -->
+        <div class="header">
+          <div class="logo">
+            <div class="logo-icon">
+              <span>D</span>
             </div>
-          </body>
-          </html>
-        `
-      });
+            <div class="logo-text">
+              DzD <span>Marketing</span>
+            </div>
+          </div>
+          
+          <h1 class="title">Please verify your identity</h1>
+          <p class="subtitle">Here is your password reset authentication code:</p>
+        </div>
+        
+        <!-- Reset Code Box -->
+        <div class="code-container">
+          <div class="code-label">Authentication code</div>
+          <div class="reset-code">${resetCode}</div>
+          <div class="code-footer">
+            This code is valid for <strong>15 minutes</strong> and can only be used once.
+          </div>
+        </div>
+        
+        <!-- Security Warning -->
+        <div class="warning-box">
+          <div class="warning-title">⚠️ Important security notice</div>
+          <div class="warning-text">
+            Please don't share this code with anyone. We will never ask for it via phone, email, or any other communication channel.
+          </div>
+        </div>
+        
+        <!-- Request Info -->
+        <div style="margin-bottom: 32px;">
+          <p style="font-size: 13px; color: #6b7280; margin-bottom: 4px;">
+            Requested from: <span style="color: #1f2937; font-weight: 500;">${email}</span>
+          </p>
+          <p style="font-size: 13px; color: #6b7280;">
+            Time: <span style="color: #1f2937; font-weight: 500;">${new Date().toLocaleString('en-US', { 
+              hour: 'numeric', 
+              minute: 'numeric',
+              hour12: true,
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric'
+            })}</span>
+          </p>
+        </div>
+        
+        <div class="divider"></div>
+        
+        <!-- Footer -->
+        <div class="footer">
+          <p class="footer-text">
+            You're receiving this email because a password reset code was requested for your DzD Marketing account.
+          </p>
+          <p class="footer-text" style="margin-bottom: 16px;">
+            If this wasn't you, please ignore this email or <a href="#" style="color: #2563eb; text-decoration: none;">contact support</a> immediately.
+          </p>
+          
+          <div class="footer-links">
+            <a href="#">Help</a>
+            <span style="color: #e1e4e8;">•</span>
+            <a href="#">Privacy</a>
+            <span style="color: #e1e4e8;">•</span>
+            <a href="#">Terms</a>
+          </div>
+          
+          <p class="footer-text" style="margin-top: 24px;">
+            © ${new Date().getFullYear()} DzD Marketing. All rights reserved.
+          </p>
+          
+          <p class="footer-text" style="font-size: 11px;">
+            Colombo, Sri Lanka
+          </p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `
+});
 
       return res.status(200).json({ 
         success: true, 
