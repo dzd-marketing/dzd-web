@@ -39,8 +39,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       port: 465,
       secure: true,
       auth: {
-        user: process.env.ZOHO_EMAIL_USER,
-        pass: process.env.ZOHO_EMAIL_PASS,
+        user: process.env.ZOHO_EMAIL_RESET_USER,
+        pass: process.env.ZOHO_EMAIL_RESET_PASS,
       },
       tls: {
         rejectUnauthorized: false
