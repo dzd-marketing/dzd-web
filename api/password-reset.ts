@@ -263,19 +263,16 @@ await transporter.sendMail({
     <body>
       <div class="container">
         <!-- Header with Logo -->
-        <div class="header">
-          <div class="logo">
-            <div class="logo-icon">
-              <span>D</span>
-            </div>
-            <div class="logo-text">
-              DzD <span>Marketing</span>
-            </div>
-          </div>
-          
-          <h1 class="title">Please verify your identity</h1>
-          <p class="subtitle">Here is your password reset authentication code:</p>
-        </div>
+<div class="header" style="text-align: center; margin-bottom: 32px;">
+  <div style="margin-bottom: 24px;">
+    <div style="display: inline-block; background: linear-gradient(135deg, #2563eb, #3b82f6); border-radius: 12px; padding: 12px 24px; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);">
+      <span style="color: white; font-size: 28px; font-weight: 800; letter-spacing: 2px;">DZD-MARKETING</span>
+    </div>
+  </div>
+  
+  <h1 style="font-size: 24px; font-weight: 600; color: #1f2937; margin-bottom: 8px;">Please verify your identity</h1>
+  <p style="font-size: 16px; color: #6b7280; margin-bottom: 32px;">Here is your password reset authentication code:</p>
+</div>
         
         <!-- Reset Code Box -->
         <div class="code-container">
