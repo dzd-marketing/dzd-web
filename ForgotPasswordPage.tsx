@@ -58,7 +58,6 @@ export default function ForgotPasswordPage() {
         return;
       }
 
-      // Get user ID
       const userDoc = querySnapshot.docs[0];
       setUserId(userDoc.id);
 
