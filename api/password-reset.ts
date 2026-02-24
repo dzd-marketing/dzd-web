@@ -1,4 +1,3 @@
-// api/password-reset.ts
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import nodemailer from 'nodemailer';
 import admin from 'firebase-admin';
@@ -32,7 +31,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { action, email, code, userId, newPassword, expiresAt } = req.body;
+    const { action, email, code, userId, newPassword } = req.body;
 
     // Create transporter for Zoho Mail
     const transporter = nodemailer.createTransport({
@@ -48,24 +47,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     });
 
-    // ACTION 1: Store reset code
-    if (action === 'store-reset-code') {
+    // ACTION: Send reset code (combined: check email + store + send)
+    if (action === 'send-reset-code') {
+      // Check if user exists in Firestore
+      const usersRef = db.collection('users');
+      const snapshot = await usersRef.where('email', '==', email).get();
+      
+      if (snapshot.empty) {
+        return res.status(404).json({ 
+          success: false, 
+          message: 'No account found with this email address' 
+        });
+      }
+
+      const userDoc = snapshot.docs[0];
+      const userId = userDoc.id;
+      
+      // Generate 6-digit code
+      const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+      
+      // Store in Firestore with 15 min expiry
       await db.collection('resetCodes').doc(userId).set({
-        code: code,
+        code: resetCode,
         email: email,
-        expiresAt: admin.firestore.Timestamp.fromDate(new Date(expiresAt)),
+        expiresAt: admin.firestore.Timestamp.fromDate(new Date(Date.now() + 15 * 60 * 1000)),
         used: false,
         createdAt: admin.firestore.Timestamp.now()
       });
 
-      return res.status(200).json({ 
-        success: true, 
-        message: 'Reset code stored successfully' 
-      });
-    }
-
-    // ACTION 2: Send reset code email
-    if (action === 'send-reset-code') {
+      // Send email
       await transporter.sendMail({
         from: `"DzD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
         to: email,
@@ -94,7 +104,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 <p style="color: #4b5563;">You requested to reset your password. Use the following 6-digit code:</p>
                 
                 <div class="code-box">
-                  <span class="reset-code">${code}</span>
+                  <span class="reset-code">${resetCode}</span>
                 </div>
                 
                 <p style="color: #4b5563;">This code will expire in <strong>15 minutes</strong>.</p>
@@ -114,12 +124,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       return res.status(200).json({ 
         success: true, 
-        message: 'Reset code sent successfully' 
+        message: 'Reset code sent successfully',
+        userId: userId
       });
     }
 
-    // ACTION 3: Verify reset code
-    if (action === 'verify-reset-code') {
+    // ACTION: Verify reset code
+    if (action === 'verify-code') {
       const resetDoc = await db.collection('resetCodes').doc(userId).get();
       
       if (!resetDoc.exists) {
@@ -159,7 +170,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // ACTION 4: Update password
+    // ACTION: Update password
     if (action === 'update-password') {
       // Verify code one more time
       const resetDoc = await db.collection('resetCodes').doc(userId).get();
@@ -193,25 +204,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         password: newPassword
       });
 
-      // Mark code as used
-      await db.collection('resetCodes').doc(userId).update({
-        used: true,
-        updatedAt: admin.firestore.Timestamp.now()
-      });
+      // Mark code as used and delete it
+      await db.collection('resetCodes').doc(userId).delete();
 
       return res.status(200).json({ 
         success: true, 
         message: 'Password updated successfully' 
-      });
-    }
-
-    // ACTION 5: Clear reset code
-    if (action === 'clear-reset-code') {
-      await db.collection('resetCodes').doc(userId).delete();
-      
-      return res.status(200).json({ 
-        success: true, 
-        message: 'Reset code cleared successfully' 
       });
     }
 
