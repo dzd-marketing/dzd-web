@@ -288,7 +288,6 @@ const handleUpload = async (e: React.FormEvent) => {
         if (crmResponse.ok) {
           console.log('✅ Deposit recorded in CRM:', crmData.deposit);
           depositId = crmData.deposit?.id;
-          showNotification("Deposit recorded in customer database!", "success");
           
           // ----- NEW: Send thank you email to customer -----
           await sendCustomerThankYouEmail(
