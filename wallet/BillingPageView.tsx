@@ -9,6 +9,14 @@ import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase'; 
 import emailjs from '@emailjs/browser'; // EmailJS Import kara
 
+interface EmailResponse {
+  success: boolean;
+  message: string;
+  messageId?: string;
+  error?: string;
+  details?: string;
+}
+
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
@@ -165,6 +173,40 @@ export default function BillingPageView({ user: propUser }: any) {
     }
   };
 
+  const sendCustomerThankYouEmail = async (
+  userEmail: string, 
+  userName: string, 
+  amount: string, 
+  depositId?: string | number
+): Promise<void> => {
+  try {
+    // Use relative path - works on both localhost and production
+    const response = await fetch('/api/send-customer-thankyou.ts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        user_email: userEmail,
+        user_name: userName,
+        amount: amount,
+        deposit_id: depositId,
+        transaction_id: `DEP-${Date.now()}`,
+        deposit_date: new Date().toISOString()
+      })
+    });
+
+    const data: EmailResponse = await response.json();
+    
+    if (response.ok) {
+      console.log('✅ Customer thank you email sent:', data.message);
+    } else {
+      console.error('❌ Failed to send customer email:', data.error || data.details);
+    }
+  } catch (error) {
+    console.error('❌ Error sending customer email:', error);
+  }
+};
   // --- CRM INTEGRATION ---
 const addUserToCRM = async () => {
   if (!currentUser?.uid || !currentUser?.email) return;
@@ -226,7 +268,8 @@ const handleUpload = async (e: React.FormEvent) => {
       // Submit eka success unama EmailJS eka call karanawa
       await sendAdminEmail(userName, currentUser.email || "N/A", amount);
       
-      // ----- FIX: Record deposit in CRM with amount -----
+      // ----- Record deposit in CRM with amount -----
+      let depositId = null;
       try {
         const crmResponse = await fetch(`${CUSTOMER_WORKER_URL}/api/deposits/add`, {
           method: 'POST',
@@ -236,15 +279,26 @@ const handleUpload = async (e: React.FormEvent) => {
             email: currentUser.email,
             username: userName,
             amount: parseFloat(amount),
-            transaction_id: `DEP-${Date.now()}`, // Generate a temporary ID
-            receipt_url: selectedFile.name // Store filename or URL
+            transaction_id: `DEP-${Date.now()}`,
+            receipt_url: selectedFile.name
           })
         });
         
         const crmData = await crmResponse.json();
         if (crmResponse.ok) {
           console.log('✅ Deposit recorded in CRM:', crmData.deposit);
+          depositId = crmData.deposit?.id;
           showNotification("Deposit recorded in customer database!", "success");
+          
+          // ----- NEW: Send thank you email to customer -----
+          await sendCustomerThankYouEmail(
+            currentUser.email || "",
+            userName,
+            amount,
+            depositId
+          );
+          // ------------------------------------------------
+          
         } else {
           console.error('❌ CRM deposit error:', crmData.error);
         }
