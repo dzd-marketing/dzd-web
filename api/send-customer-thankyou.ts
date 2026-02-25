@@ -118,10 +118,10 @@ export default async function handler(
     // Generate transaction display ID
     const displayTransactionId = transaction_id || deposit_id?.toString() || `DEP-${Date.now()}`;
 
-// Email to Customer - Thank You & Confirmation
 const customerMailOptions = {
   from: `"DZD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
   to: user_email,
+  replyTo: `support@dzd-marketing.site`, // Add reply-to address
   subject: 'Your Deposit Received - Thank You!',
   html: `
     <!DOCTYPE html>
@@ -132,9 +132,9 @@ const customerMailOptions = {
       <title>Deposit Confirmation</title>
       <style>
         body { 
-          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+          font-family: Arial, Helvetica, sans-serif; 
           line-height: 1.6; 
-          color: #333; 
+          color: #333333; 
           margin: 0; 
           padding: 0; 
           background-color: #f4f4f4; 
@@ -142,55 +142,39 @@ const customerMailOptions = {
         .container { 
           max-width: 600px; 
           margin: 20px auto; 
-          background: white; 
+          background: #ffffff; 
           border-radius: 12px; 
           overflow: hidden; 
           box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
         }
         .header { 
-          background: linear-gradient(135deg, #2563eb, #1e40af); 
-          color: white; 
+          background: #2563eb; 
+          color: #ffffff; 
           padding: 30px 20px; 
           text-align: center; 
         }
         .header h1 { 
           margin: 0; 
           font-size: 28px; 
-          font-weight: 700; 
-          letter-spacing: -0.5px; 
-        }
-        .header p { 
-          margin: 10px 0 0; 
-          opacity: 0.9; 
-          font-size: 16px; 
+          font-weight: 600; 
         }
         .content { 
           padding: 30px; 
+          background: #ffffff;
         }
         .amount-box { 
           background: #f0f9ff; 
-          border: 2px dashed #2563eb; 
+          border: 2px solid #2563eb; 
           border-radius: 12px; 
           padding: 20px; 
           text-align: center; 
           margin: 20px 0; 
         }
-        .amount-box .label { 
-          font-size: 14px; 
-          color: #64748b; 
-          text-transform: uppercase; 
-          letter-spacing: 1px; 
-        }
         .amount-box .value { 
           font-size: 42px; 
-          font-weight: 800; 
+          font-weight: 700; 
           color: #2563eb; 
-          line-height: 1.2; 
           margin: 5px 0; 
-        }
-        .amount-box .currency { 
-          font-size: 18px; 
-          color: #64748b; 
         }
         .details { 
           background: #f8fafc; 
@@ -201,7 +185,6 @@ const customerMailOptions = {
         .detail-row { 
           display: flex; 
           justify-content: space-between; 
-          align-items: center;
           padding: 10px 0; 
           border-bottom: 1px solid #e2e8f0; 
         }
@@ -216,80 +199,28 @@ const customerMailOptions = {
           color: #0f172a; 
           font-weight: 500; 
         }
-        .status-badge { 
-          background: #f59e0b; 
-          color: white; 
-          padding: 6px 16px; 
-          border-radius: 30px; 
-          font-size: 14px; 
-          font-weight: 600; 
-          display: inline-block;
-          text-align: center;
-          min-width: 140px;
-        }
         .processing-box {
-          background: #fff7ed; 
-          border-left: 4px solid #f97316; 
+          background: #f8fafc; 
+          border-left: 4px solid #2563eb; 
           padding: 15px; 
           margin: 20px 0; 
-          border-radius: 8px;
-        }
-        .processing-box p { 
-          margin: 0; 
-          color: #7c2d12; 
-          font-size: 14px; 
-        }
-        .button-container {
-          text-align: center;
-          margin: 30px 0 20px;
-        }
-        .btn { 
-          display: inline-block; 
-          background: #2563eb; 
-          color: white; 
-          padding: 14px 40px; 
-          text-decoration: none; 
-          border-radius: 50px; 
-          font-weight: 600; 
-          font-size: 16px;
-          border: none;
-          cursor: pointer;
-          box-shadow: 0 4px 6px rgba(37, 99, 235, 0.25);
-          transition: all 0.3s ease;
-        }
-        .btn:hover {
-          background: #1e40af;
-          transform: translateY(-2px);
-          box-shadow: 0 6px 12px rgba(37, 99, 235, 0.3);
+          border-radius: 4px;
         }
         .footer { 
-          background: #f1f5f9; 
+          background: #f8fafc; 
           padding: 25px 20px; 
           text-align: center; 
-          font-size: 14px; 
+          font-size: 13px; 
           color: #64748b; 
         }
         .footer a { 
           color: #2563eb; 
-          text-decoration: none; 
-          font-weight: 500;
+          text-decoration: underline; 
         }
-        .footer a:hover {
-          text-decoration: underline;
-        }
-        /* Mobile Responsive */
         @media only screen and (max-width: 480px) {
           .detail-row {
             flex-direction: column;
-            align-items: flex-start;
             gap: 5px;
-          }
-          .status-badge {
-            width: 100%;
-          }
-          .btn {
-            width: 100%;
-            padding: 16px 20px;
           }
         }
       </style>
@@ -297,17 +228,16 @@ const customerMailOptions = {
     <body>
       <div class="container">
         <div class="header">
-          <h1>🎉 Thank You!</h1>
+          <h1>Thank You!</h1>
           <p>Your deposit has been received</p>
         </div>
         <div class="content">
-          <p>Hello <strong>${user_name}</strong>,</p>
-          <p>We've received your deposit request and it's now being processed by our team. You'll receive another email once your deposit is verified.</p>
+          <p>Hello ${user_name},</p>
+          <p>We've received your deposit request and it's now being processed.</p>
           
           <div class="amount-box">
-            <div class="label">Deposit Amount</div>
+            <div style="font-size: 14px; color: #64748b; margin-bottom: 5px;">Deposit Amount</div>
             <div class="value">LKR ${formattedAmount}</div>
-            <div class="currency">Sri Lankan Rupees</div>
           </div>
 
           <div class="details">
@@ -319,29 +249,30 @@ const customerMailOptions = {
               <span class="detail-label">Date & Time:</span>
               <span class="detail-value">${formattedDate}</span>
             </div>
-            <div class="detail-row">
-              <span class="detail-label">Status:</span>
-              <span class="detail-value">⏳ Pending Verification</span>
-            </div>
           </div>
 
           <div class="processing-box">
-            <p>
-              <strong>⏱️ Processing Time:</strong> Verification typically takes 15-30 minutes during business hours. You'll be notified once completed.
+            <p style="margin: 0; color: #0f172a;">
+              <strong>Processing Time:</strong> 15-30 minutes during business hours.
             </p>
           </div>
 
-          <p>If you have any questions, please contact our support team.</p>
+          <p style="margin-top: 25px;">Contact us: <a href="mailto:support@dzd-marketing.site">support@dzd-marketing.site</a></p>
         </div>
         <div class="footer">
-          <p>© ${new Date().getFullYear()} DzD Marketing. All rights reserved.</p>
-          <p style="font-size: 12px; margin-top: 10px;">This is an automated message, please do not reply directly to this email.</p>
+          <p>© ${new Date().getFullYear()} DZD Marketing. All rights reserved.</p>
+          <p style="font-size: 12px; margin-top: 15px;">This is a transactional email regarding your deposit.</p>
         </div>
       </div>
     </body>
     </html>
   `,
-  text: `Thank you for your deposit of LKR ${formattedAmount}. Your transaction ID: ${displayTransactionId}. We'll notify you once verified.`
+  text: `Thank you for your deposit of LKR ${formattedAmount}.\n\nTransaction ID: ${displayTransactionId}\nDate: ${formattedDate}\n\nYour deposit is being processed and will be verified within 15-30 minutes during business hours.\n\nContact us: support@dzd-marketing.site\n\n© ${new Date().getFullYear()} DZD Marketing.`,
+  headers: {
+    'List-Unsubscribe': `<mailto:unsubscribe@dzd-marketing.site?subject=unsubscribe>`,
+    'Precedence': 'bulk',
+    'X-Auto-Response-Suppress': 'OOF, AutoReply'
+  }
 };
     // Send email
     const info = await transporter.sendMail(customerMailOptions);
