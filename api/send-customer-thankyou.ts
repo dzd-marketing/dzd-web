@@ -60,7 +60,7 @@ export default async function handler(
     }
 
     // Check environment variables
-    if (!process.env.ZOHO_EMAIL_USER || !process.env.ZOHO_EMAIL_PASS) {
+    if (!process.env.ZOHO_EMAIL_RESET_USER || !process.env.ZOHO_EMAIL_RESET_PASS) {
       console.error('Missing Zoho email credentials in environment variables');
       res.status(500).json({ 
         error: 'Email service configuration error' 
@@ -74,8 +74,8 @@ export default async function handler(
       port: 465,
       secure: true,
       auth: {
-        user: process.env.ZOHO_EMAIL_USER,
-        pass: process.env.ZOHO_EMAIL_PASS,
+        user: process.env.ZOHO_EMAIL_RESET_USER,
+        pass: process.env.ZOHO_EMAIL_RESET_PASS,
       },
     });
 
@@ -120,7 +120,7 @@ export default async function handler(
 
 // Email to Customer - Thank You & Confirmation
 const customerMailOptions = {
-  from: `"DZD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
+  from: `"DZD Marketing" <${process.env.ZOHO_EMAIL_RESET_USER}>`,
   to: user_email,
   subject: 'Your Deposit Received - Thank You!',
   html: `
