@@ -122,7 +122,7 @@ export default async function handler(
 const customerMailOptions = {
   from: `"DZD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
   to: user_email,
-  subject: 'Your Deposit Received - Thank You!',
+  subject: 'Your Deposit Received - Thank You!!',
   html: `
     <!DOCTYPE html>
     <html>
@@ -216,22 +216,19 @@ const customerMailOptions = {
           color: #0f172a; 
           font-weight: 500; 
         }
-        /* Fixed Status Badge - Better styling */
         .status-badge { 
-          background: linear-gradient(135deg, #f59e0b, #d97706); 
+          background: #f59e0b; 
           color: white; 
-          padding: 8px 20px; 
+          padding: 6px 16px; 
           border-radius: 30px; 
           font-size: 14px; 
           font-weight: 600; 
           display: inline-block;
           text-align: center;
-          min-width: 160px;
-          box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3);
-          letter-spacing: 0.3px;
+          min-width: 140px;
         }
         .processing-box {
-          background: linear-gradient(135deg, #fff7ed, #ffedd5); 
+          background: #fff7ed; 
           border-left: 4px solid #f97316; 
           padding: 15px; 
           margin: 20px 0; 
@@ -246,27 +243,24 @@ const customerMailOptions = {
           text-align: center;
           margin: 30px 0 20px;
         }
-        /* Fixed Contact Support Button - Proper gradient and sizing */
-        .btn-support { 
+        .btn { 
           display: inline-block; 
-          background: linear-gradient(135deg, #2563eb, #1e40af); 
+          background: #2563eb; 
           color: white; 
-          padding: 14px 36px; 
+          padding: 14px 40px; 
           text-decoration: none; 
           border-radius: 50px; 
           font-weight: 600; 
           font-size: 16px;
           border: none;
           cursor: pointer;
-          box-shadow: 0 6px 12px rgba(37, 99, 235, 0.3);
+          box-shadow: 0 4px 6px rgba(37, 99, 235, 0.25);
           transition: all 0.3s ease;
-          letter-spacing: 0.5px;
-          min-width: 200px;
         }
-        .btn-support:hover {
-          background: linear-gradient(135deg, #1e40af, #1e3a8a); 
+        .btn:hover {
+          background: #1e40af;
           transform: translateY(-2px);
-          box-shadow: 0 8px 16px rgba(37, 99, 235, 0.4);
+          box-shadow: 0 6px 12px rgba(37, 99, 235, 0.3);
         }
         .footer { 
           background: #f1f5f9; 
@@ -292,12 +286,10 @@ const customerMailOptions = {
           }
           .status-badge {
             width: 100%;
-            text-align: center;
           }
-          .btn-support {
+          .btn {
             width: 100%;
             padding: 16px 20px;
-            min-width: unset;
           }
         }
       </style>
@@ -327,6 +319,10 @@ const customerMailOptions = {
               <span class="detail-label">Date & Time:</span>
               <span class="detail-value">${formattedDate}</span>
             </div>
+            <div class="detail-row">
+              <span class="detail-label">Status:</span>
+              <span class="detail-value">⏳ Pending Verification</span>
+            </div>
           </div>
 
           <div class="processing-box">
@@ -336,7 +332,6 @@ const customerMailOptions = {
           </div>
 
           <p>If you have any questions, please contact our support team.</p>
-          
         </div>
         <div class="footer">
           <p>© ${new Date().getFullYear()} DzD Marketing. All rights reserved.</p>
@@ -348,7 +343,6 @@ const customerMailOptions = {
   `,
   text: `Thank you for your deposit of LKR ${formattedAmount}. Your transaction ID: ${displayTransactionId}. We'll notify you once verified.`
 };
-
     // Send email
     const info = await transporter.sendMail(customerMailOptions);
     
