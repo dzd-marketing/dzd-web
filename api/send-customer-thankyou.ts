@@ -327,10 +327,6 @@ const customerMailOptions = {
               <span class="detail-label">Date & Time:</span>
               <span class="detail-value">${formattedDate}</span>
             </div>
-            <div class="detail-row">
-              <span class="detail-label">Status:</span>
-              <span class="detail-value"><span class="status-badge">⏳ Pending Verification</span></span>
-            </div>
           </div>
 
           <div class="processing-box">
@@ -341,10 +337,6 @@ const customerMailOptions = {
 
           <p>If you have any questions, please contact our support team.</p>
           
-          <!-- Fixed Button Container with proper button -->
-          <div class="button-container">
-            <a href="https://www.dzd-marketing.site/support" class="btn-support">📞 Contact Support</a>
-          </div>
         </div>
         <div class="footer">
           <p>© ${new Date().getFullYear()} DzD Marketing. All rights reserved.</p>
