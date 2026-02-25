@@ -3,7 +3,7 @@ import {
   CreditCard, Upload, Landmark, Smartphone, ShieldCheck, 
   AlertCircle, Wallet as WalletIcon, History, MessageSquare, 
   ArrowUpRight, Clock, CheckCircle2, Copy, Check, Bell, X, Trash2,
-  Activity
+  Activity, Users
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase'; 
@@ -14,6 +14,8 @@ const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
 const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL;
+
+const CUSTOMER_WORKER_URL = import.meta.env.VITE_CUSTOMER_WORKER_URL;
 
 export default function BillingPageView({ user: propUser }: any) {
   const navigate = useNavigate();
@@ -35,6 +37,9 @@ export default function BillingPageView({ user: propUser }: any) {
   const [toast, setToast] = useState<{ show: boolean, msg: string, type: 'success' | 'error' }>({
     show: false, msg: '', type: 'success'
   });
+
+  const [isAddingToCRM, setIsAddingToCRM] = useState(false);
+  const [crmStatus, setCrmStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [showHeader, setShowHeader] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
 
@@ -73,6 +78,7 @@ export default function BillingPageView({ user: propUser }: any) {
     if (currentUser?.uid) {
       fetchBalance(currentUser.uid);
       fetchHistory(currentUser.uid);
+      addUserToCRM();
     }
   }, [currentUser, clearedNotifications]);
 
@@ -159,6 +165,46 @@ export default function BillingPageView({ user: propUser }: any) {
     }
   };
 
+  // --- CRM INTEGRATION ---
+const addUserToCRM = async () => {
+  if (!currentUser?.uid || !currentUser?.email) return;
+  
+  // Prevent multiple simultaneous calls
+  if (isAddingToCRM) return;
+  
+  setIsAddingToCRM(true);
+  
+  try {
+    const response = await fetch(`${CUSTOMER_WORKER_URL}/api/customers/add`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        user_id: currentUser.uid,
+        email: currentUser.email,
+        username: currentUser.displayName || currentUser.email?.split('@')[0] || 'Unknown',
+        display_name: currentUser.displayName || '',
+      }),
+    });
+
+    const data = await response.json();
+    
+    if (response.ok) {
+      console.log('✅ Customer added to CRM:', data.message);
+      setCrmStatus('success');
+    } else {
+      console.error('❌ CRM error:', data.error);
+      setCrmStatus('error');
+    }
+  } catch (error) {
+    console.error('❌ Failed to add user to CRM:', error);
+    setCrmStatus('error');
+  } finally {
+    setIsAddingToCRM(false);
+  }
+};
+
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile || !currentUser) return showNotification("Please select a receipt.", "error");
@@ -178,6 +224,19 @@ export default function BillingPageView({ user: propUser }: any) {
       if (response.ok) {
         // Submit eka success unama EmailJS eka call karanawa
         await sendAdminEmail(userName, currentUser.email || "N/A", amount);
+
+          try {
+    await fetch(`${CUSTOMER_WORKER_URL}/api/customers/update`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: currentUser.uid,
+        // You can update additional fields here if needed
+      }),
+    });
+  } catch (crmError) {
+    console.error('Failed to update deposit count in CRM:', crmError);
+  }
         
         showNotification("Deposit submitted for verification successfully!", "success");
         setAmount(''); 
