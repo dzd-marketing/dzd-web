@@ -205,51 +205,66 @@ const addUserToCRM = async () => {
   }
 };
 
-  const handleUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFile || !currentUser) return showNotification("Please select a receipt.", "error");
-    
-    setUploading(true);
-    const formData = new FormData();
-    const userName = currentUser.displayName || currentUser.email?.split('@')[0] || "Unknown";
-    
-    formData.append("userId", currentUser.uid);
-    formData.append("email", currentUser.email || "no-email");
-    formData.append("username", userName); 
-    formData.append("amount", amount);
-    formData.append("receipt", selectedFile);
+const handleUpload = async (e: React.FormEvent) => {
+  e.preventDefault();
+  if (!selectedFile || !currentUser) return showNotification("Please select a receipt.", "error");
+  
+  setUploading(true);
+  const formData = new FormData();
+  const userName = currentUser.displayName || currentUser.email?.split('@')[0] || "Unknown";
+  
+  formData.append("userId", currentUser.uid);
+  formData.append("email", currentUser.email || "no-email");
+  formData.append("username", userName); 
+  formData.append("amount", amount);
+  formData.append("receipt", selectedFile);
 
-    try {
-      const response = await fetch(`${WORKER_URL}/submit-deposit`, { method: "POST", body: formData });
-      if (response.ok) {
-        // Submit eka success unama EmailJS eka call karanawa
-        await sendAdminEmail(userName, currentUser.email || "N/A", amount);
-
-          try {
-    await fetch(`${CUSTOMER_WORKER_URL}/api/customers/update`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        user_id: currentUser.uid,
-        // You can update additional fields here if needed
-      }),
-    });
-  } catch (crmError) {
-    console.error('Failed to update deposit count in CRM:', crmError);
-  }
+  try {
+    const response = await fetch(`${WORKER_URL}/submit-deposit`, { method: "POST", body: formData });
+    
+    if (response.ok) {
+      // Submit eka success unama EmailJS eka call karanawa
+      await sendAdminEmail(userName, currentUser.email || "N/A", amount);
+      
+      // ----- FIX: Record deposit in CRM with amount -----
+      try {
+        const crmResponse = await fetch(`${CUSTOMER_WORKER_URL}/api/deposits/add`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: currentUser.uid,
+            email: currentUser.email,
+            username: userName,
+            amount: parseFloat(amount),
+            transaction_id: `DEP-${Date.now()}`, // Generate a temporary ID
+            receipt_url: selectedFile.name // Store filename or URL
+          })
+        });
         
-        showNotification("Deposit submitted for verification successfully!", "success");
-        setAmount(''); 
-        setSelectedFile(null); 
-        fetchBalance(currentUser.uid);
-        fetchHistory(currentUser.uid);
-      } else {
-        showNotification("Submission failed. Please try again.", "error");
+        const crmData = await crmResponse.json();
+        if (crmResponse.ok) {
+          console.log('✅ Deposit recorded in CRM:', crmData.deposit);
+          showNotification("Deposit recorded in customer database!", "success");
+        } else {
+          console.error('❌ CRM deposit error:', crmData.error);
+        }
+      } catch (crmError) {
+        console.error('Failed to record deposit in CRM:', crmError);
+        // Don't block the user flow - still show success
       }
-    } catch (error) { 
-      showNotification("A network error occurred!", "error");
-    } finally { setUploading(false); }
-  };
+      
+      showNotification("Deposit submitted for verification successfully!", "success");
+      setAmount(''); 
+      setSelectedFile(null); 
+      fetchBalance(currentUser.uid);
+      fetchHistory(currentUser.uid);
+    } else {
+      showNotification("Submission failed. Please try again.", "error");
+    }
+  } catch (error) { 
+    showNotification("A network error occurred!", "error");
+  } finally { setUploading(false); }
+};
 
   // Loading State
   if (loadingUser) {
