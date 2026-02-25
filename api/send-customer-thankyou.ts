@@ -120,7 +120,7 @@ export default async function handler(
 
 // Email to Customer - Thank You & Confirmation
 const customerMailOptions = {
-  from: `"DZD Marketing <${process.env.ZOHO_EMAIL_USER}>`,
+  from: `"DZD Marketing" <${process.env.ZOHO_EMAIL_USER}>`,
   to: user_email,
   subject: 'Your Deposit Received - Thank You!',
   html: `
