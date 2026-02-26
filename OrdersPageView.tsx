@@ -1595,9 +1595,9 @@ LKR {calculateRateWithProfit(parseServiceRate(serviceDetails.rate)).toFixed(2)}/
     <div className="flex justify-between items-center">
       <span className="text-[9px] font-black uppercase text-slate-500">Total Price:</span>
       <span className="text-lg font-black text-blue-600">
-        LKR {calculatePriceWithProfit(
-          parseInt(quantity),
-          parseFloat(serviceDetails.rate)
+        LKR {(
+          (parseInt(quantity) / 1000) * 
+          (parseFloat(serviceDetails.rate) * 1.65)  // 65% profit margin
         ).toFixed(2)}
       </span>
     </div>
