@@ -1103,7 +1103,7 @@ const handleManualRefresh = async () => {
                           </td>
                           <td className="px-6 py-5">
                             <div className="font-black text-slate-900 dark:text-white text-sm">
-                              LKR {parseFloat(order.charge || 0).toFixed(2)}
+                              LKR {(parseFloat(order.charge || 0) * 1.65).toFixed(2)}
                             </div>
                             {order.chargeUsd && (
                               <div className="text-[8px] font-bold text-slate-400">
@@ -1293,7 +1293,7 @@ const handleManualRefresh = async () => {
                           <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Charge</p>
                           <div>
                             <p className="text-sm font-black text-blue-600">
-                              LKR {parseFloat(order.charge || 0).toFixed(2)}
+                              LKR {(parseFloat(order.charge || 0) * 1.65).toFixed(2)}
                             </p>
                             {order.chargeUsd && (
                               <p className="text-[7px] font-bold text-slate-400">
