@@ -1595,10 +1595,18 @@ LKR {calculateRateWithProfit(parseServiceRate(serviceDetails.rate)).toFixed(2)}/
     <div className="flex justify-between items-center">
       <span className="text-[9px] font-black uppercase text-slate-500">Total Price:</span>
       <span className="text-lg font-black text-blue-600">
-        LKR {(
-          (parseInt(quantity) / 1000) * 
-          (parseFloat(serviceDetails.rate) * 1.65)  // 65% profit margin
-        ).toFixed(2)}
+        LKR {(() => {
+          // Parse the rate properly - it might be a string with commas
+          const rateStr = String(serviceDetails.rate);
+          // Remove any commas and convert to number
+          const rateNum = parseFloat(rateStr.replace(/,/g, ''));
+          const qtyNum = parseInt(quantity) || 0;
+          
+          // Calculate: (quantity / 1000) * rate * 1.65 (for 65% profit)
+          const total = (qtyNum / 1000) * rateNum * 1.65;
+          
+          return total.toFixed(2);
+        })()}
       </span>
     </div>
   </div>
