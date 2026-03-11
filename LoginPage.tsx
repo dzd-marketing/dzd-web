@@ -36,7 +36,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
     
     setTimeout(() => {
       onClose();
-      navigate('/dashboard');
+      navigate('/maintain');
     }, 1500);
   };
 
