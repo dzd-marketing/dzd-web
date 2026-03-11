@@ -263,7 +263,7 @@ useEffect(() => {
 
           <main className={`selection-blue transition-all duration-300 ${(showLogin || showSignup) ? 'blur-[8px] scale-[0.99] opacity-50 pointer-events-none' : ''}`}>
             <Routes>
-              <Route path="/maintain" element={<LandingPage onSignupClick={openSignup} onLoginClick={openLogin} />} />
+              <Route path="/" element={<LandingPage onSignupClick={openSignup} onLoginClick={openLogin} />} />
               <Route path="/onboarding" element={<OnboardingPage user={user} onComplete={handleOnboardingComplete} />} />
               <Route path="/dashboard/*" element={<DashboardPage user={user} />} />
               <Route path="/forgot" element={<ForgotPasswordPage onSignupClick={openSignup} />} />
