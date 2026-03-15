@@ -3,16 +3,23 @@ import { PlusCircle, Wallet, History, Mail, Zap, ListOrderedIcon, Loader } from 
 import { auth, db } from './firebase';
 import { collection, query, where, getDocs, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
-import { getUserOrders } from './firebase'; // 👈 IMPORT THE SAME FUNCTION
+import { getUserOrders } from './firebase';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
+// ─────────────────────────────────────────────
+// Single source of truth for profit margin.
+// Change only this if margin changes.
+// ─────────────────────────────────────────────
+const PROFIT_MULTIPLIER = 1.65;
+
 export default function DashboardHomeView({ user, setActiveTab }: any) {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
   const handleNavigation = (path: string) => {
     navigate(path);
   };
+
   const [userBalance, setUserBalance] = useState("0.00");
   const [orderStats, setOrderStats] = useState({
     total: 0,
@@ -42,30 +49,23 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
     }
   };
 
-  // ============================================
-  // FIXED: Use the same getUserOrders function as orders page
-  // ============================================
   const fetchOrders = async (uid: string) => {
     setLoading(prev => ({ ...prev, orders: true }));
     try {
-      // 👇 USE THE SAME FUNCTION AS ORDERS PAGE
       const userOrders = await getUserOrders(uid);
-      
-      // Sort by date (newest first)
+
       const sortedOrders = userOrders.sort((a: any, b: any) => {
         const dateA = a.date ? new Date(a.date).getTime() : 0;
         const dateB = b.date ? new Date(b.date).getTime() : 0;
         return dateB - dateA;
       });
-      
-      // Calculate stats
+
       let totalCount = sortedOrders.length;
       let activeCount = 0;
       let completedCount = 0;
 
       sortedOrders.forEach((order: any) => {
         const status = order.status?.toLowerCase() || '';
-        
         if (status.includes('completed') || status.includes('success')) {
           completedCount++;
         } else if (status.includes('pending') || status.includes('processing') || status.includes('progress')) {
@@ -73,7 +73,6 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
         }
       });
 
-      // Get recent orders (first 5)
       const recent = sortedOrders.slice(0, 5);
 
       setOrderStats({
@@ -84,7 +83,6 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
       });
 
       setRecentOrders(recent);
-      
       console.log("Dashboard orders loaded:", totalCount, "orders");
     } catch (error) {
       console.error("Error fetching orders:", error);
@@ -109,19 +107,15 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
     }
   };
 
-  // Load all data when user changes
   useEffect(() => {
     if (user?.uid) {
       fetchBalance(user.uid);
       fetchOrders(user.uid);
       fetchTickets(user.uid);
-      
-      // Auto-refresh balance every 30 seconds
+
       const balanceInterval = setInterval(() => fetchBalance(user.uid), 30000);
-      
-      // Auto-refresh orders every 15 seconds (like orders page)
-      const ordersInterval = setInterval(() => fetchOrders(user.uid), 15000);
-      
+      const ordersInterval  = setInterval(() => fetchOrders(user.uid), 15000);
+
       return () => {
         clearInterval(balanceInterval);
         clearInterval(ordersInterval);
@@ -129,42 +123,27 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
     }
   }, [user]);
 
-  // Format date helper
   const formatDate = (dateString: string) => {
     if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
+    const date      = new Date(dateString);
+    const now       = new Date();
+    const diffMs    = now.getTime() - date.getTime();
+    const diffMins  = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
+    const diffDays  = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 60) {
-      return `${diffMins}m ago`;
-    } else if (diffHours < 24) {
-      return `${diffHours}h ago`;
-    } else if (diffDays < 7) {
-      return `${diffDays}d ago`;
-    } else {
-      return date.toLocaleDateString();
-    }
+    if (diffMins  < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays  < 7)  return `${diffDays}d ago`;
+    return date.toLocaleDateString();
   };
 
-  // Get status badge color
   const getStatusColor = (status: string) => {
     const lower = status?.toLowerCase() || '';
-    if (lower.includes('completed') || lower.includes('success')) {
-      return 'text-green-500 bg-green-500/10';
-    }
-    if (lower.includes('processing') || lower.includes('progress')) {
-      return 'text-blue-500 bg-blue-500/10';
-    }
-    if (lower.includes('pending')) {
-      return 'text-amber-500 bg-amber-500/10';
-    }
-    if (lower.includes('cancel') || lower.includes('failed')) {
-      return 'text-red-500 bg-red-500/10';
-    }
+    if (lower.includes('completed') || lower.includes('success'))   return 'text-green-500 bg-green-500/10';
+    if (lower.includes('processing') || lower.includes('progress')) return 'text-blue-500 bg-blue-500/10';
+    if (lower.includes('pending'))                                   return 'text-amber-500 bg-amber-500/10';
+    if (lower.includes('cancel') || lower.includes('failed'))       return 'text-red-500 bg-red-500/10';
     return 'text-slate-500 bg-slate-500/10';
   };
 
@@ -180,19 +159,20 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
             User Name: {user?.fullName || user?.displayName || user?.email}
           </p>
         </div>
-        
-        <button 
-          onClick={() => handleNavigation('/dashboard/orders')} 
+
+        <button
+          onClick={() => handleNavigation('/dashboard/orders')}
           className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 text-white px-6 sm:px-8 py-3 sm:py-4 rounded-2xl font-black shadow-xl shadow-blue-600/20 text-xs sm:text-sm hover:scale-105 active:scale-95 transition-all"
         >
-          <PlusCircle size={16} className="sm:w-[18px] sm:h-[18px]" /> 
+          <PlusCircle size={16} className="sm:w-[18px] sm:h-[18px]" />
           <span>New Order</span>
         </button>
       </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        {/* Balance Card */}
+
+        {/* Balance */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-blue-600 shadow-lg">
@@ -210,18 +190,14 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
           </h3>
         </div>
 
-        {/* Order History Card */}
+        {/* Order History */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-pink-600 shadow-lg">
               <History size={18} className="sm:w-[22px] sm:h-[22px]" />
             </div>
             <span className="text-[8px] sm:text-[10px] font-black text-pink-500 bg-pink-500/10 px-2 py-1 rounded-lg uppercase tracking-widest whitespace-nowrap">
-              {loading.orders ? (
-                <Loader size={10} className="animate-spin" />
-              ) : (
-                `+${orderStats.recentCount} New`
-              )}
+              {loading.orders ? <Loader size={10} className="animate-spin" /> : `+${orderStats.recentCount} New`}
             </span>
           </div>
           <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">
@@ -235,7 +211,7 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
           </p>
         </div>
 
-        {/* Active Orders Card */}
+        {/* Active Orders */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-green-600 shadow-lg">
@@ -256,7 +232,7 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
           </p>
         </div>
 
-        {/* Tickets Card */}
+        {/* Tickets */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-orange-600 shadow-lg">
@@ -272,8 +248,8 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
           <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
             {ticketCount}
           </h3>
-          <button 
-            onClick={() => handleNavigation('/dashboard/tickets')} 
+          <button
+            onClick={() => handleNavigation('/dashboard/tickets')}
             className="text-[8px] sm:text-[9px] font-bold text-orange-500 hover:text-orange-600 mt-1 flex items-center gap-1"
           >
             View Tickets <PlusCircle size={10} />
@@ -281,7 +257,7 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
         </div>
       </div>
 
-      {/* Execution History / Recent Orders */}
+      {/* Recent Orders */}
       <div className="grid grid-cols-1 gap-6 sm:gap-8">
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-8 rounded-[2rem] sm:rounded-[3rem] border border-slate-200 dark:border-white/5">
           <div className="flex flex-wrap justify-between items-center gap-3 mb-6 sm:mb-8">
@@ -289,12 +265,10 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
               <h3 className="text-base sm:text-xl font-black tracking-tight uppercase tracking-widest text-xs text-slate-400">
                 Recent Orders
               </h3>
-              {loading.orders && (
-                <Loader size={12} className="animate-spin text-blue-500" />
-              )}
+              {loading.orders && <Loader size={12} className="animate-spin text-blue-500" />}
             </div>
-            <button 
-              onClick={() => handleNavigation('/dashboard/orders')} 
+            <button
+              onClick={() => handleNavigation('/dashboard/orders')}
               className="text-[8px] sm:text-[10px] font-black text-blue-500 uppercase tracking-widest hover:underline flex items-center gap-1"
             >
               Full Log <PlusCircle size={12} />
@@ -305,9 +279,15 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
             <div className="space-y-3 sm:space-y-4">
               {recentOrders.map((order, i) => {
                 const statusBadge = getStatusColor(order.status);
+
+                // ✅ FIX: provider stores raw cost in order.charge
+                // We apply 65% profit margin to show customer-facing price
+                const rawCharge     = parseFloat(order.charge || 0);
+                const displayCharge = (rawCharge * PROFIT_MULTIPLIER).toFixed(2);
+
                 return (
-                  <div 
-                    key={order.id || i} 
+                  <div
+                    key={order.id || i}
                     className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-slate-50 dark:bg-slate-900/30 border border-slate-200 dark:border-white/5 group hover:bg-white dark:hover:bg-blue-600/5 transition-all gap-3 sm:gap-4"
                   >
                     <div className="flex items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
@@ -319,26 +299,22 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
                           {order.serviceName || `Order #${order.orderId}`}
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-1">
-                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">
-                            #{order.orderId}
-                          </span>
+                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">#{order.orderId}</span>
                           <span className="text-[8px] sm:text-[9px] font-black text-slate-400">•</span>
-                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">
-                            {order.quantity?.toLocaleString()} qty
-                          </span>
+                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">{order.quantity?.toLocaleString()} qty</span>
                           <span className="text-[8px] sm:text-[9px] font-black text-slate-400">•</span>
-                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">
-                            {formatDate(order.date)}
-                          </span>
+                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">{formatDate(order.date)}</span>
                         </div>
                       </div>
                     </div>
+
                     <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 sm:flex-shrink-0">
                       <span className={`text-[8px] sm:text-[9px] font-black uppercase px-2 sm:px-3 py-1 sm:py-1.5 rounded-full ${statusBadge}`}>
                         {order.status || 'Pending'}
                       </span>
+                      {/* ✅ FIXED: shows charge with 65% profit applied */}
                       <span className="font-black text-xs sm:text-sm text-slate-900 dark:text-white whitespace-nowrap">
-                        LKR {parseFloat(order.charge || 0).toFixed(2)}
+                        LKR {displayCharge}
                       </span>
                     </div>
                   </div>
@@ -350,14 +326,12 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
               <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto bg-slate-100 dark:bg-slate-800/50 rounded-2xl sm:rounded-3xl flex items-center justify-center text-slate-400 mb-3 sm:mb-4">
                 <History size={24} className="sm:w-8 sm:h-8" />
               </div>
-              <p className="text-slate-500 font-black text-xs sm:text-sm uppercase tracking-widest">
-                No Orders Yet
-              </p>
+              <p className="text-slate-500 font-black text-xs sm:text-sm uppercase tracking-widest">No Orders Yet</p>
               <p className="text-slate-400 text-[8px] sm:text-[10px] font-bold mt-1 px-4">
                 Deploy your first mission to get started
               </p>
-              <button 
-                onClick={() => handleNavigation('/dashboard/orders')} 
+              <button
+                onClick={() => handleNavigation('/dashboard/orders')}
                 className="mt-4 sm:mt-6 flex items-center gap-2 mx-auto bg-blue-600 text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl font-black text-[10px] sm:text-xs hover:scale-105 transition-all"
               >
                 <PlusCircle size={12} className="sm:w-[14px] sm:h-[14px]" />
