@@ -160,7 +160,7 @@ export default function App() {
     }
   }, [showLogin, showSignup]);
 
-   //----------------------start dev block----------------------
+  {/*//----------------------start dev block----------------------
 useEffect(() => {
   const handleContextMenu = (e: MouseEvent) => e.preventDefault();
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -207,6 +207,7 @@ useEffect(() => {
   };
 }, []);
   //----------------------end dev block----------------------
+  }*/
  
 
   const toggleTheme = () => {
