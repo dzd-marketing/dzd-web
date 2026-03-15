@@ -548,10 +548,10 @@ const filteredServices = useMemo(() => {
     ).length;
     
     // Calculate total spent including profit
-    const totalSpentLkr = filteredOrders.reduce((sum, order) => {
-      const charge = parseFloat(order.charge || 0);
-      return sum + (isNaN(charge) ? 0 : charge);
-    }, 0);
+const totalSpentLkr = filteredOrders.reduce((sum, order) => {
+  const charge = parseFloat(order.charge || 0);
+  return sum + (isNaN(charge) ? 0 : charge * 1.65);
+}, 0);
     
     const totalSpentUsd = convertLkrToUsd(totalSpentLkr, usdRate);
     
