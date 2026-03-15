@@ -308,30 +308,29 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
 // ============================================
 const refreshOrderStatuses = async () => {
   if (!orders.length || !currentUser) return;
-  
+ 
   setRefreshing(true);
-  
+ 
   try {
-    // Get orders from the last 24 hours only
     const oneDayAgo = new Date();
     oneDayAgo.setHours(oneDayAgo.getHours() - 6);
-    
-    // Filter to only get orders placed in the last 24 hours
+ 
     const recentOrders = orders.filter(order => {
       if (!order.date) return false;
-      const orderDate = new Date(order.date);
-      return orderDate >= oneDayAgo;
+      return new Date(order.date) >= oneDayAgo;
     });
-
-    console.log(`Refreshing ${recentOrders.length} recent orders (skipping ${orders.length - recentOrders.length} older orders)`);
-
-    // If no recent orders, just exit
+ 
+    console.log(
+      `Refreshing ${recentOrders.length} recent orders ` +
+      `(skipping ${orders.length - recentOrders.length} older orders)`
+    );
+ 
     if (recentOrders.length === 0) {
       console.log('No recent orders to refresh');
       setRefreshing(false);
       return;
     }
-
+ 
     const updatedOrders = await Promise.all(
       recentOrders.map(async (order) => {
         try {
@@ -339,24 +338,31 @@ const refreshOrderStatuses = async () => {
             action: 'status',
             order: order.orderId
           });
-          
-          // ✅ Check if statusData has a valid status field
-          if (statusData && typeof statusData === 'object' && statusData.status) {
-            // Only update if we have a valid status
-            await updateOrderStatus(order.id, statusData);
-            
+ 
+          // ── Unwrap new API shape { status:'success', order:{...} }
+          // or fall back to legacy flat shape { status, remains, ... }
+          const sd =
+            statusData?.order && typeof statusData.order === 'object'
+              ? statusData.order       // new format
+              : statusData;            // legacy format
+ 
+          if (sd && typeof sd === 'object' && sd.status) {
+            await updateOrderStatus(order.id, sd);
+ 
             return {
               ...order,
-              status: statusData.status,
-              remains: statusData.remains || order.remains,
-              charge: statusData.charge || order.charge,
-              start_count: statusData.start_count || order.start_count,
-              currency: statusData.currency || order.currency
+              status:      sd.status,
+              remains:     sd.remains      ?? order.remains,
+              charge:      sd.charge       ?? order.charge,
+              start_count: sd.start_count  ?? order.start_count,
+              currency:    sd.currency     ?? order.currency,
             };
           } else {
-            // If status is missing or invalid, don't update Firestore
-            console.log(`Order ${order.orderId} returned invalid status data:`, statusData);
-            return order; // Return original order without changes
+            console.log(
+              `Order ${order.orderId} returned invalid status data:`,
+              statusData
+            );
+            return order;
           }
         } catch (err) {
           console.error(`Failed to update order ${order.orderId}:`, err);
@@ -364,25 +370,13 @@ const refreshOrderStatuses = async () => {
         }
       })
     );
-
-    // Now merge the updated recent orders with the unchanged older orders
-    const updatedOrdersMap = new Map();
-    
-    // First, add all current orders to the map
-    orders.forEach(order => {
-      updatedOrdersMap.set(order.id, order);
-    });
-    
-    // Then override with the updated recent orders
-    updatedOrders.forEach(updatedOrder => {
-      updatedOrdersMap.set(updatedOrder.id, updatedOrder);
-    });
-    
-    // Convert map back to array
-    const finalOrders = Array.from(updatedOrdersMap.values());
-    
-    setOrders(finalOrders);
-    
+ 
+    // Merge updated recent orders back into the full list
+    const updatedMap = new Map<string, any>();
+    orders.forEach(o => updatedMap.set(o.id, o));
+    updatedOrders.forEach(o => updatedMap.set(o.id, o));
+ 
+    setOrders(Array.from(updatedMap.values()));
   } catch (err) {
     console.error('Status refresh failed:', err);
   } finally {
@@ -573,93 +567,101 @@ const filteredServices = useMemo(() => {
 
 const placeOrder = async (e: React.FormEvent) => {
   e.preventDefault();
-  
+ 
   if (!currentUser) {
     setOrderError('You must be logged in to place an order');
     return;
   }
-
+ 
   if (!selectedServiceId || !link || !quantity) {
     setOrderError('Service, link, and quantity are required');
     return;
   }
-
-  // Calculate price with profit (LKR only)
+ 
   const finalPrice = calculatePriceWithProfit(
     parseInt(quantity) || 0,
     parseServiceRate(serviceDetails?.rate || 0)
   );
-
-  // Check if user has sufficient balance
+ 
   if (finalPrice > parseFloat(userBalance.total_balance)) {
-    setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
+    setOrderError(
+      `Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`
+    );
     return;
   }
-
+ 
   setOrderLoading(true);
   setOrderError('');
   setOrderSuccess(null);
-
+ 
   try {
-    // Prepare API parameters
     const params: Record<string, string> = {
-      action: 'add',
-      service: selectedServiceId,
-      link: link,
+      action:   'add',
+      service:  selectedServiceId,
+      link:     link,
       quantity: quantity
     };
-
-    if (customComments) params.comments = customComments;
-    if (usernames) params.usernames = usernames;
-
-    // 1. Call SMM API to place order
+ 
+    if (customComments) params.comments  = customComments;
+    if (usernames)      params.usernames = usernames;
+ 
+    // 1. Call SMM API
     const data = await fetchSmmApi(params);
-    
-    if (data && data.order) {
-      // 2. Deduct amount from wallet
+ 
+    // ── Extract numeric order ID from either response format ──────────────
+    // New format:  data = { status:'success', order: { id: 123456, ... } }
+    // Old format:  data = { order: 123456 }
+    const orderId: number | undefined =
+      typeof data?.order === 'object'
+        ? data.order?.id          // new API shape
+        : data?.order;            // legacy shape (already a number)
+    // ─────────────────────────────────────────────────────────────────────
+ 
+    if (data && orderId) {
+      // 2. Deduct from wallet
       const deductionResponse = await fetch(`${WORKER_URL}/deduct-balance`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: currentUser.uid,
-          amount: finalPrice,
-          description: `Order #${data.order} - ${serviceDetails?.name || 'SMM Order'}`
+          userId:      currentUser.uid,
+          amount:      finalPrice,
+          description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}`
         }),
       });
-
+ 
       const deductionResult = await deductionResponse.json();
-
+ 
       if (!deductionResult.success) {
-        throw new Error(deductionResult.error || 'Failed to deduct from wallet. Order cancelled.');
+        throw new Error(
+          deductionResult.error || 'Failed to deduct from wallet. Order cancelled.'
+        );
       }
-
-      // 3. Save order to Firestore (LKR only)
+ 
+      // 3. Save to Firestore
       const orderData = {
-        orderId: data.order,
-        serviceId: selectedServiceId,
+        orderId:     orderId,                                   // always a number now
+        serviceId:   selectedServiceId,
         serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
-        link: link,
-        quantity: parseInt(quantity),
-        charge: finalPrice.toFixed(2), // Store LKR amount only
-        status: 'Pending',
-        remains: parseInt(quantity),
-        date: new Date().toISOString()
+        link:        link,
+        quantity:    parseInt(quantity),
+        charge:      finalPrice.toFixed(2),
+        status:      'Pending',
+        remains:     parseInt(quantity),
+        date:        new Date().toISOString()
       };
-
+ 
       await saveOrderToFirestore(currentUser.uid, orderData);
-      
-      // 4. Refresh balance
+ 
+      // 4. Refresh wallet balance
       await fetchUserBalance(currentUser.uid);
-      
-      // 5. Show success message
+ 
+      // 5. Show success — orderId is a plain number, safe to render in JSX
       setOrderSuccess({
-        order: data.order,
+        order:   orderId,
         message: 'Order placed successfully!',
-        price: finalPrice.toFixed(2)
+        price:   finalPrice.toFixed(2)
       });
-      
+ 
       // 6. Reset form
       setSelectedService('');
       setSelectedServiceId('');
@@ -670,15 +672,16 @@ const placeOrder = async (e: React.FormEvent) => {
       setUsernames('');
       setServiceSearch('');
       setShowServiceDropdown(false);
-      
-      // 7. Reload orders
+ 
+      // 7. Reload orders list
       await loadUserOrders();
-      
+ 
       // 8. Switch to orders view after 2 seconds
       setTimeout(() => {
         setActiveView('orders');
         setOrderSuccess(null);
       }, 2000);
+ 
     } else if (data && data.error) {
       setOrderError(data.error);
     } else {
