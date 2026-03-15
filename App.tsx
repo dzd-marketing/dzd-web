@@ -25,6 +25,7 @@ import Maintain from './Maintenance.tsx' // Maintance page
 import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
+import HowToUseView from './HowToUse'
 
 
 
@@ -160,7 +161,7 @@ export default function App() {
     }
   }, [showLogin, showSignup]);
 
-  {/*//----------------------start dev block----------------------
+//----------------------start dev block----------------------
 useEffect(() => {
   const handleContextMenu = (e: MouseEvent) => e.preventDefault();
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -207,7 +208,7 @@ useEffect(() => {
   };
 }, []);
   //----------------------end dev block----------------------
-  */}
+
  
 
   const toggleTheme = () => {
@@ -277,6 +278,7 @@ useEffect(() => {
               <Route path="/support/article/:slug" element={<ArticleView />} />
               <Route path="/support/category/:categorySlug" element={<CategoryView />} />
               <Route path="/wallet" element={<WalletPage user={user} />} />
+              <Route path="/guaid" element={<HowToUseView user={user} />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/terms-of-service" element={<TermsofServicePage />} />
               <Route path="/about-us" element={<AboutUsPage onSignupClick={openSignup} />} />
