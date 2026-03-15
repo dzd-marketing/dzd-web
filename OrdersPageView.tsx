@@ -637,7 +637,7 @@ const placeOrder = async (e: React.FormEvent) => {
 
       // 3. Save order to Firestore (LKR only)
       const orderData = {
-        orderId: orderData.orderId?.id || orderData.orderId?.order || orderData.orderId,
+        orderId: data.order,
         serviceId: selectedServiceId,
         serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
         link: link,
