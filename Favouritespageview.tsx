@@ -193,7 +193,7 @@ export default function FavouritesPageView({ scrollContainerRef }: any) {
       </div>
 
       {/* ── Content ───────────────────────────────────────────────────────── */}
-      <div className="mt-4">
+      <div className="mt-3 pt-1">
 
         {/* Empty state */}
         {count === 0 ? (
@@ -214,7 +214,7 @@ export default function FavouritesPageView({ scrollContainerRef }: any) {
           </div>
 
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+          <div className="py-16 text-center bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm">
             <p className="text-sm font-black text-slate-400 uppercase tracking-widest">No matches</p>
             <button
               onClick={() => { setSearchTerm(''); setFilterProvider('all'); }}
@@ -225,7 +225,7 @@ export default function FavouritesPageView({ scrollContainerRef }: any) {
           </div>
 
         ) : (
-          <div className="space-y-3">
+          <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm divide-y divide-slate-100 dark:divide-white/5">
             {filtered.map(fav => {
               const isPrem = fav.provider === 'premium';
               const accentText  = isPrem ? 'text-violet-600' : 'text-blue-600';
@@ -235,14 +235,12 @@ export default function FavouritesPageView({ scrollContainerRef }: any) {
               return (
                 <div
                   key={`${fav.provider}-${fav.serviceId}`}
-                  className={`rounded-2xl border transition-all ${
+                  className={`px-6 md:px-8 py-5 transition-all ${
                     fav.stale
-                      ? 'bg-amber-50/60 dark:bg-amber-500/5 border-amber-200 dark:border-amber-500/20'
-                      : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 hover:shadow-md dark:hover:border-white/20'
+                      ? 'bg-amber-50/60 dark:bg-amber-500/5'
+                      : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
                   }`}
                 >
-                  {/* ── Top row: ID + name + stale + provider + delete ── */}
-                  <div className="p-4 md:p-5">
                     <div className="flex items-start gap-3">
 
                       {/* Left: badges + name + category */}
@@ -328,7 +326,6 @@ export default function FavouritesPageView({ scrollContainerRef }: any) {
                         </button>
                       )}
                     </div>
-                  </div>
                 </div>
               );
             })}
