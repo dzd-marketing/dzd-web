@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useFavourites } from './useFavourites';
-import type { FavouriteService, ProviderKey } from './useFavourites';
+import type { FavouriteService, ProviderKey } from './usefavourites';
 
 const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL
                      || 'https://smm-services-cache.sitewasd2026.workers.dev';
