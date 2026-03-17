@@ -11,9 +11,11 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 // ─── Env vars ─────────────────────────────────────────────────────────────────
-const EXCHANGE_API  = import.meta.env.VITE_EXCHANGE_API;
-const WORKER_URL    = import.meta.env.VITE_WORKER_URL;
-const SMM_PROXY_URL = '/api/smm-proxy'; // Vercel serverless proxy — same origin, no env var needed
+const EXCHANGE_API    = import.meta.env.VITE_EXCHANGE_API;
+const WORKER_URL      = import.meta.env.VITE_WORKER_URL;          // billing  → dzd-billing-api.sitewasd2026.workers.dev
+const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL  // services → smm-services-cache.sitewasd2026.workers.dev
+                     || 'https://smm-services-cache.sitewasd2026.workers.dev'; // fallback if env var missing
+const SMM_PROXY_URL   = '/api/smm-proxy';
 
 const SIX_HOURS_IN_MS = 6 * 60 * 60 * 1000;
 
@@ -73,13 +75,13 @@ const fetchPremiumApi  = (params: Record<string, string>) => callProxy('premium'
 
 // ─── Fetch services from worker ───────────────────────────────────────────────
 const fetchDefaultServicesFromWorker = async () => {
-  const res = await fetch(`${WORKER_URL}/api/services`);
+  const res = await fetch(`${SERVICES_WORKER}/api/services`);
   if (!res.ok) throw new Error(`Worker error: ${res.status}`);
   return res.json();
 };
 
 const fetchPremiumServicesFromWorker = async () => {
-  const res = await fetch(`${WORKER_URL}/api/premium-services`);
+  const res = await fetch(`${SERVICES_WORKER}/api/premium-services`);
   if (!res.ok) throw new Error(`Worker error: ${res.status}`);
   return res.json();
 };
