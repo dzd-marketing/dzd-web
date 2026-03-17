@@ -21,7 +21,7 @@ import AIChatWidget from './AiChatWidget';
 import PricingPage from './PricingPage';
 import Footer from './Footer';
 import WaBoost from './waboost/WhatsAppBoostView';
-import Maintain from './Maintenance.tsx' // Maintance page 
+import Maintain from './Maintenance.tsx' 
 import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
