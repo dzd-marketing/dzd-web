@@ -15,7 +15,7 @@ const EXCHANGE_API    = import.meta.env.VITE_EXCHANGE_API;
 const WORKER_URL      = import.meta.env.VITE_WORKER_URL;          // billing  → dzd-billing-api.sitewasd2026.workers.dev
 const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL  // services → smm-services-cache.sitewasd2026.workers.dev
                      || 'https://smm-services-cache.sitewasd2026.workers.dev'; // fallback if env var missing
-const SMM_PROXY_URL   = '/api/smm-proxy';
+const SMM_PROXY_URL   = '/api/proxy';
 
 const SIX_HOURS_IN_MS = 6 * 60 * 60 * 1000;
 
