@@ -90,7 +90,7 @@ export default function FavouritesPageView({ scrollContainerRef }: any) {
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <div className="-mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 pt-6 md:pt-8 pb-6 bg-[#fcfdfe] dark:bg-[#020617] border-b border-slate-200 dark:border-white/5 shadow-sm">
-        <div className="max-w-5xl mx-auto space-y-4">
+        <div className="max-w-6xl mx-auto space-y-4">
 
           {/* Title + buttons */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -193,7 +193,7 @@ export default function FavouritesPageView({ scrollContainerRef }: any) {
       </div>
 
       {/* ── Content ───────────────────────────────────────────────────────── */}
-      <div className="max-w-5xl mx-auto mt-4 px-0">
+      <div className="mt-4">
 
         {/* Empty state */}
         {count === 0 ? (
