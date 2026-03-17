@@ -5,8 +5,8 @@ import {
   ChevronRight, ChevronDown, Tag
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useFavourites } from './useFavourites';
-import type { ProviderKey } from './useFavourites';
+import { useFavourites } from './Usefavourites';
+import type { ProviderKey } from './Usefavourites';
 
 // ─── Worker URLs ──────────────────────────────────────────────────────────────
 const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL
