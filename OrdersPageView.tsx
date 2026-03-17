@@ -11,10 +11,9 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 // ─── Env vars ─────────────────────────────────────────────────────────────────
-const EXCHANGE_API = import.meta.env.VITE_EXCHANGE_API;
-const WORKER_URL   = import.meta.env.VITE_WORKER_URL;
-// Proxy URL — same endpoint for both providers, no secret keys in the browser
-const SMM_PROXY_URL = import.meta.env.VITE_SMM_PROXY_URL; // e.g. /api/smm-proxy
+const EXCHANGE_API  = import.meta.env.VITE_EXCHANGE_API;
+const WORKER_URL    = import.meta.env.VITE_WORKER_URL;
+const SMM_PROXY_URL = '/api/smm-proxy'; // Vercel serverless proxy — same origin, no env var needed
 
 const SIX_HOURS_IN_MS = 6 * 60 * 60 * 1000;
 
