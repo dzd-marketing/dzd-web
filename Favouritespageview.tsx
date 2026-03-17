@@ -4,8 +4,8 @@ import {
   AlertTriangle, RefreshCw, ShoppingCart, X, Star, Activity, ChevronRight, Zap
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useFavourites } from './usefavourites';
-import type { FavouriteService, ProviderKey } from './usefavourites';
+import { useFavourites } from './Usefavourites';
+import type { FavouriteService, ProviderKey } from './Usefavourites';
 
 const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL
                      || 'https://smm-services-cache.sitewasd2026.workers.dev';
