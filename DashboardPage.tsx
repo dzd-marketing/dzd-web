@@ -7,7 +7,7 @@ import {
 import DashboardHomeView from './DashboardHomeView';
 import ServicesPageView from './ServicesPageView';
 import OrdersPageView from './OrdersPageView';
-import FavouritesPageView from './FavouritesPageView';  // ← NEW
+import FavouritesPageView from './Favouritespageview';  // ← NEW
 import Tickets from './Tickets';
 import WalletPage from './wallet/BillingPageView';
 
