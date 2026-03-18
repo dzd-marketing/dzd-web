@@ -270,15 +270,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [lastScrollY]);
 
-  useEffect(() => {
-    if (!catOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (catDropdownRef.current && !catDropdownRef.current.contains(e.target as Node))
-        setCatOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [catOpen]);
+  // outside-click handled by portal backdrop
 
   // ── Category data ───────────────────────────────────────────────────────────
   const allCategories = useMemo(() =>
@@ -384,7 +376,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   };
 
   // ── Shared inner list (used by both desktop + mobile) ────────────────────────
-  const CategoryList = () => (
+  const categoryList = (() => (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
 
       {/* ── Search bar ── */}
@@ -555,7 +547,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         })}
       </div>
     </div>
-  );
+  ))();
 
   // ── Breakpoint tracking ────────────────────────────────────────────────────
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
@@ -598,19 +590,37 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     document.head.appendChild(s);
   }, []);
 
-  // ── Dropdown panel (portalled to body so it escapes all parent overflow) ──────
-  const DropdownPanel = () => {
+  // ── Dropdown panel — portalled to body, no backdrop blocking scroll ────────────
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Close on outside click — checks both trigger btn and the portal panel
+  useEffect(() => {
+    if (!catOpen) return;
+    const handler = (e: MouseEvent) => {
+      const target = e.target as Node;
+      const insidePanel   = panelRef.current?.contains(target);
+      const insideTrigger = triggerBtnRef.current?.contains(target);
+      if (!insidePanel && !insideTrigger) setCatOpen(false);
+    };
+    // Use timeout so the open-click itself doesn't immediately re-close
+    const t = setTimeout(() => document.addEventListener('mousedown', handler), 0);
+    return () => { clearTimeout(t); document.removeEventListener('mousedown', handler); };
+  }, [catOpen]);
+
+  const dropdownPanel = (() => {
     if (!catOpen || !panelRect) return null;
 
-    // On mobile: full-width with 12px margins; on desktop: same width as trigger or 300px min
-    const left   = isMobile ? 12 : panelRect.left;
-    const width  = isMobile ? 'calc(100vw - 24px)' : Math.max(300, panelRect.width);
-    const top    = panelRect.top;
-    const maxH   = `calc(100vh - ${top + 16}px)`;
+    const left  = isMobile ? 12 : panelRect.left;
+    const width = isMobile ? 'calc(100vw - 24px)' : Math.max(300, panelRect.width);
+    const top   = panelRect.top;
+    const maxH  = `calc(100vh - ${top + 16}px)`;
 
-    const panel = (
+    return ReactDOM.createPortal(
       <div
+        ref={panelRef}
         className="cat-panel"
+        // Stop mousedown bubbling so our outside-click handler ignores clicks inside panel
+        onMouseDown={e => e.stopPropagation()}
         style={{
           position: 'fixed',
           top, left, width,
@@ -640,26 +650,13 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
           </button>
         </div>
         <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
-        {/* Scrollable list */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <CategoryList />
+          {categoryList}
         </div>
-      </div>
-    );
-
-    // Backdrop (transparent click-away layer beneath the panel)
-    const backdrop = (
-      <div
-        onClick={() => setCatOpen(false)}
-        style={{ position: 'fixed', inset: 0, zIndex: 99998 }}
-      />
-    );
-
-    return ReactDOM.createPortal(
-      <>{backdrop}{panel}</>,
+      </div>,
       document.body
     );
-  };
+  })();
 
   // ── Category Dropdown trigger ─────────────────────────────────────────────────
   const CategoryDropdown = () => (
@@ -687,7 +684,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: catOpen ? 'rotate(180deg)' : 'rotate(0deg)', flexShrink: 0 }} />
       </button>
       {/* Panel is portalled — rendered outside this DOM subtree */}
-      <DropdownPanel />
+      {dropdownPanel}
     </div>
   );
 
