@@ -381,122 +381,142 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     );
   };
 
-  // ── Category dropdown content (shared desktop + mobile) ──────────────────────
-  const CategoryDropdownContent = () => (
+  // ── Shared inner list (used by both desktop + mobile) ────────────────────────
+  const CategoryList = () => (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-      {/* Search */}
-      <div className="px-4 pb-3 flex-shrink-0">
-        <div className="relative">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+
+      {/* ── Search bar ── */}
+      <div style={{ padding: '0 12px 10px', flexShrink: 0 }}>
+        <div style={{ position: 'relative' }}>
+          <Search size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
           <input
             type="text"
             placeholder="Search platforms & categories..."
             value={catSearch}
             onChange={e => setCatSearch(e.target.value)}
-            className="w-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 rounded-2xl py-3 pl-10 pr-4 text-sm font-medium focus:border-blue-500 dark:focus:border-indigo-500 outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400"
             autoFocus
+            style={{
+              width: '100%', boxSizing: 'border-box',
+              background: 'var(--cat-input-bg)',
+              border: '1.5px solid var(--cat-border)',
+              borderRadius: 12, padding: '9px 12px 9px 34px',
+              fontSize: 13, fontWeight: 500, outline: 'none',
+              color: 'var(--cat-text)',
+              transition: 'border-color 0.15s',
+            }}
+            onFocus={e => (e.target.style.borderColor = isPremium ? '#7c3aed' : '#2563eb')}
+            onBlur={e => (e.target.style.borderColor = 'var(--cat-border)')}
           />
         </div>
       </div>
 
-      {/* All Services */}
-      <div className="px-4 pb-3 flex-shrink-0">
+      {/* ── All Services row ── */}
+      <div style={{ padding: '0 12px 4px', flexShrink: 0 }}>
         <button
           onClick={() => { setActiveCategory('All'); setVisibleCount(25); setCatOpen(false); }}
-          className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-semibold text-sm transition-all active:scale-[0.98] ${
-            activeCategory === 'All'
-              ? isPremium
-                ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/20'
-                : 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
-              : 'bg-slate-100 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10'
-          }`}
+          style={{
+            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '10px 14px', borderRadius: 10, border: 'none', cursor: 'pointer',
+            background: activeCategory === 'All' ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
+            color: activeCategory === 'All' ? '#fff' : 'var(--cat-text)',
+            fontWeight: 600, fontSize: 14, transition: 'background 0.15s',
+          }}
+          onMouseEnter={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+          onMouseLeave={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'transparent'); }}
         >
-          <div className="flex items-center gap-2.5">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Tag size={15} />
             <span>All Services</span>
           </div>
-          <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-            activeCategory === 'All'
-              ? 'bg-white/20 text-white'
-              : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'
-          }`}>
+          <span style={{
+            fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
+            background: activeCategory === 'All' ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
+            color: activeCategory === 'All' ? '#fff' : 'var(--cat-badge-text)',
+          }}>
             {services.length}
           </span>
         </button>
       </div>
 
-      {/* Section label */}
-      <div className="px-5 pb-2 flex-shrink-0">
-        <span className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 dark:text-slate-500">
+      {/* ── Divider + label ── */}
+      <div style={{ padding: '6px 16px 6px', flexShrink: 0, borderTop: '1px solid var(--cat-divider)', marginTop: 4 }}>
+        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--cat-muted)' }}>
           Platforms
         </span>
       </div>
 
-      {/* Platform groups — this is the ONLY scrollable area */}
-      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 16px 32px' }}
-           className="space-y-2">
+      {/* ── Scrollable platform list ── */}
+      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 12px 20px' }}>
         {Object.keys(platformGroups).length === 0 ? (
-          <p className="text-center text-sm text-slate-400 py-8 font-medium">No categories found</p>
+          <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--cat-muted)', padding: '24px 0' }}>No categories found</p>
         ) : Object.entries(platformGroups).map(([platform, cats]) => {
           const isOpen = openPlatforms[platform] ?? false;
-          const hasActive = cats.includes(activeCategory);
-          const platformCount = cats.reduce(
+          const hasActive = (cats as string[]).includes(activeCategory);
+          const platformCount = (cats as string[]).reduce(
             (n, c) => n + services.filter(s => s.category === c).length, 0
           );
           const colors = PLATFORM_COLORS[platform] ?? PLATFORM_COLORS['Other'];
 
           return (
-            <div key={platform}>
-              {/* Platform header row */}
+            <div key={platform} style={{ marginBottom: 2 }}>
+              {/* ── Platform row ── */}
               <button
                 onClick={() => togglePlatform(platform)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl border transition-all active:scale-[0.98] ${
-                  hasActive
-                    ? isPremium
-                      ? 'bg-violet-500/10 dark:bg-violet-500/15 border-violet-400/30 dark:border-violet-500/30'
-                      : 'bg-blue-500/10 dark:bg-blue-500/15 border-blue-400/30 dark:border-blue-500/30'
-                    : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/[0.07] hover:bg-slate-100 dark:hover:bg-white/[0.07]'
-                }`}
+                style={{
+                  width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '9px 10px', borderRadius: 10, border: 'none', cursor: 'pointer',
+                  background: hasActive
+                    ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)')
+                    : 'transparent',
+                  transition: 'background 0.15s',
+                }}
+                onMouseEnter={e => { if (!hasActive) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+                onMouseLeave={e => { if (!hasActive) (e.currentTarget.style.background = 'transparent'); }}
               >
-                <div className="flex items-center gap-3">
-                  {/* Brand icon */}
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${colors.bg} ${colors.darkBg}`}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {/* Brand icon chip */}
+                  <div style={{
+                    width: 32, height: 32, borderRadius: 8, flexShrink: 0,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }} className={`${colors.bg} ${colors.darkBg}`}>
                     <PlatformIcon platform={platform} size={16} className={`${colors.text} ${colors.darkText}`} />
                   </div>
-                  <span className={`font-semibold text-sm ${
-                    hasActive
-                      ? isPremium
-                        ? 'text-violet-700 dark:text-violet-300'
-                        : 'text-blue-700 dark:text-blue-300'
-                      : 'text-slate-800 dark:text-slate-200'
-                  }`}>
+                  <span style={{
+                    fontSize: 14, fontWeight: 600,
+                    color: hasActive
+                      ? (isPremium ? '#7c3aed' : '#2563eb')
+                      : 'var(--cat-text)',
+                  }}>
                     {platform}
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                    hasActive
-                      ? isPremium
-                        ? 'bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300'
-                        : 'bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300'
-                      : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'
-                  }`}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{
+                    fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
+                    background: hasActive
+                      ? (isPremium ? 'rgba(124,58,237,0.12)' : 'rgba(37,99,235,0.12)')
+                      : 'var(--cat-badge-bg)',
+                    color: hasActive
+                      ? (isPremium ? '#7c3aed' : '#2563eb')
+                      : 'var(--cat-badge-text)',
+                  }}>
                     {platformCount}
                   </span>
                   <ChevronRight
-                    size={15}
-                    className={`transition-transform duration-200 flex-shrink-0 ${isOpen ? 'rotate-90' : ''} ${
-                      hasActive
-                        ? isPremium ? 'text-violet-400' : 'text-blue-400'
-                        : 'text-slate-300 dark:text-slate-600'
-                    }`}
+                    size={14}
+                    style={{
+                      transition: 'transform 0.2s',
+                      transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)',
+                      color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-muted)',
+                      flexShrink: 0,
+                    }}
                   />
                 </div>
               </button>
 
-              {/* Sub-categories */}
+              {/* ── Sub-category rows ── */}
               {isOpen && (
-                <div className="mt-1.5 ml-4 border-l-2 border-slate-200 dark:border-white/10 pl-3 space-y-1">
+                <div style={{ marginLeft: 16, borderLeft: '2px solid var(--cat-divider)', paddingLeft: 8, marginTop: 2, marginBottom: 4 }}>
                   {(cats as string[]).map((cat: string) => {
                     const count = services.filter(s => s.category === cat).length;
                     const isActive = activeCategory === cat;
@@ -504,20 +524,23 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                       <button
                         key={cat}
                         onClick={() => selectCategory(cat)}
-                        className={`w-full flex items-center justify-between px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm transition-all active:scale-[0.98] ${
-                          isActive
-                            ? isPremium
-                              ? 'bg-violet-600 text-white font-semibold shadow-md shadow-violet-600/15'
-                              : 'bg-blue-600 text-white font-semibold shadow-md shadow-blue-600/15'
-                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] font-medium'
-                        }`}
+                        style={{
+                          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                          padding: '9px 12px', minHeight: 42, borderRadius: 8, border: 'none', cursor: 'pointer',
+                          background: isActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
+                          color: isActive ? '#fff' : 'var(--cat-text-secondary)',
+                          fontWeight: isActive ? 600 : 500, fontSize: 13, textAlign: 'left',
+                          transition: 'background 0.15s',
+                        }}
+                        onMouseEnter={e => { if (!isActive) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+                        onMouseLeave={e => { if (!isActive) (e.currentTarget.style.background = 'transparent'); }}
                       >
-                        <span className="text-left leading-snug pr-2">{cat}</span>
-                        <span className={`text-xs font-bold flex-shrink-0 px-2 py-0.5 rounded-full ${
-                          isActive
-                            ? 'bg-white/20 text-white'
-                            : 'bg-slate-200 dark:bg-white/10 text-slate-400 dark:text-slate-500'
-                        }`}>
+                        <span style={{ lineHeight: 1.4, paddingRight: 8 }}>{cat}</span>
+                        <span style={{
+                          fontSize: 11, fontWeight: 700, flexShrink: 0, padding: '2px 7px', borderRadius: 20,
+                          background: isActive ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
+                          color: isActive ? '#fff' : 'var(--cat-badge-text)',
+                        }}>
                           {count}
                         </span>
                       </button>
@@ -532,117 +555,149 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     </div>
   );
 
+  // ── CSS variable injection (light + dark) ─────────────────────────────────────
+  const CatVars = () => (
+    <style>{`
+      .cat-panel {
+        --cat-input-bg: #f1f5f9;
+        --cat-border: #e2e8f0;
+        --cat-text: #0f172a;
+        --cat-text-secondary: #475569;
+        --cat-hover: #f1f5f9;
+        --cat-badge-bg: #e2e8f0;
+        --cat-badge-text: #64748b;
+        --cat-divider: #e2e8f0;
+        --cat-muted: #94a3b8;
+      }
+      .dark .cat-panel {
+        --cat-input-bg: rgba(255,255,255,0.06);
+        --cat-border: rgba(255,255,255,0.1);
+        --cat-text: #f1f5f9;
+        --cat-text-secondary: #cbd5e1;
+        --cat-hover: rgba(255,255,255,0.06);
+        --cat-badge-bg: rgba(255,255,255,0.1);
+        --cat-badge-text: #94a3b8;
+        --cat-divider: rgba(255,255,255,0.08);
+        --cat-muted: #64748b;
+      }
+    `}</style>
+  );
+
   // ── Category Dropdown wrapper ─────────────────────────────────────────────────
   const CategoryDropdown = () => (
-    <div ref={catDropdownRef} className="relative">
+    <div ref={catDropdownRef} style={{ position: 'relative' }}>
+      <CatVars />
+
+      {/* ── Trigger button ── */}
       <button
         onClick={() => setCatOpen(!catOpen)}
-        className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm hover:shadow-md active:scale-95 h-[52px] ${
+        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm hover:shadow-md active:scale-95 h-[52px] ${
           activeCategory !== 'All'
-            ? isPremium
-              ? 'bg-violet-600 text-white border-violet-600'
-              : 'bg-blue-600 text-white border-blue-600'
+            ? isPremium ? 'bg-violet-600 text-white border-violet-600' : 'bg-blue-600 text-white border-blue-600'
             : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-blue-400'
         }`}
       >
-        {/* Show platform icon in button when a category is selected */}
         {activeCategory !== 'All' ? (
-          <PlatformIcon platform={detectPlatform(activeCategory)} size={15} className="text-white" />
+          <div style={{ width: 20, height: 20, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.2)', flexShrink: 0 }}>
+            <PlatformIcon platform={detectPlatform(activeCategory)} size={13} className="text-white" />
+          </div>
         ) : (
           <Tag size={15} />
         )}
-        <span className="hidden sm:inline">
-          {activeCategory === 'All'
-            ? 'Categories'
-            : activeCategory.length > 18
-              ? activeCategory.slice(0, 18) + '…'
-              : activeCategory}
+        <span className="hidden sm:inline max-w-[120px] truncate">
+          {activeCategory === 'All' ? 'Categories' : activeCategory}
         </span>
         <span className="sm:hidden">Categories</span>
-        <ChevronDown size={14} className={`transition-transform duration-200 ${catOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} className={`transition-transform duration-200 flex-shrink-0 ${catOpen ? 'rotate-180' : ''}`} />
       </button>
 
-      {/* DESKTOP dropdown popover */}
+      {/* ══ DESKTOP popover ══ */}
       {catOpen && (
-        <div className="hidden sm:flex absolute top-full right-0 mt-2 w-80 max-h-[70vh] bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-50 flex-col overflow-hidden">
-          {/* Desktop header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/[0.07] flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <Tag size={14} className={isPremium ? 'text-violet-500' : 'text-blue-500'} />
-              <span className="font-bold text-slate-900 dark:text-white text-sm">
+        <div
+          className="cat-panel hidden sm:flex"
+          style={{
+            position: 'absolute', top: 'calc(100% + 8px)', right: 0,
+            width: 300, height: 520,
+            background: 'var(--color-background-primary, #fff)',
+            border: '1px solid var(--cat-border)',
+            borderRadius: 16, boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
+            zIndex: 9999, flexDirection: 'column', overflow: 'hidden',
+          }}
+        >
+          {/* Header */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 10px', flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
+              <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
                 {isPremium ? 'Premium' : 'Default'} Categories
               </span>
             </div>
             <button
               onClick={() => setCatOpen(false)}
-              className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-400"
+              style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
             >
               <X size={13} />
             </button>
           </div>
-          <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', paddingTop: 12 }}>
-            <CategoryDropdownContent />
+          {/* Scrollable content */}
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <CategoryList />
           </div>
         </div>
       )}
 
-      {/* MOBILE full-screen bottom sheet */}
+      {/* ══ MOBILE bottom sheet ══ */}
       {catOpen && (
         <div
-          className="sm:hidden fixed inset-0 z-[200]"
-          style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}
+          className="sm:hidden cat-panel"
+          style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}
         >
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }}
             onClick={() => setCatOpen(false)}
           />
-          {/* Sheet — explicit height so flex children can grow */}
-          <div
-            className="relative bg-white dark:bg-[#0f172a] rounded-t-3xl shadow-2xl"
-            style={{
-              height: '82vh',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
+          {/* Sheet */}
+          <div style={{
+            position: 'relative',
+            height: '82vh',
+            background: 'var(--color-background-primary, #fff)',
+            borderRadius: '24px 24px 0 0',
+            display: 'flex', flexDirection: 'column',
+            overflow: 'hidden',
+            boxShadow: '0 -8px 40px rgba(0,0,0,0.2)',
+          }}>
             {/* Drag handle */}
-            <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-              <div className="w-9 h-1 bg-slate-300 dark:bg-white/20 rounded-full" />
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px', flexShrink: 0 }}>
+              <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--cat-divider)' }} />
             </div>
-
             {/* Sheet header */}
-            <div className="flex items-center justify-between px-5 py-3 flex-shrink-0">
-              <div className="flex items-center gap-3">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                  isPremium ? 'bg-violet-500/10' : 'bg-blue-500/10'
-                }`}>
-                  <Tag size={16} className={isPremium ? 'text-violet-500' : 'text-blue-500'} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 20px 12px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: isPremium ? 'rgba(124,58,237,0.1)' : 'rgba(37,99,235,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Tag size={16} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
                 </div>
                 <div>
-                  <p className="font-bold text-slate-900 dark:text-white text-base leading-tight">
+                  <p style={{ fontWeight: 700, fontSize: 16, color: 'var(--cat-text)', margin: 0, lineHeight: 1.2 }}>
                     {isPremium ? 'Premium' : 'Default'} Categories
                   </p>
-                  <p className="text-slate-400 dark:text-slate-500 text-xs font-medium">
+                  <p style={{ fontSize: 12, color: 'var(--cat-muted)', margin: 0 }}>
                     {services.length.toLocaleString()} total services
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setCatOpen(false)}
-                className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-400 active:scale-90 transition-transform"
+                style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
               >
                 <X size={15} />
               </button>
             </div>
-
-            {/* Separator */}
-            <div className="border-t border-slate-100 dark:border-white/[0.07] mx-5 mb-3 flex-shrink-0" />
-
-            {/* Scrollable content area — takes all remaining height */}
-            <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <CategoryDropdownContent />
+            {/* Divider */}
+            <div style={{ height: 1, background: 'var(--cat-divider)', margin: '0 20px 0', flexShrink: 0 }} />
+            {/* Scrollable content */}
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', paddingTop: 8 }}>
+              <CategoryList />
             </div>
           </div>
         </div>
