@@ -521,7 +521,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               <PlatformIcon platform={detectPlatform(activeCategory)} size={13} className="text-white" />
             </div>
           : <Tag size={15} />}
-        <span className="max-w-[110px] truncate">
+        <span className="max-w-[80px] sm:max-w-[110px] truncate">
           {activeCategory === 'All' ? 'Categories' : activeCategory}
         </span>
         <ChevronDown size={14} className={`transition-transform duration-200 shrink-0 ${catOpen ? 'rotate-180' : ''}`} />
@@ -665,14 +665,17 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                 className={`w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3.5 pl-12 pr-4 font-semibold text-sm ${p.focusBorder} outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400`}
               />
             </div>
-            <div className="flex gap-3">
-              <CategoryDropdown />
+            <div className="flex gap-2 overflow-hidden">
+              <div className="min-w-0 max-w-[160px] sm:max-w-none">
+                <CategoryDropdown />
+              </div>
               <button
                 onClick={handleWhatsAppBoost}
-                className="flex items-center justify-center gap-2 px-5 py-3 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold text-sm shadow-md hover:shadow-xl transition-all active:scale-95 whitespace-nowrap h-[52px]"
+                className="flex items-center justify-center gap-2 px-4 py-3 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold text-sm shadow-md hover:shadow-xl transition-all active:scale-95 whitespace-nowrap h-[52px] shrink-0"
               >
                 <MessageCircle size={18} />
-                <span>WhatsApp Boost</span>
+                <span className="hidden sm:inline">WhatsApp Boost</span>
+                <span className="sm:hidden">WA Boost</span>
               </button>
             </div>
           </div>
