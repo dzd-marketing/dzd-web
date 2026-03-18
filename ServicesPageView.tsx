@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search, Loader2, RefreshCw, PlusCircle, Globe, Activity, Zap,
   ArrowRight, ChevronUp, MessageCircle, Shield, Star, X, Heart,
@@ -214,7 +215,6 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   const [catOpen, setCatOpen]               = useState(false);
   const [catSearch, setCatSearch]           = useState('');
   const [openPlatforms, setOpenPlatforms]   = useState<Record<string, boolean>>({});
-  const catDropdownRef = useRef<HTMLDivElement>(null);
 
   const topRef = useRef<HTMLDivElement>(null);
   const PAGE_SIZE = 40;
@@ -377,16 +377,25 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   // ── Category Dropdown — simple, clean, standard ─────────────────────────────
   // Panel is position:fixed. Coords captured on open. Closes on outside click or scroll.
 
-  // ── Outside click closes dropdown ───────────────────────────────────────────
+  // outside-click handled by portal backdrop
+
+  // ── CSS variables for dropdown panel ────────────────────────────────────────
   useEffect(() => {
-    if (!catOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (catDropdownRef.current && !catDropdownRef.current.contains(e.target as Node))
-        setCatOpen(false);
-    };
-    const t = setTimeout(() => document.addEventListener('mousedown', handler), 0);
-    return () => { clearTimeout(t); document.removeEventListener('mousedown', handler); };
-  }, [catOpen]);
+    const id = 'cat-panel-vars';
+    if (document.getElementById(id)) return;
+    const s = document.createElement('style');
+    s.id = id;
+    s.textContent = `
+      .cat-panel { --cat-input-bg:#f1f5f9; --cat-border:#e2e8f0; --cat-text:#0f172a;
+        --cat-text-secondary:#475569; --cat-hover:#f1f5f9; --cat-badge-bg:#e2e8f0;
+        --cat-badge-text:#64748b; --cat-divider:#e2e8f0; --cat-muted:#94a3b8; --cat-bg:#ffffff; }
+      .dark .cat-panel { --cat-input-bg:rgba(255,255,255,0.06); --cat-border:rgba(255,255,255,0.1);
+        --cat-text:#f1f5f9; --cat-text-secondary:#cbd5e1; --cat-hover:rgba(255,255,255,0.06);
+        --cat-badge-bg:rgba(255,255,255,0.1); --cat-badge-text:#94a3b8;
+        --cat-divider:rgba(255,255,255,0.08); --cat-muted:#64748b; --cat-bg:#0f172a; }
+    `;
+    document.head.appendChild(s);
+  }, []);
 
   // ── Scrollable list inside the dropdown panel ────────────────────────────────
   const CatList = () => (
@@ -504,12 +513,40 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     </div>
   );
 
-  // ── Category Dropdown — simple position:absolute, no portals ─────────────────
-  const CategoryDropdown = () => (
-    <div ref={catDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
+  // ── Category Dropdown ────────────────────────────────────────────────────────
+  // Portal keeps the panel in document.body so no parent overflow/transform clips it.
+  // Position is measured once on open via useLayoutEffect. Closes on page scroll.
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [rect, setRect] = useState<{top:number;left:number;width:number} | null>(null);
 
+  // Measure button position the moment catOpen flips to true (before browser paints)
+  useLayoutEffect(() => {
+    if (catOpen && triggerRef.current) {
+      const r = triggerRef.current.getBoundingClientRect();
+      setRect({ top: r.bottom + 6, left: r.left, width: r.width });
+    } else {
+      setRect(null);
+    }
+  }, [catOpen]);
+
+  // Close on any scroll (page or inner containers)
+  useEffect(() => {
+    if (!catOpen) return;
+    const close = () => setCatOpen(false);
+    window.addEventListener('scroll', close, { passive: true, capture: true });
+    return () => window.removeEventListener('scroll', close, true);
+  }, [catOpen]);
+
+  const panelW  = Math.max(300, window.innerWidth < 640 ? window.innerWidth - 24 : 300);
+  const panelLeft = rect
+    ? (window.innerWidth < 640 ? 12 : Math.max(0, Math.min(rect.left, window.innerWidth - panelW - 8)))
+    : 0;
+
+  const CategoryDropdown = () => (
+    <div style={{ position: 'relative', flexShrink: 0 }}>
       {/* Trigger button */}
       <button
+        ref={triggerRef}
         onClick={() => setCatOpen(o => !o)}
         className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm active:scale-95 h-[52px] ${
           activeCategory !== 'All'
@@ -528,46 +565,55 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: catOpen ? 'rotate(180deg)' : 'rotate(0deg)', flexShrink: 0 }} />
       </button>
 
-      {/* Dropdown panel — sits right below the button via position:absolute */}
-      {catOpen && (
-        <div
-          className="cat-panel"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            right: 0,
-            width: 300,
-            height: 480,
-            background: 'var(--cat-bg)',
-            border: '1px solid var(--cat-border)',
-            borderRadius: 14,
-            boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
-            zIndex: 9999,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-          }}
-        >
-          {/* Header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px 9px', flexShrink: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
-              <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
-                {isPremium ? 'Premium' : 'Default'} Categories
-              </span>
+      {/* Portal panel — renders in document.body, fixed to viewport coords */}
+      {catOpen && rect && createPortal(
+        <>
+          {/* Click-away backdrop — pointer-events only, doesn't block scroll */}
+          <div
+            onMouseDown={() => setCatOpen(false)}
+            style={{ position: 'fixed', inset: 0, zIndex: 99990 }}
+          />
+          <div
+            className="cat-panel"
+            onMouseDown={e => e.stopPropagation()}
+            style={{
+              position: 'fixed',
+              top: rect.top,
+              left: panelLeft,
+              width: panelW,
+              height: 480,
+              zIndex: 99999,
+              background: 'var(--cat-bg)',
+              border: '1px solid var(--cat-border)',
+              borderRadius: 14,
+              boxShadow: '0 12px 40px rgba(0,0,0,0.18)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px 9px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
+                <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
+                  {isPremium ? 'Premium' : 'Default'} Categories
+                </span>
+              </div>
+              <button
+                onClick={() => setCatOpen(false)}
+                style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
+              >
+                <X size={13} />
+              </button>
             </div>
-            <button
-              onClick={() => setCatOpen(false)}
-              style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
-            >
-              <X size={13} />
-            </button>
+            <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <CatList />
+            </div>
           </div>
-          <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <CatList />
-          </div>
-        </div>
+        </>,
+        document.body
       )}
     </div>
   );
