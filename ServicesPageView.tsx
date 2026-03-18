@@ -456,8 +456,6 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     </div>
   );
 
-  );
-
   // ─────────────────────────────────────────────────────────────────────────────
   return (
     <div className="relative animate-fade-in pb-32 overflow-x-hidden">
