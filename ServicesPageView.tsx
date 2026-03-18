@@ -529,6 +529,19 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     }
   }, [catOpen]);
 
+  // Outside-click closes dropdown — no backdrop div so page scroll is never blocked
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!catOpen) return;
+    const handler = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!panelRef.current?.contains(t) && !triggerRef.current?.contains(t))
+        setCatOpen(false);
+    };
+    const id = setTimeout(() => document.addEventListener('mousedown', handler), 0);
+    return () => { clearTimeout(id); document.removeEventListener('mousedown', handler); };
+  }, [catOpen]);
+
   // Dropdown stays open while scrolling — no scroll-to-close
 
   const panelW  = Math.max(300, window.innerWidth < 640 ? window.innerWidth - 24 : 300);
@@ -562,12 +575,9 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
       {/* Portal panel — renders in document.body, fixed to viewport coords */}
       {catOpen && rect && createPortal(
         <>
-          {/* Click-away backdrop — pointer-events only, doesn't block scroll */}
+
           <div
-            onMouseDown={() => setCatOpen(false)}
-            style={{ position: 'fixed', inset: 0, zIndex: 99990 }}
-          />
-          <div
+            ref={panelRef}
             className="cat-panel"
             onMouseDown={e => e.stopPropagation()}
             onScroll={e => e.stopPropagation()}
