@@ -560,13 +560,29 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   // ── Dropdown panel rect (recalculated on open) ───────────────────────────────
   const [panelRect, setPanelRect] = useState<{ top: number; left: number; width: number } | null>(null);
 
-  const openDropdown = () => {
+  const calcRect = () => {
     if (triggerBtnRef.current) {
       const r = triggerBtnRef.current.getBoundingClientRect();
       setPanelRect({ top: r.bottom + 6, left: r.left, width: r.width });
     }
+  };
+
+  const openDropdown = () => {
+    calcRect();
     setCatOpen(true);
   };
+
+  // Recalculate position on scroll/resize so panel stays anchored to button
+  useEffect(() => {
+    if (!catOpen) return;
+    const update = () => calcRect();
+    window.addEventListener('scroll', update, { passive: true, capture: true });
+    window.addEventListener('resize', update, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [catOpen]);
 
   // ── CSS variables (injected once) ────────────────────────────────────────────
   useEffect(() => {
@@ -690,7 +706,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
 
   // ─────────────────────────────────────────────────────────────────────────────
   return (
-    <div className="relative animate-fade-in pb-32">
+    <div className="relative animate-fade-in pb-32 overflow-x-hidden">
       <div ref={topRef} className="absolute top-0 left-0 w-0 h-0" />
 
       {/* ── Main Header ────────────────────────────────────────────────────── */}
@@ -801,19 +817,19 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
 
           {/* Active category clear pill */}
           {activeCategory !== 'All' && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 font-medium">Filtered by:</span>
+            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+              <span className="text-xs text-slate-400 font-medium shrink-0">Filtered by:</span>
               <button
                 onClick={() => { setActiveCategory('All'); setVisibleCount(25); }}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all min-w-0 max-w-full ${
                   isPremium
                     ? 'bg-violet-500/10 text-violet-600 border-violet-500/20 hover:bg-violet-500/20'
                     : 'bg-blue-500/10 text-blue-600 border-blue-500/20 hover:bg-blue-500/20'
                 }`}
               >
-                <PlatformIcon platform={detectPlatform(activeCategory)} size={11} />
-                {activeCategory}
-                <X size={11} />
+                <span className="shrink-0"><PlatformIcon platform={detectPlatform(activeCategory)} size={11} /></span>
+                <span className="truncate max-w-[160px] sm:max-w-[280px]">{activeCategory}</span>
+                <span className="shrink-0"><X size={11} /></span>
               </button>
             </div>
           )}
@@ -842,11 +858,11 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               {activeCategory !== 'All' && (
                 <button
                   onClick={() => { setActiveCategory('All'); setVisibleCount(25); }}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black bg-slate-100 dark:bg-white/10 text-slate-500 border border-slate-200 dark:border-white/10 ml-1"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black bg-slate-100 dark:bg-white/10 text-slate-500 border border-slate-200 dark:border-white/10 ml-1 max-w-[140px]"
                 >
-                  <PlatformIcon platform={detectPlatform(activeCategory)} size={10} />
-                  <span className="ml-1">{activeCategory}</span>
-                  <X size={10} />
+                  <span className="shrink-0"><PlatformIcon platform={detectPlatform(activeCategory)} size={10} /></span>
+                  <span className="ml-1 truncate">{activeCategory}</span>
+                  <span className="shrink-0"><X size={10} /></span>
                 </button>
               )}
               <button
@@ -1022,11 +1038,11 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                         </span>
                       ))}
                     </div>
-                    <h4 className="font-semibold text-slate-900 dark:text-white text-sm leading-snug">
+                    <h4 className="font-semibold text-slate-900 dark:text-white text-sm leading-snug break-words">
                       {service.name}
                     </h4>
                     {/* Category with platform icon */}
-                    <div className="flex items-center gap-1.5 mt-1">
+                    <div className="flex items-center gap-1.5 mt-1 min-w-0">
                       <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
                         (PLATFORM_COLORS[detectPlatform(service.category)] ?? PLATFORM_COLORS['Other']).bg
                       }`}>
@@ -1036,7 +1052,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                           className="text-white"
                         />
                       </div>
-                      <p className="text-xs text-slate-400 font-medium">{service.category}</p>
+                      <p className="text-xs text-slate-400 font-medium truncate">{service.category}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
