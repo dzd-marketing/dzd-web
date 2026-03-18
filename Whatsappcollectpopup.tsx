@@ -91,19 +91,17 @@ const ALL_COUNTRIES: { code: CountryCode; name: string; flag: string; callingCod
 })();
 
 // ─── Firestore helpers ────────────────────────────────────────────────────────
-const COLLECTION = 'users'; // saves into the existing users collection
+const COLLECTION = 'users';
 
 const hasSubmittedWhatsApp = async (uid: string): Promise<boolean> => {
-  // Fast local check first
   if (localStorage.getItem(`wa_collected_${uid}`) === '1') return true;
-  // Firestore check
   try {
     const snap = await getDoc(doc(db, COLLECTION, uid));
     if (snap.exists() && snap.data()?.whatsappNumber) {
       localStorage.setItem(`wa_collected_${uid}`, '1');
       return true;
     }
-  } catch { /* network issue — show popup to be safe */ }
+  } catch { }
   return false;
 };
 
@@ -121,13 +119,12 @@ const saveWhatsAppToFirestore = async (
   localStorage.setItem(`wa_collected_${uid}`, '1');
 };
 
-// ─── Duplicate number check ───────────────────────────────────────────────────
 const isNumberAlreadyRegistered = async (
   e164Number: string,
   currentUid: string
 ): Promise<string | null> => {
   try {
-    const q    = query(collection(db, COLLECTION), where('whatsappNumber', '==', e164Number));
+    const q = query(collection(db, COLLECTION), where('whatsappNumber', '==', e164Number));
     const snap = await getDocs(q);
     const others = snap.docs.filter(d => d.id !== currentUid);
     return others.length > 0 ? others[0].id : null;
@@ -136,29 +133,27 @@ const isNumberAlreadyRegistered = async (
   }
 };
 
-// ─── Props ────────────────────────────────────────────────────────────────────
 interface WhatsAppCollectPopupProps {
   user: { uid: string; email?: string; fullName?: string; name?: string } | null;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps) {
-  const [visible,        setVisible]        = useState(false);
-  const [checking,       setChecking]       = useState(true);
-  const [selectedCountry,setSelectedCountry]= useState(ALL_COUNTRIES[0]);
-  const [countryOpen,    setCountryOpen]    = useState(false);
-  const [phone,          setPhone]          = useState('');
-  const [name,           setName]           = useState('');
-  const [phoneError,     setPhoneError]     = useState('');
-  const [nameError,      setNameError]      = useState('');
-  const [saving,         setSaving]         = useState(false);
-  const [saved,          setSaved]          = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [selectedCountry, setSelectedCountry] = useState(ALL_COUNTRIES[0]);
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const countryDropdownRef = useRef<HTMLDivElement>(null);
-  const phoneInputRef      = useRef<HTMLInputElement>(null);
-  const dropdownListRef    = useRef<HTMLDivElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // ── Check if already collected ────────────────────────────────────────────
   useEffect(() => {
     if (!user?.uid) { setChecking(false); setVisible(false); return; }
     setChecking(true);
@@ -171,7 +166,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
     });
   }, [user?.uid]);
 
-  // ── Close country dropdown on outside click ───────────────────────────────
   useEffect(() => {
     if (!countryOpen) return;
     const handler = (e: MouseEvent) => {
@@ -182,33 +176,26 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
     return () => document.removeEventListener('mousedown', handler);
   }, [countryOpen]);
 
-  // ── Lock body scroll when popup is open ───────────────────────────────────
+  useEffect(() => {
+    if (countryOpen && searchInputRef.current) {
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 100);
+    }
+  }, [countryOpen]);
+
   useEffect(() => {
     if (visible) document.body.style.overflow = 'hidden';
-    else         document.body.style.overflow = '';
+    else document.body.style.overflow = '';
     return () => { document.body.style.overflow = ''; };
   }, [visible]);
 
-  // ── Scroll selected country into view when dropdown opens ────────────────
-  useEffect(() => {
-    if (countryOpen && dropdownListRef.current) {
-      const selectedButton = dropdownListRef.current.querySelector(`[data-country-code="${selectedCountry.code}"]`);
-      if (selectedButton) {
-        setTimeout(() => {
-          selectedButton.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        }, 100);
-      }
-    }
-  }, [countryOpen, selectedCountry.code]);
-
-  // ── Format phone as-you-type ──────────────────────────────────────────────
   const handlePhoneChange = (raw: string) => {
     const cleaned = raw.replace(/[^\d]/g, '');
     setPhone(cleaned);
     setPhoneError('');
   };
 
-  // ── Formatted display value ───────────────────────────────────────────────
   const displayPhone = useMemo(() => {
     if (!phone) return '';
     const formatter = new AsYouType(selectedCountry.code);
@@ -216,7 +203,17 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
     return full.replace(`+${getCountryCallingCode(selectedCountry.code)}`, '').trim();
   }, [phone, selectedCountry]);
 
-  // ── Validate ──────────────────────────────────────────────────────────────
+  const filteredCountries = useMemo(() =>
+    countrySearch
+      ? ALL_COUNTRIES.filter(c =>
+          c.name.toLowerCase().includes(countrySearch.toLowerCase()) ||
+          c.callingCode.includes(countrySearch) ||
+          c.code.toLowerCase().includes(countrySearch.toLowerCase())
+        )
+      : ALL_COUNTRIES,
+    [countrySearch]
+  );
+
   const validate = (): boolean => {
     let ok = true;
 
@@ -243,7 +240,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
     return ok;
   };
 
-  // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate() || !user?.uid) return;
@@ -252,7 +248,7 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
     try {
       const fullNumber = `+${getCountryCallingCode(selectedCountry.code)}${phone}`;
       const parsed = parsePhoneNumberFromString(fullNumber, selectedCountry.code)!;
-      const e164   = parsed.format('E.164');
+      const e164 = parsed.format('E.164');
 
       const existingOwner = await isNumberAlreadyRegistered(e164, user.uid);
       if (existingOwner) {
@@ -262,9 +258,9 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
       }
 
       await saveWhatsAppToFirestore(user.uid, {
-        whatsappNumber:      e164,
-        whatsappName:        name.trim(),
-        whatsappCountry:     selectedCountry.code,
+        whatsappNumber: e164,
+        whatsappName: name.trim(),
+        whatsappCountry: selectedCountry.code,
         whatsappCollectedAt: new Date().toISOString(),
       });
 
@@ -290,11 +286,35 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
           from { opacity: 0; transform: translateY(20px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes wa-dropdown-in {
+          from { opacity: 0; transform: translateY(-8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
         .wa-backdrop {
           animation: wa-backdrop-in 0.2s ease both;
         }
         .wa-card {
           animation: wa-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .wa-dropdown {
+          animation: wa-dropdown-in 0.2s ease both;
+        }
+        .wa-dropdown-arrow {
+          position: absolute;
+          top: -6px;
+          left: 20px;
+          width: 12px;
+          height: 12px;
+          background: white;
+          transform: rotate(45deg);
+          border-left: 1px solid #e2e8f0;
+          border-top: 1px solid #e2e8f0;
+          z-index: 10000;
+        }
+        .dark .wa-dropdown-arrow {
+          background: #0d1117;
+          border-left-color: rgba(255,255,255,0.1);
+          border-top-color: rgba(255,255,255,0.1);
         }
         .wa-country-list {
           scrollbar-width: thin;
@@ -315,16 +335,12 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
         }
       `}</style>
 
-      {/* Backdrop */}
-      <div className="wa-backdrop fixed inset-0 z-[9990] bg-black/70" />
+      <div className="wa-backdrop fixed inset-0 z-[9990] bg-black/60" />
 
-      {/* Modal - Fullscreen on mobile, centered on desktop */}
-      <div className="fixed inset-0 z-[9991] flex items-center justify-center">
-        {/* Mobile: full screen with flex col */}
-        <div className="wa-card w-full h-full md:h-auto md:max-w-md md:rounded-[2rem] bg-white dark:bg-[#0d1117] md:shadow-2xl flex flex-col overflow-hidden">
+      <div className="fixed inset-0 z-[9991] flex items-center justify-center p-4">
+        <div className="wa-card w-full max-w-md bg-white dark:bg-[#0d1117] rounded-2xl shadow-2xl overflow-hidden border border-slate-200 dark:border-white/10">
           
-          {/* Header - Fixed at top */}
-          <div className="relative bg-gradient-to-br from-[#25d366] to-[#128c7e] px-6 pt-8 pb-8 md:px-8 md:pt-8 md:pb-10 shrink-0">
+          <div className="relative bg-gradient-to-br from-[#25d366] to-[#128c7e] px-6 pt-8 pb-8 md:px-8 md:pt-8 md:pb-10">
             <div className="absolute -top-6 -right-6 w-32 h-32 rounded-full bg-white/10" />
             <div className="absolute -bottom-8 -left-4 w-24 h-24 rounded-full bg-white/10" />
             
@@ -337,15 +353,14 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
             <h2 className="relative text-white font-black text-xl md:text-2xl leading-tight tracking-tight">
               One quick step<br />before you continue
             </h2>
-            <p className="relative text-white/80 text-xs md:text-sm font-medium mt-1.5 leading-relaxed max-w-[280px] md:max-w-none">
+            <p className="relative text-white/80 text-xs md:text-sm font-medium mt-1.5 leading-relaxed">
               Share your WhatsApp so we can send you order updates and exclusive offers directly.
             </p>
           </div>
 
-          {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
+          <div className="px-6 py-6 md:px-8 md:py-8">
             {saved ? (
-              <div className="h-full flex flex-col items-center justify-center text-center py-8">
+              <div className="py-8 flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-500/20 flex items-center justify-center mb-4">
                   <svg viewBox="0 0 24 24" className="w-10 h-10 stroke-green-500" fill="none" strokeWidth={2.5}>
                     <polyline points="20 6 9 17 4 12" />
@@ -356,7 +371,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
-                {/* Name field */}
                 <div>
                   <label className="block text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">
                     Full Name <span className="text-red-500">*</span>
@@ -380,7 +394,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                   )}
                 </div>
 
-                {/* WhatsApp number field */}
                 <div>
                   <label className="block text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">
                     WhatsApp Number <span className="text-red-500">*</span>
@@ -390,7 +403,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                     phoneError ? 'border-red-400' : 'border-slate-200 dark:border-white/10'
                   } focus-within:border-[#25d366] focus-within:shadow-[0_0_0_3px_rgba(37,211,102,0.15)] bg-slate-50 dark:bg-white/5`}>
 
-                    {/* Country picker trigger */}
                     <div ref={countryDropdownRef} className="relative shrink-0">
                       <button
                         type="button"
@@ -406,52 +418,48 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                         </svg>
                       </button>
 
-                      {/* Country dropdown - Fullscreen on mobile, absolute on desktop */}
                       {countryOpen && (
                         <>
-                          {/* Mobile fullscreen dropdown */}
-                          <div className="fixed inset-0 md:absolute md:inset-auto md:top-full md:left-0 md:mt-2 md:w-96 z-[9999] bg-white dark:bg-[#0d1117] md:border md:border-slate-200 dark:md:border-white/10 md:rounded-2xl md:shadow-2xl flex flex-col">
-                            {/* Header */}
-                            <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-white/10 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-500/10 dark:to-emerald-500/10 md:rounded-t-2xl">
-                              <p className="text-sm font-bold text-green-700 dark:text-green-400">
-                                🌍 Select Country ({ALL_COUNTRIES.length})
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => setCountryOpen(false)}
-                                className="md:hidden p-2 hover:bg-slate-100 dark:hover:bg-white/10 rounded-full"
-                              >
-                                <svg className="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          <div className="wa-dropdown-arrow" />
+                          <div className="wa-dropdown absolute top-full left-0 mt-3 w-80 bg-white dark:bg-[#0d1117] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-[9999] overflow-hidden">
+                            <div className="p-3 border-b border-slate-200 dark:border-white/10">
+                              <div className="relative">
+                                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" viewBox="0 0 16 16" fill="currentColor">
+                                  <path d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85a1.007 1.007 0 00-.115-.099zM12 6.5a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z"/>
                                 </svg>
-                              </button>
+                                <input
+                                  ref={searchInputRef}
+                                  type="text"
+                                  placeholder="Find your country..."
+                                  value={countrySearch}
+                                  onChange={e => setCountrySearch(e.target.value)}
+                                  className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pl-9 pr-3 text-sm font-medium outline-none focus:border-green-400 focus:ring-1 focus:ring-green-400 transition-all"
+                                />
+                              </div>
                             </div>
-
-                            {/* Country list */}
-                            <div 
-                              ref={dropdownListRef}
-                              className="flex-1 overflow-y-auto py-2 wa-country-list"
-                              style={{ maxHeight: 'calc(100vh - 120px)' }}
-                            >
-                              {ALL_COUNTRIES.map(country => (
+                            
+                            <div className="wa-country-list max-h-72 overflow-y-auto py-1">
+                              {filteredCountries.length === 0 ? (
+                                <p className="py-4 text-center text-sm text-slate-400">No countries found</p>
+                              ) : filteredCountries.map(country => (
                                 <button
                                   key={country.code}
-                                  data-country-code={country.code}
                                   type="button"
                                   onClick={() => {
                                     setSelectedCountry(country);
                                     setCountryOpen(false);
+                                    setCountrySearch('');
                                     setPhone('');
                                     setPhoneError('');
                                     phoneInputRef.current?.focus();
                                   }}
-                                  className={`w-full flex items-center gap-3 px-4 py-4 md:py-3 transition-colors text-left ${
+                                  className={`w-full flex items-center gap-3 px-4 py-2.5 transition-colors text-left hover:bg-slate-50 dark:hover:bg-white/5 ${
                                     selectedCountry.code === country.code 
                                       ? 'bg-green-50 dark:bg-green-500/20 border-l-4 border-green-500' 
-                                      : 'hover:bg-slate-50 dark:hover:bg-white/5'
+                                      : ''
                                   }`}
                                 >
-                                  <span className="text-2xl shrink-0">{country.flag}</span>
+                                  <span className="text-xl shrink-0">{country.flag}</span>
                                   <div className="flex-1 min-w-0">
                                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 block truncate">
                                       {country.name}
@@ -471,7 +479,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                       )}
                     </div>
 
-                    {/* Phone number input */}
                     <input
                       ref={phoneInputRef}
                       type="tel"
@@ -483,7 +490,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                     />
                   </div>
 
-                  {/* Phone hint / error */}
                   {phoneError ? (
                     <p className="mt-2 text-xs font-semibold text-red-500 flex items-center gap-1">
                       <svg className="w-3 h-3" viewBox="0 0 16 16" fill="currentColor">
@@ -498,7 +504,6 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                   )}
                 </div>
 
-                {/* Privacy note */}
                 <div className="flex items-start gap-2.5 p-4 bg-green-50 dark:bg-green-500/10 rounded-xl">
                   <svg className="w-4 h-4 text-green-500 mt-0.5 shrink-0" viewBox="0 0 16 16" fill="currentColor">
                     <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm3.854 5.146a.5.5 0 010 .708l-4 4a.5.5 0 01-.708 0l-2-2a.5.5 0 01.708-.708L7.5 9.793l3.646-3.647a.5.5 0 01.708 0z"/>
@@ -507,40 +512,35 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                     Your number is only used for order updates and support. We never share it with third parties.
                   </p>
                 </div>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="w-full bg-gradient-to-r from-[#25d366] to-[#128c7e] text-white py-4 rounded-xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 disabled:opacity-60 transition-all hover:shadow-lg hover:shadow-green-500/25"
+                >
+                  {saving ? (
+                    <>
+                      <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="40" strokeDashoffset="10" strokeLinecap="round"/>
+                      </svg>
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white">
+                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+                      </svg>
+                      Save & Continue
+                    </>
+                  )}
+                </button>
+
+                <p className="text-center text-xs text-slate-400 font-medium">
+                  This step is required to use DZD Marketing
+                </p>
               </form>
             )}
           </div>
-
-          {/* Footer - Fixed at bottom on mobile */}
-          {!saved && (
-            <div className="shrink-0 px-6 pb-6 md:px-8 md:pb-8 pt-2 border-t border-slate-100 dark:border-white/10 md:border-0">
-              <button
-                type="submit"
-                onClick={handleSubmit}
-                disabled={saving}
-                className="w-full bg-gradient-to-r from-[#25d366] to-[#128c7e] text-white py-4 rounded-xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 disabled:opacity-60 transition-all hover:shadow-lg hover:shadow-green-500/25"
-              >
-                {saving ? (
-                  <>
-                    <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
-                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="40" strokeDashoffset="10" strokeLinecap="round"/>
-                    </svg>
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white">
-                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
-                    </svg>
-                    Save & Continue
-                  </>
-                )}
-              </button>
-              <p className="text-center text-xs text-slate-400 font-medium mt-4">
-                This step is required to use DZD Marketing
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </>
