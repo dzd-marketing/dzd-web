@@ -3,7 +3,6 @@ import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs } fro
 import { db } from './firebase';
 import { parsePhoneNumberFromString, getCountries, getCountryCallingCode, AsYouType } from 'libphonenumber-js';
 import type { CountryCode } from 'libphonenumber-js';
-import { createPortal } from 'react-dom';
 
 // ─── Country list with flags, names, calling codes ───────────────────────────
 const COUNTRY_DATA: { code: CountryCode; name: string; flag: string }[] = [
@@ -150,12 +149,11 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
   const [nameError, setNameError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
   const countryDropdownRef = useRef<HTMLDivElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!user?.uid) { setChecking(false); setVisible(false); return; }
@@ -171,33 +169,8 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
 
   useEffect(() => {
     if (!countryOpen) return;
-    
-    const updatePosition = () => {
-      if (buttonRef.current) {
-        const rect = buttonRef.current.getBoundingClientRect();
-        setDropdownPosition({
-          top: rect.bottom + window.scrollY + 8,
-          left: rect.left + window.scrollX,
-          width: Math.max(320, rect.width * 2),
-        });
-      }
-    };
-
-    updatePosition();
-    window.addEventListener('scroll', updatePosition);
-    window.addEventListener('resize', updatePosition);
-
-    return () => {
-      window.removeEventListener('scroll', updatePosition);
-      window.removeEventListener('resize', updatePosition);
-    };
-  }, [countryOpen]);
-
-  useEffect(() => {
-    if (!countryOpen) return;
     const handler = (e: MouseEvent) => {
-      if (countryDropdownRef.current && !countryDropdownRef.current.contains(e.target as Node) &&
-          buttonRef.current && !buttonRef.current.contains(e.target as Node)) {
+      if (countryDropdownRef.current && !countryDropdownRef.current.contains(e.target as Node)) {
         setCountryOpen(false);
       }
     };
@@ -325,30 +298,20 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
         .wa-card {
           animation: wa-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
-        .wa-dropdown-portal {
+        .wa-dropdown {
           animation: wa-dropdown-in 0.2s ease both;
           position: absolute;
-          z-index: 99999;
-        }
-        .wa-dropdown-arrow {
-          position: absolute;
-          top: -6px;
-          left: 20px;
-          width: 12px;
-          height: 12px;
-          background: white;
-          transform: rotate(45deg);
-          border-left: 1px solid #e2e8f0;
-          border-top: 1px solid #e2e8f0;
-        }
-        .dark .wa-dropdown-arrow {
-          background: #0d1117;
-          border-left-color: rgba(255,255,255,0.1);
-          border-top-color: rgba(255,255,255,0.1);
+          top: calc(100% + 8px);
+          left: 0;
+          width: 100%;
+          min-width: 280px;
+          z-index: 50;
         }
         .wa-country-list {
           scrollbar-width: thin;
           scrollbar-color: #25d366 #f1f1f1;
+          max-height: 280px;
+          overflow-y: auto;
         }
         .wa-country-list::-webkit-scrollbar {
           width: 4px;
@@ -363,13 +326,17 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
         .dark .wa-country-list::-webkit-scrollbar-track {
           background: #1f2937;
         }
+        .wa-card-shadow {
+          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
       `}</style>
 
       <div className="wa-backdrop fixed inset-0 z-[9990] bg-black/60" />
 
-      <div className="fixed inset-0 z-[9991] flex items-center justify-center p-4" style={{ overflow: 'visible' }}>
-        <div className="wa-card w-full max-w-md bg-white dark:bg-[#0d1117] rounded-2xl shadow-2xl border border-slate-200 dark:border-white/10" style={{ overflow: 'visible' }}>
+      <div className="fixed inset-0 z-[9991] flex items-center justify-center p-4">
+        <div ref={containerRef} className="wa-card w-full max-w-md bg-white dark:bg-[#0d1117] rounded-2xl wa-card-shadow border border-slate-200 dark:border-white/10 overflow-hidden">
           
+          {/* Header with WhatsApp gradient */}
           <div className="relative bg-gradient-to-br from-[#25d366] to-[#128c7e] px-6 pt-8 pb-8 md:px-8 md:pt-8 md:pb-10">
             <div className="absolute -top-6 -right-6 w-32 h-32 rounded-full bg-white/10" />
             <div className="absolute -bottom-8 -left-4 w-24 h-24 rounded-full bg-white/10" />
@@ -388,7 +355,8 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
             </p>
           </div>
 
-          <div className="px-6 py-6 md:px-8 md:py-8" style={{ overflow: 'visible' }}>
+          {/* Form Section */}
+          <div className="px-6 py-6 md:px-8 md:py-8 bg-white dark:bg-[#0d1117]">
             {saved ? (
               <div className="py-8 flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-500/20 flex items-center justify-center mb-4">
@@ -400,7 +368,8 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                 <p className="text-sm text-slate-500 font-medium">Your WhatsApp number has been saved.</p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-5" style={{ overflow: 'visible' }}>
+              <form onSubmit={handleSubmit} className="space-y-5">
+                {/* Full Name Field */}
                 <div>
                   <label className="block text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">
                     Full Name <span className="text-red-500">*</span>
@@ -424,21 +393,22 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                   )}
                 </div>
 
-                <div style={{ overflow: 'visible' }}>
+                {/* WhatsApp Number Field */}
+                <div className="relative">
                   <label className="block text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">
                     WhatsApp Number <span className="text-red-500">*</span>
                   </label>
 
-                  <div className={`flex items-stretch border-2 rounded-xl overflow-hidden transition-all ${
+                  <div className={`flex items-stretch border-2 rounded-xl transition-all ${
                     phoneError ? 'border-red-400' : 'border-slate-200 dark:border-white/10'
-                  } focus-within:border-[#25d366] focus-within:shadow-[0_0_0_3px_rgba(37,211,102,0.15)] bg-slate-50 dark:bg-white/5`} style={{ overflow: 'visible' }}>
+                  } focus-within:border-[#25d366] focus-within:shadow-[0_0_0_3px_rgba(37,211,102,0.15)] bg-slate-50 dark:bg-white/5`}>
 
-                    <div ref={countryDropdownRef} className="relative shrink-0" style={{ overflow: 'visible' }}>
+                    {/* Country Selector Button */}
+                    <div ref={countryDropdownRef} className="relative">
                       <button
-                        ref={buttonRef}
                         type="button"
                         onClick={() => setCountryOpen(!countryOpen)}
-                        className="flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-3.5 h-full border-r-2 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                        className="flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-3.5 h-full border-r-2 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors rounded-l-xl"
                       >
                         <span className="text-xl leading-none">{selectedCountry.flag}</span>
                         <span className="text-xs md:text-sm font-black text-slate-700 dark:text-white whitespace-nowrap">
@@ -449,77 +419,72 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                         </svg>
                       </button>
 
-                      {countryOpen && createPortal(
-                        <>
-                          <div 
-                            className="wa-dropdown-portal"
-                            style={{
-                              top: dropdownPosition.top,
-                              left: dropdownPosition.left,
-                              width: dropdownPosition.width,
-                            }}
-                          >
-                            <div className="wa-dropdown-arrow" />
-                            <div className="bg-white dark:bg-[#0d1117] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl overflow-hidden">
-                              <div className="p-3 border-b border-slate-200 dark:border-white/10">
-                                <div className="relative">
-                                  <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" viewBox="0 0 16 16" fill="currentColor">
-                                    <path d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85a1.007 1.007 0 00-.115-.099zM12 6.5a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z"/>
-                                  </svg>
-                                  <input
-                                    ref={searchInputRef}
-                                    type="text"
-                                    placeholder="Find your country..."
-                                    value={countrySearch}
-                                    onChange={e => setCountrySearch(e.target.value)}
-                                    className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pl-9 pr-3 text-sm font-medium outline-none focus:border-green-400 focus:ring-1 focus:ring-green-400 transition-all"
-                                  />
-                                </div>
+                      {/* Country Dropdown - Now properly contained */}
+                      {countryOpen && (
+                        <div className="wa-dropdown">
+                          <div className="bg-white dark:bg-[#0d1117] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl overflow-hidden">
+                            {/* Search Input */}
+                            <div className="p-3 border-b border-slate-200 dark:border-white/10">
+                              <div className="relative">
+                                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" viewBox="0 0 16 16" fill="currentColor">
+                                  <path d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85a1.007 1.007 0 00-.115-.099zM12 6.5a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z"/>
+                                </svg>
+                                <input
+                                  ref={searchInputRef}
+                                  type="text"
+                                  placeholder="Find your country..."
+                                  value={countrySearch}
+                                  onChange={e => setCountrySearch(e.target.value)}
+                                  className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg py-2 pl-9 pr-3 text-sm font-medium outline-none focus:border-[#25d366] focus:ring-1 focus:ring-[#25d366] transition-all"
+                                />
                               </div>
-                              
-                              <div className="wa-country-list max-h-72 overflow-y-auto py-1">
-                                {filteredCountries.length === 0 ? (
-                                  <p className="py-4 text-center text-sm text-slate-400">No countries found</p>
-                                ) : filteredCountries.map(country => (
-                                  <button
-                                    key={country.code}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedCountry(country);
-                                      setCountryOpen(false);
-                                      setCountrySearch('');
-                                      setPhone('');
-                                      setPhoneError('');
-                                      phoneInputRef.current?.focus();
-                                    }}
-                                    className={`w-full flex items-center gap-3 px-4 py-2.5 transition-colors text-left hover:bg-slate-50 dark:hover:bg-white/5 ${
-                                      selectedCountry.code === country.code 
-                                        ? 'bg-green-50 dark:bg-green-500/20 border-l-4 border-green-500' 
-                                        : ''
-                                    }`}
-                                  >
-                                    <span className="text-xl shrink-0">{country.flag}</span>
-                                    <div className="flex-1 min-w-0">
-                                      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 block truncate">
+                            </div>
+                            
+                            {/* Country List */}
+                            <div className="wa-country-list">
+                              {filteredCountries.length === 0 ? (
+                                <p className="py-4 text-center text-sm text-slate-400">No countries found</p>
+                              ) : filteredCountries.map(country => (
+                                <button
+                                  key={country.code}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedCountry(country);
+                                    setCountryOpen(false);
+                                    setCountrySearch('');
+                                    setPhone('');
+                                    setPhoneError('');
+                                    phoneInputRef.current?.focus();
+                                  }}
+                                  className={`w-full flex items-center gap-3 px-4 py-2.5 transition-colors text-left hover:bg-slate-50 dark:hover:bg-white/5 ${
+                                    selectedCountry.code === country.code 
+                                      ? 'bg-green-50 dark:bg-green-500/10 border-l-4 border-[#25d366]' 
+                                      : ''
+                                  }`}
+                                >
+                                  <span className="text-xl shrink-0">{country.flag}</span>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 truncate">
                                         {country.name}
                                       </span>
                                       <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
                                         {country.code}
                                       </span>
                                     </div>
-                                    <span className="text-sm font-black text-green-600 dark:text-green-400 shrink-0 ml-2">
-                                      {country.callingCode}
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
+                                  </div>
+                                  <span className="text-sm font-black text-[#25d366] dark:text-green-400 shrink-0 ml-2">
+                                    {country.callingCode}
+                                  </span>
+                                </button>
+                              ))}
                             </div>
                           </div>
-                        </>,
-                        document.body
+                        </div>
                       )}
                     </div>
 
+                    {/* Phone Number Input */}
                     <input
                       ref={phoneInputRef}
                       type="tel"
@@ -527,10 +492,11 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                       value={displayPhone}
                       onChange={e => handlePhoneChange(e.target.value)}
                       placeholder="71 234 5678"
-                      className="flex-1 min-w-0 bg-transparent px-3 md:px-4 py-3.5 text-sm font-semibold outline-none text-slate-900 dark:text-white placeholder:text-slate-400"
+                      className="flex-1 min-w-0 bg-transparent px-3 md:px-4 py-3.5 text-sm font-semibold outline-none text-slate-900 dark:text-white placeholder:text-slate-400 rounded-r-xl"
                     />
                   </div>
 
+                  {/* Helper Text or Error */}
                   {phoneError ? (
                     <p className="mt-2 text-xs font-semibold text-red-500 flex items-center gap-1">
                       <svg className="w-3 h-3" viewBox="0 0 16 16" fill="currentColor">
@@ -545,8 +511,9 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                   )}
                 </div>
 
+                {/* Privacy Message */}
                 <div className="flex items-start gap-2.5 p-4 bg-green-50 dark:bg-green-500/10 rounded-xl">
-                  <svg className="w-4 h-4 text-green-500 mt-0.5 shrink-0" viewBox="0 0 16 16" fill="currentColor">
+                  <svg className="w-4 h-4 text-[#25d366] mt-0.5 shrink-0" viewBox="0 0 16 16" fill="currentColor">
                     <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm3.854 5.146a.5.5 0 010 .708l-4 4a.5.5 0 01-.708 0l-2-2a.5.5 0 01.708-.708L7.5 9.793l3.646-3.647a.5.5 0 01.708 0z"/>
                   </svg>
                   <p className="text-xs text-green-700 dark:text-green-400 font-medium leading-relaxed">
@@ -554,6 +521,7 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                   </p>
                 </div>
 
+                {/* Submit Button */}
                 <button
                   type="submit"
                   disabled={saving}
@@ -576,6 +544,7 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
                   )}
                 </button>
 
+                {/* Required Notice */}
                 <p className="text-center text-xs text-slate-400 font-medium">
                   This step is required to use DZD Marketing
                 </p>
