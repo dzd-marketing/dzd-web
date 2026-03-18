@@ -52,20 +52,20 @@ const getStatusBadges = (name: string) => {
   return badges.slice(0, 2);
 };
 
-// ── Platform detection — groups categories by social platform ─────────────────
+// ── Platform detection ────────────────────────────────────────────────────────
 const PLATFORMS = [
-  { name: 'TikTok',    keywords: ['tiktok', 'tik tok'] },
-  { name: 'Instagram', keywords: ['instagram', 'ig reel', 'ig story', 'ig post'] },
-  { name: 'YouTube',   keywords: ['youtube', 'yt '] },
-  { name: 'Facebook',  keywords: ['facebook', 'fb '] },
+  { name: 'TikTok',      keywords: ['tiktok', 'tik tok'] },
+  { name: 'Instagram',   keywords: ['instagram', 'ig reel', 'ig story', 'ig post'] },
+  { name: 'YouTube',     keywords: ['youtube', 'yt '] },
+  { name: 'Facebook',    keywords: ['facebook', 'fb '] },
   { name: 'Twitter / X', keywords: ['twitter', ' x post', 'tweet'] },
-  { name: 'Telegram',  keywords: ['telegram'] },
-  { name: 'Spotify',   keywords: ['spotify'] },
-  { name: 'SoundCloud',keywords: ['soundcloud'] },
-  { name: 'LinkedIn',  keywords: ['linkedin'] },
-  { name: 'Pinterest', keywords: ['pinterest'] },
-  { name: 'Snapchat',  keywords: ['snapchat'] },
-  { name: 'Twitch',    keywords: ['twitch'] },
+  { name: 'Telegram',    keywords: ['telegram'] },
+  { name: 'Spotify',     keywords: ['spotify'] },
+  { name: 'SoundCloud',  keywords: ['soundcloud'] },
+  { name: 'LinkedIn',    keywords: ['linkedin'] },
+  { name: 'Pinterest',   keywords: ['pinterest'] },
+  { name: 'Snapchat',    keywords: ['snapchat'] },
+  { name: 'Twitch',      keywords: ['twitch'] },
 ];
 
 function detectPlatform(category: string): string {
@@ -159,10 +159,16 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
       loadPremiumServices();
   }, [activeProvider]);
 
+  // ✅ FIX 3: When provider switches, reset category so no cross-mixing
   const handleProviderSwitch = (key: ProviderKey) => {
     if (key === activeProvider) return;
-    setActiveProvider(key); setSearchTerm(''); setActiveCategory('All');
-    setVisibleCount(25); setCatSearch(''); setCatOpen(false);
+    setActiveProvider(key);
+    setSearchTerm('');
+    setActiveCategory('All');   // ← reset category on every provider switch
+    setVisibleCount(25);
+    setCatSearch('');
+    setCatOpen(false);
+    setOpenPlatforms({});       // ← collapse all platform groups
   };
 
   // ── Scroll ────────────────────────────────────────────────────────────────
@@ -187,13 +193,13 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     return () => document.removeEventListener('mousedown', handler);
   }, [catOpen]);
 
-  // ── Category data ─────────────────────────────────────────────────────────
+  // ── Category data — built only from CURRENT provider's services ───────────
+  // ✅ FIX 3: allCategories now depends on `services` (which is already provider-aware)
   const allCategories = useMemo(() =>
     Array.from(new Set(services.map(s => String(s.category)))).sort(),
-    [services]
+    [services]   // services = defaultServices or premiumServices based on activeProvider
   );
 
-  // Group by platform
   const platformGroups = useMemo(() => {
     const filtered = catSearch
       ? allCategories.filter(c => c.toLowerCase().includes(catSearch.toLowerCase()))
@@ -205,7 +211,6 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
       if (!groups[plat]) groups[plat] = [];
       groups[plat].push(cat);
     });
-    // Sort: known platforms first in order, then Other last
     const knownOrder = PLATFORMS.map(p => p.name);
     const sorted: Record<string, string[]> = {};
     knownOrder.forEach(name => { if (groups[name]) sorted[name] = groups[name]; });
@@ -216,7 +221,6 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   const togglePlatform = (name: string) =>
     setOpenPlatforms(prev => ({ ...prev, [name]: !prev[name] }));
 
-  // Auto-expand platform that contains active category
   useEffect(() => {
     if (activeCategory === 'All') return;
     const plat = detectPlatform(activeCategory);
@@ -273,7 +277,101 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     setActiveCategory(cat); setVisibleCount(25); setCatOpen(false);
   };
 
-  // ── Category dropdown component ───────────────────────────────────────────
+  // ── Category dropdown ─────────────────────────────────────────────────────
+  // ✅ FIX 2: On mobile, renders as a full-screen bottom sheet overlay
+  const CategoryDropdownContent = () => (
+    <>
+      {/* Dropdown header */}
+      <div className="p-3 border-b border-slate-100 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03]">
+        <div className="relative">
+          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search platforms & categories..."
+            value={catSearch}
+            onChange={e => setCatSearch(e.target.value)}
+            className="w-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 rounded-xl py-2 pl-8 pr-3 text-sm font-medium focus:border-blue-500 outline-none transition-all"
+            autoFocus
+          />
+        </div>
+      </div>
+
+      {/* All option */}
+      <div className="px-2 pt-2 pb-1">
+        <button
+          onClick={() => { setActiveCategory('All'); setVisibleCount(25); setCatOpen(false); }}
+          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-bold transition-all ${
+            activeCategory === 'All'
+              ? `${p.activeCat} shadow-sm`
+              : `text-slate-600 dark:text-slate-300 ${p.hoverCat}`
+          }`}
+        >
+          <span className="flex items-center gap-2"><Tag size={13} />All Services</span>
+          <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${activeCategory === 'All' ? 'bg-white/25' : 'bg-slate-100 dark:bg-white/10 text-slate-400'}`}>
+            {services.length}
+          </span>
+        </button>
+      </div>
+
+      {/* Platform groups */}
+      <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
+        {Object.keys(platformGroups).length === 0 ? (
+          <p className="text-center text-sm text-slate-400 py-6">No categories found</p>
+        ) : Object.entries(platformGroups).map(([platform, cats]) => {
+          const isOpen = openPlatforms[platform] ?? false;
+          const hasActive = cats.includes(activeCategory);
+          const platformCount = cats.reduce((n, c) => n + services.filter(s => s.category === c).length, 0);
+          return (
+            <div key={platform}>
+              <button
+                onClick={() => togglePlatform(platform)}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                  hasActive
+                    ? isPremium ? 'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20' : 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20'
+                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <ChevronRight size={12} className={`transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`} />
+                  {platform}
+                </div>
+                <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full ${hasActive ? (isPremium ? 'bg-violet-100 dark:bg-violet-900/40 text-violet-600' : 'bg-blue-100 dark:bg-blue-900/40 text-blue-600') : 'bg-slate-100 dark:bg-white/10 text-slate-400'}`}>
+                  {platformCount}
+                </span>
+              </button>
+
+              {isOpen && (
+                <div className="ml-3 mt-0.5 space-y-0.5 border-l-2 border-slate-100 dark:border-white/10 pl-2">
+                  {cats.map(cat => {
+                    const count = services.filter(s => s.category === cat).length;
+                    const isActive = activeCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        onClick={() => selectCategory(cat)}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                          isActive
+                            ? `${p.activeCat} font-bold shadow-sm`
+                            : `text-slate-600 dark:text-slate-300 ${p.hoverCat}`
+                        }`}
+                      >
+                        <span className="text-left leading-tight">{cat}</span>
+                        <span className={`text-[10px] font-black ml-2 shrink-0 px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/25' : 'bg-slate-100 dark:bg-white/10 text-slate-400'}`}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  // ✅ FIX 2: Mobile = full-screen bottom sheet, Desktop = dropdown popover
   const CategoryDropdown = () => (
     <div ref={catDropdownRef} className="relative">
       <button
@@ -285,92 +383,46 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         }`}
       >
         <Tag size={15} />
-        <span>{activeCategory === 'All' ? 'Categories' : activeCategory}</span>
+        <span className="hidden sm:inline">{activeCategory === 'All' ? 'Categories' : activeCategory.length > 18 ? activeCategory.slice(0, 18) + '…' : activeCategory}</span>
+        <span className="sm:hidden">Categories</span>
         <ChevronDown size={14} className={`transition-transform duration-200 ${catOpen ? 'rotate-180' : ''}`} />
       </button>
 
+      {/* ── DESKTOP dropdown popover ── */}
       {catOpen && (
-        <div className="absolute top-full right-0 mt-2 w-80 max-h-[70vh] bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden">
-          {/* Dropdown header */}
-          <div className="p-3 border-b border-slate-100 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03]">
-            <div className="relative">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input type="text" placeholder="Search platforms & categories..." value={catSearch}
-                onChange={e => setCatSearch(e.target.value)}
-                className="w-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 rounded-xl py-2 pl-8 pr-3 text-sm font-medium focus:border-blue-500 outline-none transition-all"
-                autoFocus
-              />
+        <div className="hidden sm:flex absolute top-full right-0 mt-2 w-80 max-h-[70vh] bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-50 flex-col overflow-hidden">
+          <CategoryDropdownContent />
+        </div>
+      )}
+
+      {/* ── MOBILE full-screen bottom sheet ── */}
+      {catOpen && (
+        <div className="sm:hidden fixed inset-0 z-[200] flex flex-col justify-end">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setCatOpen(false)}
+          />
+          {/* Sheet */}
+          <div className="relative bg-white dark:bg-[#0f172a] rounded-t-3xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+            {/* Sheet handle + header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-white/10 shrink-0">
+              <div className="flex items-center gap-2">
+                <Tag size={16} className={isPremium ? 'text-violet-500' : 'text-blue-500'} />
+                <span className="font-black text-slate-900 dark:text-white text-base">
+                  {isPremium ? 'Premium' : 'Default'} Categories
+                </span>
+              </div>
+              <button
+                onClick={() => setCatOpen(false)}
+                className="p-2 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-500"
+              >
+                <X size={16} />
+              </button>
             </div>
-          </div>
-
-          {/* All option */}
-          <div className="px-2 pt-2 pb-1">
-            <button onClick={() => { setActiveCategory('All'); setVisibleCount(25); setCatOpen(false); }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-bold transition-all ${
-                activeCategory === 'All'
-                  ? `${p.activeCat} shadow-sm`
-                  : `text-slate-600 dark:text-slate-300 ${p.hoverCat}`
-              }`}>
-              <span className="flex items-center gap-2"><Tag size={13} />All Services</span>
-              <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${activeCategory === 'All' ? 'bg-white/25' : 'bg-slate-100 dark:bg-white/10 text-slate-400'}`}>
-                {services.length}
-              </span>
-            </button>
-          </div>
-
-          {/* Platform groups */}
-          <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
-            {Object.keys(platformGroups).length === 0 ? (
-              <p className="text-center text-sm text-slate-400 py-6">No categories found</p>
-            ) : Object.entries(platformGroups).map(([platform, cats]) => {
-              const isOpen = openPlatforms[platform] ?? false;
-              const hasActive = cats.includes(activeCategory);
-              const platformCount = cats.reduce((n, c) => n + services.filter(s => s.category === c).length, 0);
-              return (
-                <div key={platform}>
-                  {/* Platform header — collapsible */}
-                  <button
-                    onClick={() => togglePlatform(platform)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-                      hasActive
-                        ? isPremium ? 'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20' : 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20'
-                        : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <ChevronRight size={12} className={`transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`} />
-                      {platform}
-                    </div>
-                    <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full ${hasActive ? (isPremium ? 'bg-violet-100 dark:bg-violet-900/40 text-violet-600' : 'bg-blue-100 dark:bg-blue-900/40 text-blue-600') : 'bg-slate-100 dark:bg-white/10 text-slate-400'}`}>
-                      {platformCount}
-                    </span>
-                  </button>
-
-                  {/* Category list under platform */}
-                  {isOpen && (
-                    <div className="ml-3 mt-0.5 space-y-0.5 border-l-2 border-slate-100 dark:border-white/10 pl-2">
-                      {cats.map(cat => {
-                        const count = services.filter(s => s.category === cat).length;
-                        const isActive = activeCategory === cat;
-                        return (
-                          <button key={cat} onClick={() => selectCategory(cat)}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all ${
-                              isActive
-                                ? `${p.activeCat} font-bold shadow-sm`
-                                : `text-slate-600 dark:text-slate-300 ${p.hoverCat}`
-                            }`}>
-                            <span className="text-left leading-tight">{cat}</span>
-                            <span className={`text-[10px] font-black ml-2 shrink-0 px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/25' : 'bg-slate-100 dark:bg-white/10 text-slate-400'}`}>
-                              {count}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            <div className="flex flex-col flex-1 overflow-hidden">
+              <CategoryDropdownContent />
+            </div>
           </div>
         </div>
       )}
@@ -416,7 +468,6 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               </p>
             </div>
             <div className="hidden md:flex items-center gap-3">
-              {/* Favourites nav button */}
               <button onClick={() => navigate('/dashboard/favourites')}
                 className="flex items-center gap-2 px-4 py-2.5 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-xl text-rose-500 font-bold text-sm hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-all active:scale-95">
                 <Heart size={15} className="fill-rose-500" />
@@ -530,7 +581,8 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                 <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-24">ID</th>
                 <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400">Service Details</th>
                 <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-40">Rate / 1k</th>
-                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-48">Min – Max</th>
+                {/* ✅ FIX 1: wider column + nowrap to keep min–max on one line */}
+                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-56">Min – Max</th>
                 <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 text-center w-28">Actions</th>
               </tr>
             </thead>
@@ -557,11 +609,16 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                     <div className={`font-black text-base ${p.accentText}`}>{getDisplayRate(activeProvider, service.rate)}</div>
                     <p className="text-xs text-slate-400 font-medium mt-0.5">per 1,000</p>
                   </td>
+                  {/* ✅ FIX 1: whitespace-nowrap on the pill spans + flex-nowrap */}
                   <td className="px-8 py-5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10">{Number(service.min).toLocaleString()}</span>
+                    <div className="flex items-center gap-1.5 flex-nowrap">
+                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 whitespace-nowrap">
+                        {Number(service.min).toLocaleString()}
+                      </span>
                       <ChevronRight size={12} className="text-slate-300 dark:text-slate-600 shrink-0" />
-                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10">{Number(service.max).toLocaleString()}</span>
+                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 whitespace-nowrap">
+                        {Number(service.max).toLocaleString()}
+                      </span>
                     </div>
                   </td>
                   <td className="px-8 py-5">
@@ -618,7 +675,10 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Min – Max</p>
-                  <p className="text-xs font-bold text-slate-500">{Number(service.min).toLocaleString()} – {Number(service.max).toLocaleString()}</p>
+                  {/* ✅ FIX 1: single line on mobile too */}
+                  <p className="text-xs font-bold text-slate-500 whitespace-nowrap">
+                    {Number(service.min).toLocaleString()} – {Number(service.max).toLocaleString()}
+                  </p>
                 </div>
               </div>
             </div>
