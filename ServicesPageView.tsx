@@ -388,6 +388,122 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     return () => { clearTimeout(t); document.removeEventListener('mousedown', handler); };
   }, [catOpen]);
 
+  // ── Scrollable list inside the dropdown panel ────────────────────────────────
+  const CatList = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      {/* Search */}
+      <div style={{ padding: '10px 12px 8px', flexShrink: 0 }}>
+        <div style={{ position: 'relative' }}>
+          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
+          <input
+            autoFocus
+            type="text"
+            placeholder="Search platforms & categories..."
+            value={catSearch}
+            onChange={e => setCatSearch(e.target.value)}
+            style={{
+              width: '100%', boxSizing: 'border-box',
+              background: 'var(--cat-input-bg)', border: '1.5px solid var(--cat-border)',
+              borderRadius: 10, padding: '8px 10px 8px 32px',
+              fontSize: 13, outline: 'none', color: 'var(--cat-text)',
+            }}
+            onFocus={e => (e.target.style.borderColor = isPremium ? '#7c3aed' : '#2563eb')}
+            onBlur={e => (e.target.style.borderColor = 'var(--cat-border)')}
+          />
+        </div>
+      </div>
+      {/* All Services */}
+      <div style={{ padding: '0 12px 6px', flexShrink: 0 }}>
+        <button
+          onClick={() => { setActiveCategory('All'); setVisibleCount(25); setCatOpen(false); }}
+          style={{
+            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '9px 12px', borderRadius: 9, border: 'none', cursor: 'pointer',
+            background: activeCategory === 'All' ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
+            color: activeCategory === 'All' ? '#fff' : 'var(--cat-text)', fontWeight: 600, fontSize: 14,
+          }}
+          onMouseEnter={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+          onMouseLeave={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'transparent'); }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Tag size={14} /><span>All Services</span></div>
+          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
+            background: activeCategory === 'All' ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
+            color: activeCategory === 'All' ? '#fff' : 'var(--cat-badge-text)' }}>
+            {services.length}
+          </span>
+        </button>
+      </div>
+      {/* Divider + label */}
+      <div style={{ borderTop: '1px solid var(--cat-divider)', margin: '0 12px', padding: '6px 4px 4px', flexShrink: 0 }}>
+        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--cat-muted)' }}>Platforms</span>
+      </div>
+      {/* Platform list */}
+      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 12px 16px' }}>
+        {Object.keys(platformGroups).length === 0
+          ? <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--cat-muted)', padding: '20px 0' }}>No categories found</p>
+          : Object.entries(platformGroups).map(([platform, cats]) => {
+            const isOpen    = openPlatforms[platform] ?? false;
+            const hasActive = (cats as string[]).includes(activeCategory);
+            const count     = (cats as string[]).reduce((n, c) => n + services.filter(s => s.category === c).length, 0);
+            const colors    = PLATFORM_COLORS[platform] ?? PLATFORM_COLORS['Other'];
+            return (
+              <div key={platform} style={{ marginBottom: 2 }}>
+                <button
+                  onClick={() => togglePlatform(platform)}
+                  style={{
+                    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '8px 10px', borderRadius: 9, border: 'none', cursor: 'pointer',
+                    background: hasActive ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)') : 'transparent',
+                  }}
+                  onMouseEnter={e => { if (!hasActive) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+                  onMouseLeave={e => { if (!hasActive) (e.currentTarget.style.background = hasActive ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)') : 'transparent'); }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ width: 30, height: 30, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} className={`${colors.bg} ${colors.darkBg}`}>
+                      <PlatformIcon platform={platform} size={15} className={`${colors.text} ${colors.darkText}`} />
+                    </div>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-text)' }}>{platform}</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 20,
+                      background: hasActive ? (isPremium ? 'rgba(124,58,237,0.12)' : 'rgba(37,99,235,0.12)') : 'var(--cat-badge-bg)',
+                      color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-badge-text)' }}>{count}</span>
+                    <ChevronRight size={13} style={{ transition: 'transform 0.15s', transform: isOpen ? 'rotate(90deg)' : 'none', color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-muted)', flexShrink: 0 }} />
+                  </div>
+                </button>
+                {isOpen && (
+                  <div style={{ marginLeft: 14, borderLeft: '2px solid var(--cat-divider)', paddingLeft: 8, marginTop: 2, marginBottom: 2 }}>
+                    {(cats as string[]).map(cat => {
+                      const n = services.filter(s => s.category === cat).length;
+                      const active = activeCategory === cat;
+                      return (
+                        <button key={cat}
+                          onClick={() => { setActiveCategory(cat); setVisibleCount(25); setCatOpen(false); }}
+                          style={{
+                            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            padding: '8px 10px', minHeight: 40, borderRadius: 8, border: 'none', cursor: 'pointer',
+                            background: active ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
+                            color: active ? '#fff' : 'var(--cat-text-secondary)', fontWeight: active ? 600 : 500, fontSize: 13,
+                          }}
+                          onMouseEnter={e => { if (!active) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+                          onMouseLeave={e => { if (!active) (e.currentTarget.style.background = 'transparent'); }}
+                        >
+                          <span style={{ lineHeight: 1.4, paddingRight: 8, textAlign: 'left' }}>{cat}</span>
+                          <span style={{ fontSize: 11, fontWeight: 700, flexShrink: 0, padding: '2px 7px', borderRadius: 20,
+                            background: active ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
+                            color: active ? '#fff' : 'var(--cat-badge-text)' }}>{n}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+      </div>
+    </div>
+  );
+
   // ── Category Dropdown — simple position:absolute, no portals ─────────────────
   const CategoryDropdown = () => (
     <div ref={catDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
