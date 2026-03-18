@@ -26,7 +26,7 @@ import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
 import HowToUseView from './HowToUse';
-import WhatsAppCollectPopup from './WhatsAppCollectPopup';
+import WhatsAppCollectPopup from './Whatsappcollectpopup';
 
 
 
