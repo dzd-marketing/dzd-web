@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from './firebase';
 import { parsePhoneNumberFromString, getCountries, getCountryCallingCode, AsYouType } from 'libphonenumber-js';
 import type { CountryCode } from 'libphonenumber-js';
@@ -119,6 +119,25 @@ const saveWhatsAppToFirestore = async (
     await setDoc(ref, data, { merge: true });
   }
   localStorage.setItem(`wa_collected_${uid}`, '1');
+};
+
+// ─── Duplicate number check ───────────────────────────────────────────────────
+// Queries the entire users collection for whatsappNumber == e164Number.
+// Returns the uid of the existing owner, or null if number is free.
+const isNumberAlreadyRegistered = async (
+  e164Number: string,
+  currentUid: string
+): Promise<string | null> => {
+  try {
+    const q    = query(collection(db, COLLECTION), where('whatsappNumber', '==', e164Number));
+    const snap = await getDocs(q);
+    // Filter out current user's own doc (edge case: re-submitting same number)
+    const others = snap.docs.filter(d => d.id !== currentUid);
+    return others.length > 0 ? others[0].id : null;
+  } catch {
+    // If Firestore query fails (e.g. missing index), allow saving to not block user
+    return null;
+  }
 };
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -243,9 +262,21 @@ export default function WhatsAppCollectPopup({ user }: WhatsAppCollectPopupProps
     try {
       const fullNumber = `+${getCountryCallingCode(selectedCountry.code)}${phone}`;
       const parsed = parsePhoneNumberFromString(fullNumber, selectedCountry.code)!;
+      const e164   = parsed.format('E.164'); // e.g. +94771234567
+
+      // ── Duplicate number check ─────────────────────────────────────────
+      const existingOwner = await isNumberAlreadyRegistered(e164, user.uid);
+      if (existingOwner) {
+        setPhoneError(
+          'This WhatsApp number is already linked to another account. Please use a different number.'
+        );
+        setSaving(false);
+        return;
+      }
+      // ──────────────────────────────────────────────────────────────────
 
       await saveWhatsAppToFirestore(user.uid, {
-        whatsappNumber:      parsed.format('E.164'),   // e.g. +94771234567
+        whatsappNumber:      e164,
         whatsappName:        name.trim(),
         whatsappCountry:     selectedCountry.code,
         whatsappCollectedAt: new Date().toISOString(),
