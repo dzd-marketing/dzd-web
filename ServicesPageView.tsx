@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import ReactDOM from 'react-dom';
 import {
   Search, Loader2, RefreshCw, PlusCircle, Globe, Activity, Zap,
   ArrowRight, ChevronUp, MessageCircle, Shield, Star, X, Heart,
@@ -216,7 +215,6 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   const [catSearch, setCatSearch]           = useState('');
   const [openPlatforms, setOpenPlatforms]   = useState<Record<string, boolean>>({});
   const catDropdownRef = useRef<HTMLDivElement>(null);
-  const triggerBtnRef  = useRef<HTMLButtonElement>(null);
 
   const topRef = useRef<HTMLDivElement>(null);
   const PAGE_SIZE = 40;
@@ -376,345 +374,88 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   };
 
   // ── Shared inner list (used by both desktop + mobile) ────────────────────────
-  const categoryList = (() => (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+  // ── Category Dropdown — simple, clean, standard ─────────────────────────────
+  // Panel is position:fixed. Coords captured on open. Closes on outside click or scroll.
 
-      {/* ── Search bar ── */}
-      <div style={{ padding: '0 12px 10px', flexShrink: 0 }}>
-        <div style={{ position: 'relative' }}>
-          <Search size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
-          <input
-            type="text"
-            placeholder="Search platforms & categories..."
-            value={catSearch}
-            onChange={e => setCatSearch(e.target.value)}
-            autoFocus
-            style={{
-              width: '100%', boxSizing: 'border-box',
-              background: 'var(--cat-input-bg)',
-              border: '1.5px solid var(--cat-border)',
-              borderRadius: 12, padding: '9px 12px 9px 34px',
-              fontSize: 13, fontWeight: 500, outline: 'none',
-              color: 'var(--cat-text)',
-              transition: 'border-color 0.15s',
-            }}
-            onFocus={e => (e.target.style.borderColor = isPremium ? '#7c3aed' : '#2563eb')}
-            onBlur={e => (e.target.style.borderColor = 'var(--cat-border)')}
-          />
-        </div>
-      </div>
-
-      {/* ── All Services row ── */}
-      <div style={{ padding: '0 12px 4px', flexShrink: 0 }}>
-        <button
-          onClick={() => { setActiveCategory('All'); setVisibleCount(25); setCatOpen(false); }}
-          style={{
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '10px 14px', borderRadius: 10, border: 'none', cursor: 'pointer',
-            background: activeCategory === 'All' ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
-            color: activeCategory === 'All' ? '#fff' : 'var(--cat-text)',
-            fontWeight: 600, fontSize: 14, transition: 'background 0.15s',
-          }}
-          onMouseEnter={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'var(--cat-hover)'); }}
-          onMouseLeave={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'transparent'); }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Tag size={15} />
-            <span>All Services</span>
-          </div>
-          <span style={{
-            fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
-            background: activeCategory === 'All' ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
-            color: activeCategory === 'All' ? '#fff' : 'var(--cat-badge-text)',
-          }}>
-            {services.length}
-          </span>
-        </button>
-      </div>
-
-      {/* ── Divider + label ── */}
-      <div style={{ padding: '6px 16px 6px', flexShrink: 0, borderTop: '1px solid var(--cat-divider)', marginTop: 4 }}>
-        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--cat-muted)' }}>
-          Platforms
-        </span>
-      </div>
-
-      {/* ── Scrollable platform list ── */}
-      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 12px 20px' }}>
-        {Object.keys(platformGroups).length === 0 ? (
-          <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--cat-muted)', padding: '24px 0' }}>No categories found</p>
-        ) : Object.entries(platformGroups).map(([platform, cats]) => {
-          const isOpen = openPlatforms[platform] ?? false;
-          const hasActive = (cats as string[]).includes(activeCategory);
-          const platformCount = (cats as string[]).reduce(
-            (n, c) => n + services.filter(s => s.category === c).length, 0
-          );
-          const colors = PLATFORM_COLORS[platform] ?? PLATFORM_COLORS['Other'];
-
-          return (
-            <div key={platform} style={{ marginBottom: 2 }}>
-              {/* ── Platform row ── */}
-              <button
-                onClick={() => togglePlatform(platform)}
-                style={{
-                  width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '9px 10px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                  background: hasActive
-                    ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)')
-                    : 'transparent',
-                  transition: 'background 0.15s',
-                }}
-                onMouseEnter={e => { if (!hasActive) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
-                onMouseLeave={e => { if (!hasActive) (e.currentTarget.style.background = 'transparent'); }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {/* Brand icon chip */}
-                  <div style={{
-                    width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }} className={`${colors.bg} ${colors.darkBg}`}>
-                    <PlatformIcon platform={platform} size={16} className={`${colors.text} ${colors.darkText}`} />
-                  </div>
-                  <span style={{
-                    fontSize: 14, fontWeight: 600,
-                    color: hasActive
-                      ? (isPremium ? '#7c3aed' : '#2563eb')
-                      : 'var(--cat-text)',
-                  }}>
-                    {platform}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{
-                    fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
-                    background: hasActive
-                      ? (isPremium ? 'rgba(124,58,237,0.12)' : 'rgba(37,99,235,0.12)')
-                      : 'var(--cat-badge-bg)',
-                    color: hasActive
-                      ? (isPremium ? '#7c3aed' : '#2563eb')
-                      : 'var(--cat-badge-text)',
-                  }}>
-                    {platformCount}
-                  </span>
-                  <ChevronRight
-                    size={14}
-                    style={{
-                      transition: 'transform 0.2s',
-                      transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)',
-                      color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-muted)',
-                      flexShrink: 0,
-                    }}
-                  />
-                </div>
-              </button>
-
-              {/* ── Sub-category rows ── */}
-              {isOpen && (
-                <div style={{ marginLeft: 16, borderLeft: '2px solid var(--cat-divider)', paddingLeft: 8, marginTop: 2, marginBottom: 4 }}>
-                  {(cats as string[]).map((cat: string) => {
-                    const count = services.filter(s => s.category === cat).length;
-                    const isActive = activeCategory === cat;
-                    return (
-                      <button
-                        key={cat}
-                        onClick={() => selectCategory(cat)}
-                        style={{
-                          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                          padding: '9px 12px', minHeight: 42, borderRadius: 8, border: 'none', cursor: 'pointer',
-                          background: isActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
-                          color: isActive ? '#fff' : 'var(--cat-text-secondary)',
-                          fontWeight: isActive ? 600 : 500, fontSize: 13, textAlign: 'left',
-                          transition: 'background 0.15s',
-                        }}
-                        onMouseEnter={e => { if (!isActive) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
-                        onMouseLeave={e => { if (!isActive) (e.currentTarget.style.background = 'transparent'); }}
-                      >
-                        <span style={{ lineHeight: 1.4, paddingRight: 8 }}>{cat}</span>
-                        <span style={{
-                          fontSize: 11, fontWeight: 700, flexShrink: 0, padding: '2px 7px', borderRadius: 20,
-                          background: isActive ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
-                          color: isActive ? '#fff' : 'var(--cat-badge-text)',
-                        }}>
-                          {count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  ))();
-
-  // ── Dropdown positioning — rAF loop directly mutates DOM, no setState lag ──────
-  const [catOpenState, setCatOpenState] = useState(false);
-  const rafRef = useRef<number | null>(null);
-
-  const applyPosition = () => {
-    if (!triggerBtnRef.current || !panelRef.current) return;
-    const r   = triggerBtnRef.current.getBoundingClientRect();
-    const vw  = window.innerWidth;
-    const vh  = window.innerHeight;
-    const mob = vw < 640;
-    const left  = mob ? 12 : r.left;
-    const width = mob ? vw - 24 : Math.max(300, r.width);
-    const top   = r.bottom + 6;
-    const maxH  = Math.max(200, vh - top - 16);
-    const el = panelRef.current;
-    el.style.top        = `${top}px`;
-    el.style.left       = `${left}px`;
-    el.style.width      = `${width}px`;
-    el.style.maxHeight  = `${maxH}px`;
-    el.style.visibility = 'visible';
-  };
-
-  const startPositionLoop = () => {
-    const loop = () => {
-      applyPosition();
-      rafRef.current = requestAnimationFrame(loop);
-    };
-    rafRef.current = requestAnimationFrame(loop);
-  };
-
-  const stopPositionLoop = () => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-  };
-
-  const openDropdown = () => {
-    setCatOpen(true);
-    setCatOpenState(true);
-  };
-
-  useEffect(() => {
-    if (catOpen) {
-      // Start the rAF loop — runs every frame, always reads fresh getBoundingClientRect
-      startPositionLoop();
-    } else {
-      stopPositionLoop();
-      setCatOpenState(false);
-    }
-    return () => stopPositionLoop();
-  }, [catOpen]);
-
-  // ── CSS variables (injected once) ────────────────────────────────────────────
-  useEffect(() => {
-    const id = 'cat-panel-vars';
-    if (document.getElementById(id)) return;
-    const s = document.createElement('style');
-    s.id = id;
-    s.textContent = `
-      .cat-panel {
-        --cat-input-bg:#f1f5f9; --cat-border:#e2e8f0; --cat-text:#0f172a;
-        --cat-text-secondary:#475569; --cat-hover:#f1f5f9; --cat-badge-bg:#e2e8f0;
-        --cat-badge-text:#64748b; --cat-divider:#e2e8f0; --cat-muted:#94a3b8; --cat-bg:#ffffff;
-      }
-      .dark .cat-panel {
-        --cat-input-bg:rgba(255,255,255,0.06); --cat-border:rgba(255,255,255,0.1);
-        --cat-text:#f1f5f9; --cat-text-secondary:#cbd5e1; --cat-hover:rgba(255,255,255,0.06);
-        --cat-badge-bg:rgba(255,255,255,0.1); --cat-badge-text:#94a3b8;
-        --cat-divider:rgba(255,255,255,0.08); --cat-muted:#64748b; --cat-bg:#0f172a;
-      }
-    `;
-    document.head.appendChild(s);
-  }, []);
-
-  // ── Dropdown panel — portalled to body, no backdrop blocking scroll ────────────
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  // Close on outside click — checks both trigger btn and the portal panel
+  // ── Outside click closes dropdown ───────────────────────────────────────────
   useEffect(() => {
     if (!catOpen) return;
     const handler = (e: MouseEvent) => {
-      const target = e.target as Node;
-      const insidePanel   = panelRef.current?.contains(target);
-      const insideTrigger = triggerBtnRef.current?.contains(target);
-      if (!insidePanel && !insideTrigger) setCatOpen(false);
+      if (catDropdownRef.current && !catDropdownRef.current.contains(e.target as Node))
+        setCatOpen(false);
     };
-    // Use timeout so the open-click itself doesn't immediately re-close
     const t = setTimeout(() => document.addEventListener('mousedown', handler), 0);
     return () => { clearTimeout(t); document.removeEventListener('mousedown', handler); };
   }, [catOpen]);
 
-  const dropdownPanel = (() => {
-    if (!catOpen) return null;
-
-    return ReactDOM.createPortal(
-      <div
-        ref={panelRef}
-        className="cat-panel"
-        onMouseDown={e => e.stopPropagation()}
-        style={{
-          position: 'fixed',
-          top: 0, left: 0, width: 300,      /* rAF overwrites these every frame */
-          maxHeight: 520,
-          background: 'var(--cat-bg)',
-          border: '1px solid var(--cat-border)',
-          borderRadius: 14,
-          boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
-          zIndex: 99999,
-          display: 'flex', flexDirection: 'column',
-          overflow: 'hidden',
-          visibility: catOpenState ? 'visible' : 'hidden', /* hide until first rAF paints */
-        }}
-      >
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 14px 10px', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
-            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
-              {isPremium ? 'Premium' : 'Default'} Categories
-            </span>
-          </div>
-          <button
-            onClick={() => setCatOpen(false)}
-            style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
-          >
-            <X size={13} />
-          </button>
-        </div>
-        <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          {categoryList}
-        </div>
-      </div>,
-      document.body
-    );
-  })();
-
-  // ── Category Dropdown trigger ─────────────────────────────────────────────────
+  // ── Category Dropdown — simple position:absolute, no portals ─────────────────
   const CategoryDropdown = () => (
-    <div ref={catDropdownRef} style={{ position: 'relative' }}>
+    <div ref={catDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
+
       {/* Trigger button */}
       <button
-        ref={triggerBtnRef}
-        onClick={() => catOpen ? setCatOpen(false) : openDropdown()}
-        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm hover:shadow-md active:scale-95 h-[52px] ${
+        onClick={() => setCatOpen(o => !o)}
+        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm active:scale-95 h-[52px] ${
           activeCategory !== 'All'
             ? isPremium ? 'bg-violet-600 text-white border-violet-600' : 'bg-blue-600 text-white border-blue-600'
             : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-blue-400'
         }`}
       >
-        {activeCategory !== 'All' ? (
-          <div style={{ width: 20, height: 20, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.2)', flexShrink: 0 }}>
-            <PlatformIcon platform={detectPlatform(activeCategory)} size={13} className="text-white" />
-          </div>
-        ) : (
-          <Tag size={15} />
-        )}
-        <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {activeCategory !== 'All'
+          ? <div style={{ width: 20, height: 20, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.2)', flexShrink: 0 }}>
+              <PlatformIcon platform={detectPlatform(activeCategory)} size={13} className="text-white" />
+            </div>
+          : <Tag size={15} />}
+        <span style={{ maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {activeCategory === 'All' ? 'Categories' : activeCategory}
         </span>
         <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: catOpen ? 'rotate(180deg)' : 'rotate(0deg)', flexShrink: 0 }} />
       </button>
-      {/* Panel is portalled — rendered outside this DOM subtree */}
-      {dropdownPanel}
+
+      {/* Dropdown panel — sits right below the button via position:absolute */}
+      {catOpen && (
+        <div
+          className="cat-panel"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            right: 0,
+            width: 300,
+            height: 480,
+            background: 'var(--cat-bg)',
+            border: '1px solid var(--cat-border)',
+            borderRadius: 14,
+            boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+            zIndex: 9999,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
+          {/* Header */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px 9px', flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
+              <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
+                {isPremium ? 'Premium' : 'Default'} Categories
+              </span>
+            </div>
+            <button
+              onClick={() => setCatOpen(false)}
+              style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+          <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <CatList />
+          </div>
+        </div>
+      )}
     </div>
+  );
+
   );
 
   // ─────────────────────────────────────────────────────────────────────────────
