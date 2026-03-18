@@ -555,9 +555,21 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     </div>
   );
 
-  // ── CSS variable injection (light + dark) ─────────────────────────────────────
-  const CatVars = () => (
-    <style>{`
+  // ── JS breakpoint — sm = 640px, same as Tailwind ─────────────────────────────
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 640);
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener('resize', handler);
+    return () => window.removeEventListener('resize', handler);
+  }, []);
+
+  // ── CSS variables (injected once into <head>) ─────────────────────────────────
+  useEffect(() => {
+    const id = 'cat-panel-vars';
+    if (document.getElementById(id)) return;
+    const style = document.createElement('style');
+    style.id = id;
+    style.textContent = `
       .cat-panel {
         --cat-input-bg: #f1f5f9;
         --cat-border: #e2e8f0;
@@ -568,6 +580,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         --cat-badge-text: #64748b;
         --cat-divider: #e2e8f0;
         --cat-muted: #94a3b8;
+        --cat-bg: #ffffff;
       }
       .dark .cat-panel {
         --cat-input-bg: rgba(255,255,255,0.06);
@@ -579,14 +592,15 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         --cat-badge-text: #94a3b8;
         --cat-divider: rgba(255,255,255,0.08);
         --cat-muted: #64748b;
+        --cat-bg: #0f172a;
       }
-    `}</style>
-  );
+    `;
+    document.head.appendChild(style);
+  }, []);
 
   // ── Category Dropdown wrapper ─────────────────────────────────────────────────
   const CategoryDropdown = () => (
     <div ref={catDropdownRef} style={{ position: 'relative' }}>
-      <CatVars />
 
       {/* ── Trigger button ── */}
       <button
@@ -604,24 +618,26 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         ) : (
           <Tag size={15} />
         )}
-        <span className="hidden sm:inline max-w-[120px] truncate">
+        <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {activeCategory === 'All' ? 'Categories' : activeCategory}
         </span>
-        <span className="sm:hidden">Categories</span>
-        <ChevronDown size={14} className={`transition-transform duration-200 flex-shrink-0 ${catOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: catOpen ? 'rotate(180deg)' : 'rotate(0deg)', flexShrink: 0 }} />
       </button>
 
-      {/* ══ DESKTOP popover ══ */}
-      {catOpen && (
+      {/* ══ DESKTOP popover — only renders when NOT mobile ══ */}
+      {catOpen && !isMobile && (
         <div
-          className="cat-panel hidden sm:flex"
+          className="cat-panel"
           style={{
             position: 'absolute', top: 'calc(100% + 8px)', right: 0,
             width: 300, height: 520,
-            background: 'var(--color-background-primary, #fff)',
+            background: 'var(--cat-bg)',
             border: '1px solid var(--cat-border)',
-            borderRadius: 16, boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
-            zIndex: 9999, flexDirection: 'column', overflow: 'hidden',
+            borderRadius: 16,
+            boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
+            zIndex: 9999,
+            display: 'flex', flexDirection: 'column',
+            overflow: 'hidden',
           }}
         >
           {/* Header */}
@@ -646,10 +662,10 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         </div>
       )}
 
-      {/* ══ MOBILE bottom sheet ══ */}
-      {catOpen && (
+      {/* ══ MOBILE bottom sheet — only renders when IS mobile ══ */}
+      {catOpen && isMobile && (
         <div
-          className="sm:hidden cat-panel"
+          className="cat-panel"
           style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}
         >
           {/* Backdrop */}
@@ -661,7 +677,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
           <div style={{
             position: 'relative',
             height: '82vh',
-            background: 'var(--color-background-primary, #fff)',
+            background: 'var(--cat-bg)',
             borderRadius: '24px 24px 0 0',
             display: 'flex', flexDirection: 'column',
             overflow: 'hidden',
@@ -694,7 +710,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               </button>
             </div>
             {/* Divider */}
-            <div style={{ height: 1, background: 'var(--cat-divider)', margin: '0 20px 0', flexShrink: 0 }} />
+            <div style={{ height: 1, background: 'var(--cat-divider)', margin: '0 20px', flexShrink: 0 }} />
             {/* Scrollable content */}
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', paddingTop: 8 }}>
               <CategoryList />
