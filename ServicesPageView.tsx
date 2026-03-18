@@ -662,7 +662,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         </div>
       )}
 
-      {/* ══ MOBILE bottom sheet — only renders when IS mobile ══ */}
+      {/* ══ MOBILE bottom sheet — same clean style as desktop, fullscreen ══ */}
       {catOpen && isMobile && (
         <div
           className="cat-panel"
@@ -670,49 +670,42 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         >
           {/* Backdrop */}
           <div
-            style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }}
+            style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.4)' }}
             onClick={() => setCatOpen(false)}
           />
-          {/* Sheet */}
+          {/* Sheet — identical inner layout to desktop popover */}
           <div style={{
             position: 'relative',
-            height: '82vh',
+            height: '88vh',
             background: 'var(--cat-bg)',
-            borderRadius: '24px 24px 0 0',
+            borderRadius: '20px 20px 0 0',
             display: 'flex', flexDirection: 'column',
             overflow: 'hidden',
-            boxShadow: '0 -8px 40px rgba(0,0,0,0.2)',
+            boxShadow: '0 -4px 30px rgba(0,0,0,0.15)',
           }}>
             {/* Drag handle */}
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px', flexShrink: 0 }}>
-              <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--cat-divider)' }} />
+            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 10, paddingBottom: 2, flexShrink: 0 }}>
+              <div style={{ width: 32, height: 3, borderRadius: 2, background: 'var(--cat-border)' }} />
             </div>
-            {/* Sheet header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 20px 12px', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 36, height: 36, borderRadius: 10, background: isPremium ? 'rgba(124,58,237,0.1)' : 'rgba(37,99,235,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Tag size={16} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
-                </div>
-                <div>
-                  <p style={{ fontWeight: 700, fontSize: 16, color: 'var(--cat-text)', margin: 0, lineHeight: 1.2 }}>
-                    {isPremium ? 'Premium' : 'Default'} Categories
-                  </p>
-                  <p style={{ fontSize: 12, color: 'var(--cat-muted)', margin: 0 }}>
-                    {services.length.toLocaleString()} total services
-                  </p>
-                </div>
+            {/* Header — same as desktop */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 10px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
+                <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--cat-text)' }}>
+                  {isPremium ? 'Premium' : 'Default'} Categories
+                </span>
               </div>
               <button
                 onClick={() => setCatOpen(false)}
-                style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
+                style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
               >
-                <X size={15} />
+                <X size={14} />
               </button>
             </div>
             {/* Divider */}
-            <div style={{ height: 1, background: 'var(--cat-divider)', margin: '0 20px', flexShrink: 0 }} />
-            {/* Scrollable content */}
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', paddingTop: 8 }}>
+            <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
+            {/* Content — exact same CategoryList */}
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <CategoryList />
             </div>
           </div>
