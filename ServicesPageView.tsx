@@ -510,7 +510,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
       {/* Trigger button */}
       <button
         onClick={() => setCatOpen(o => !o)}
-        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm active:scale-95 h-[52px] ${
+        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm active:scale-95 h-[52px] max-w-[160px] sm:max-w-none ${
           activeCategory !== 'All'
             ? isPremium ? 'bg-violet-600 text-white border-violet-600' : 'bg-blue-600 text-white border-blue-600'
             : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-blue-400'
@@ -665,8 +665,8 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                 className={`w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3.5 pl-12 pr-4 font-semibold text-sm ${p.focusBorder} outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400`}
               />
             </div>
-            <div className="flex gap-2 overflow-hidden">
-              <div className="min-w-0 max-w-[160px] sm:max-w-none">
+            <div className="flex gap-2">
+              <div>
                 <CategoryDropdown />
               </div>
               <button
