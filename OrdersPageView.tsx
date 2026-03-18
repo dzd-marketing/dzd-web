@@ -447,7 +447,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <h1 className="text-2xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none">
-                {activeView === 'orders' ? 'Orders Section' : 'New Mission'}
+                {activeView === 'orders' ? 'Orders Section' : 'New Order'}
               </h1>
               <p className="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-[0.3em] text-[10px] mt-1.5 flex items-center gap-2">
                 <Activity size={10} className="text-blue-500 animate-pulse" />
