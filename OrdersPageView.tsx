@@ -1,296 +1,262 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  Search, Loader2, RefreshCw, PlusCircle, Activity, Zap, ArrowRight,
-  ChevronUp, Clock, CheckCircle, XCircle, AlertCircle, Filter,
-  Calendar, ShoppingCart, Link2, DollarSign, Hash, Send, Copy, Wallet,
-  Shield, Globe
+  Search, Loader2, RefreshCw, PlusCircle, Globe, Activity, Zap,
+  ArrowRight, ChevronUp, MessageCircle, Shield, Star, X, Heart,
+  ChevronRight, ChevronDown, Tag
 } from 'lucide-react';
-import { auth, db } from './firebase';
-import { saveOrderToFirestore, getUserOrders, updateOrderStatus } from './firebase';
-import { onAuthStateChanged } from 'firebase/auth';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useFavourites } from './Usefavourites';
+import type { ProviderKey } from './Usefavourites';
 
-// ─── Env vars ─────────────────────────────────────────────────────────────────
-const EXCHANGE_API    = import.meta.env.VITE_EXCHANGE_API;
-const WORKER_URL      = import.meta.env.VITE_WORKER_URL;
-const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL
-                     || 'https://smm-services-cache.sitewasd2026.workers.dev';
-const SMM_PROXY_URL   = '/api/proxy';
-const SIX_HOURS_IN_MS = 6 * 60 * 60 * 1000;
+// ─── Worker URLs ──────────────────────────────────────────────────────────────
+const SERVICES_WORKER =
+  import.meta.env.VITE_SERVICES_WORKER_URL ||
+  'https://smm-services-cache.sitewasd2026.workers.dev';
 
-// ─── Provider config ──────────────────────────────────────────────────────────
-type ProviderKey = 'default' | 'premium';
-
-const PROVIDERS: Record<ProviderKey, {
-  label: string; icon: any;
-  activeClass: string; inactiveClass: string;
-  accentText: string; accentBg: string; accentBorder: string; accentButton: string;
-}> = {
-  default: {
-    label: 'Default', icon: Globe,
-    activeClass: 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-600/25',
-    inactiveClass: 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/10 hover:border-blue-400 hover:text-blue-500',
-    accentText: 'text-blue-600', accentBg: 'bg-blue-600/5', accentBorder: 'border-blue-600/20',
-    accentButton: 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20',
-  },
-  premium: {
-    label: 'Premium', icon: Shield,
-    activeClass: 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-600/25',
-    inactiveClass: 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/10 hover:border-violet-400 hover:text-violet-500',
-    accentText: 'text-violet-600', accentBg: 'bg-violet-600/5', accentBorder: 'border-violet-600/20',
-    accentButton: 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/20',
-  },
+const fetchDefaultServices = async () => {
+  const r = await fetch(`${SERVICES_WORKER}/api/services`);
+  if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
+  return r.json();
 };
-
-// ─── API helpers ──────────────────────────────────────────────────────────────
-const callProxy = async (provider: ProviderKey, params: Record<string, string>) => {
-  const res = await fetch(SMM_PROXY_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ provider, ...params }),
-  });
-  if (!res.ok) throw new Error(`Proxy error: ${res.status}`);
-  return res.json();
-};
-const fetchDefaultApi = (params: Record<string, string>) => callProxy('default', params);
-const fetchPremiumApi = (params: Record<string, string>) => callProxy('premium', params);
-
-const fetchDefaultServicesFromWorker = async () => {
-  const res = await fetch(`${SERVICES_WORKER}/api/services`);
-  if (!res.ok) throw new Error(`Worker error: ${res.status}`);
-  return res.json();
-};
-const fetchPremiumServicesFromWorker = async () => {
-  const res = await fetch(`${SERVICES_WORKER}/api/premium-services`);
-  if (!res.ok) throw new Error(`Worker error: ${res.status}`);
-  return res.json();
+const fetchPremiumServices = async () => {
+  const r = await fetch(`${SERVICES_WORKER}/api/premium-services`);
+  if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
+  return r.json();
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-const parseRate = (rate: any): number => {
+const parseServiceRate = (rate: any): number => {
   if (typeof rate === 'number') return rate;
   if (typeof rate === 'string') return parseFloat(rate.replace(/,/g, '')) || 0;
   return 0;
 };
-const getRateLkr = (provider: ProviderKey, rate: any): number => {
-  const r = parseRate(rate);
-  return provider === 'premium' ? r : r + r * 0.65;
-};
-const getPriceLkr = (provider: ProviderKey, qty: number, rate: any): number =>
-  (qty / 1000) * getRateLkr(provider, rate);
-const convertLkrToUsd = (lkr: number, rate: number) => lkr / rate;
 
-const getOrderStatusBadge = (status: string) => {
-  const lower = status?.toLowerCase() || '';
-  if (lower.includes('completed') || lower.includes('done') || lower.includes('success'))
-    return { text: 'COMPLETED', color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20', icon: CheckCircle };
-  if (lower.includes('processing') || lower.includes('in progress'))
-    return { text: 'PROCESSING', color: 'bg-amber-500/10 text-amber-600 border-amber-500/20', icon: Clock };
-  if (lower.includes('pending') || lower.includes('waiting'))
-    return { text: 'PENDING', color: 'bg-blue-500/10 text-blue-600 border-blue-500/20', icon: AlertCircle };
-  if (lower.includes('cancel') || lower.includes('failed') || lower.includes('error'))
-    return { text: 'CANCELED', color: 'bg-red-500/10 text-red-600 border-red-500/20', icon: XCircle };
-  if (lower.includes('partial'))
-    return { text: 'PARTIAL', color: 'bg-orange-500/10 text-orange-600 border-orange-500/20', icon: AlertCircle };
-  if (lower.includes('refund'))
-    return { text: 'REFUNDED', color: 'bg-purple-500/10 text-purple-600 border-purple-500/20', icon: XCircle };
-  return { text: status?.toUpperCase() || 'UNKNOWN', color: 'bg-slate-500/10 text-slate-600 border-slate-500/20', icon: AlertCircle };
+const getDisplayRate = (provider: ProviderKey, rate: any): string => {
+  const r = parseServiceRate(rate);
+  if (provider === 'premium') return `LKR ${r.toFixed(2)}`;
+  return `LKR ${(r + r * 0.65).toFixed(2)}`;
 };
 
-const formatDate = (d: string) =>
-  new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
+const getStatusBadges = (name: string) => {
+  const lower = name.toLowerCase();
+  const badges: { text: string; color: string }[] = [];
+  if (lower.includes('real') || lower.includes('hq'))
+    badges.push({ text: 'HQ', color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' });
+  if (lower.includes('instant') || lower.includes('fast'))
+    badges.push({ text: 'FAST', color: 'bg-amber-500/10 text-amber-600 border-amber-500/20' });
+  if (lower.includes('non drop') || lower.includes('nondrop') || lower.includes('no drop'))
+    badges.push({ text: 'NON DROP', color: 'bg-blue-500/10 text-blue-600 border-blue-500/20' });
+  if (lower.includes('guarantee') || lower.includes('guaranteed'))
+    badges.push({ text: 'GUARANTEED', color: 'bg-violet-500/10 text-violet-600 border-violet-500/20' });
+  if (lower.includes('new') || lower.includes('update'))
+    badges.push({ text: 'NEW', color: 'bg-pink-500/10 text-pink-600 border-pink-500/20' });
+  return badges.slice(0, 2);
+};
 
-// ─── Reusable label component ─────────────────────────────────────────────────
-const FieldLabel = ({ icon: Icon, children, required, badge }: any) => (
-  <label className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">
-    {Icon && <Icon size={13} className="shrink-0" />}
-    {children}
-    {required && <span className="text-red-500">*</span>}
-    {badge && (
-      <span className="ml-auto text-[10px] font-black px-2 py-0.5 rounded-md border bg-blue-500/10 text-blue-600 border-blue-500/20">
-        {badge}
-      </span>
-    )}
-  </label>
-);
+// ── Platform detection ────────────────────────────────────────────────────────
+const PLATFORMS = [
+  { name: 'TikTok',      keywords: ['tiktok', 'tik tok'] },
+  { name: 'Instagram',   keywords: ['instagram', 'ig reel', 'ig story', 'ig post'] },
+  { name: 'YouTube',     keywords: ['youtube', 'yt '] },
+  { name: 'Facebook',    keywords: ['facebook', 'fb '] },
+  { name: 'Twitter / X', keywords: ['twitter', ' x post', 'tweet'] },
+  { name: 'Telegram',    keywords: ['telegram'] },
+  { name: 'Spotify',     keywords: ['spotify'] },
+  { name: 'SoundCloud',  keywords: ['soundcloud'] },
+  { name: 'LinkedIn',    keywords: ['linkedin'] },
+  { name: 'Pinterest',   keywords: ['pinterest'] },
+  { name: 'Snapchat',    keywords: ['snapchat'] },
+  { name: 'Twitch',      keywords: ['twitch'] },
+];
+
+function detectPlatform(category: string): string {
+  const lower = category.toLowerCase();
+  for (const plat of PLATFORMS) {
+    if (plat.keywords.some(k => lower.includes(k))) return plat.name;
+  }
+  return 'Other';
+}
+
+// ─── Platform SVG Icons ───────────────────────────────────────────────────────
+const PlatformIcon = ({ platform, size = 18, className = '' }: { platform: string; size?: number; className?: string }) => {
+  const icons: Record<string, React.ReactNode> = {
+    'TikTok': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/>
+      </svg>
+    ),
+    'Instagram': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/>
+      </svg>
+    ),
+    'YouTube': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+      </svg>
+    ),
+    'Facebook': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+      </svg>
+    ),
+    'Twitter / X': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+      </svg>
+    ),
+    'Telegram': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+      </svg>
+    ),
+    'Spotify': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+      </svg>
+    ),
+    'SoundCloud': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M1.175 12.225c-.015 0-.03.015-.03.03l-.015 1.5.015 1.485c0 .015.015.03.03.03.015 0 .03-.015.03-.03L1.22 13.74l-.015-1.485c0-.015-.015-.03-.03-.03zm.69-.33c-.015 0-.03.015-.03.045l-.015 1.815.015 1.8c0 .03.015.045.03.045.015 0 .03-.015.03-.045l.015-1.8-.015-1.815c0-.03-.015-.045-.03-.045zm.69-.195c-.015 0-.03.015-.03.045l-.015 2.01.015 1.995c0 .03.015.045.03.045.015 0 .03-.015.03-.045l.015-1.995-.015-2.01c0-.03-.015-.045-.03-.045zm.69-.21c-.015 0-.045.015-.045.045l-.015 2.22.015 2.205c0 .03.03.045.045.045.015 0 .045-.015.045-.045l.015-2.205-.015-2.22c0-.03-.03-.045-.045-.045zm.69-.27c-.03 0-.06.03-.06.06l-.015 2.49.015 2.46c0 .03.03.06.06.06.03 0 .06-.03.06-.06l.015-2.46-.015-2.49c0-.03-.03-.06-.06-.06zm11.58 1.305c-.18-2.1-1.965-3.735-4.11-3.735-.525 0-1.035.105-1.5.285-.165.06-.21.12-.21.195v7.245c0 .075.06.135.135.15h5.685c.63 0 1.14-.51 1.14-1.14v-.015c0-.015 0-.015-.015-.015-.15-1.53-.915-2.85-1.125-2.97z"/>
+      </svg>
+    ),
+    'LinkedIn': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+      </svg>
+    ),
+    'Pinterest': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/>
+      </svg>
+    ),
+    'Snapchat': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M12.166.006C9.49-.028 6.93 1.17 5.265 3.26c-.956 1.203-1.44 2.67-1.57 4.147-.13 1.455-.046 2.92-.077 4.375-.03 1.02-.287 2.023-.79 2.907-.23.404-.517.776-.854 1.098-.174.164-.22.424-.112.637.115.225.356.353.6.322.614-.08 1.22-.241 1.8-.47.178-.07.37-.126.558-.1.198.027.375.128.53.25.474.37.83.892 1.17 1.388.46.664.89 1.35 1.38 1.993.494.646 1.07 1.244 1.767 1.66.696.414 1.506.634 2.32.633.815 0 1.626-.22 2.322-.633.697-.416 1.274-1.014 1.768-1.66.49-.643.92-1.33 1.38-1.993.34-.496.696-1.018 1.17-1.388.155-.122.332-.223.53-.25.188-.026.38.03.558.1.58.229 1.186.39 1.8.47.244.031.485-.097.6-.322.108-.213.062-.473-.112-.637-.337-.322-.623-.694-.854-1.098-.503-.884-.76-1.887-.79-2.907-.031-1.455.053-2.92-.077-4.375-.13-1.477-.614-2.944-1.57-4.147C15.27 1.17 12.71-.028 12.166.006z"/>
+      </svg>
+    ),
+    'Twitch': (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/>
+      </svg>
+    ),
+    'Other': (
+      <Globe size={size} className={className} />
+    ),
+  };
+  return <>{icons[platform] ?? icons['Other']}</>;
+};
+
+// ─── Platform icon color map ──────────────────────────────────────────────────
+const PLATFORM_COLORS: Record<string, { bg: string; text: string; darkBg: string; darkText: string }> = {
+  'TikTok':      { bg: 'bg-slate-900',    text: 'text-white',         darkBg: 'dark:bg-slate-700',      darkText: 'dark:text-white' },
+  'Instagram':   { bg: 'bg-pink-500',     text: 'text-white',         darkBg: 'dark:bg-pink-600',       darkText: 'dark:text-white' },
+  'YouTube':     { bg: 'bg-red-600',      text: 'text-white',         darkBg: 'dark:bg-red-700',        darkText: 'dark:text-white' },
+  'Facebook':    { bg: 'bg-blue-600',     text: 'text-white',         darkBg: 'dark:bg-blue-700',       darkText: 'dark:text-white' },
+  'Twitter / X': { bg: 'bg-slate-900',    text: 'text-white',         darkBg: 'dark:bg-slate-700',      darkText: 'dark:text-white' },
+  'Telegram':    { bg: 'bg-sky-500',      text: 'text-white',         darkBg: 'dark:bg-sky-600',        darkText: 'dark:text-white' },
+  'Spotify':     { bg: 'bg-green-500',    text: 'text-white',         darkBg: 'dark:bg-green-600',      darkText: 'dark:text-white' },
+  'SoundCloud':  { bg: 'bg-orange-500',   text: 'text-white',         darkBg: 'dark:bg-orange-600',     darkText: 'dark:text-white' },
+  'LinkedIn':    { bg: 'bg-blue-700',     text: 'text-white',         darkBg: 'dark:bg-blue-800',       darkText: 'dark:text-white' },
+  'Pinterest':   { bg: 'bg-red-600',      text: 'text-white',         darkBg: 'dark:bg-red-700',        darkText: 'dark:text-white' },
+  'Snapchat':    { bg: 'bg-yellow-400',   text: 'text-slate-900',     darkBg: 'dark:bg-yellow-500',     darkText: 'dark:text-slate-900' },
+  'Twitch':      { bg: 'bg-purple-600',   text: 'text-white',         darkBg: 'dark:bg-purple-700',     darkText: 'dark:text-white' },
+  'Other':       { bg: 'bg-slate-500',    text: 'text-white',         darkBg: 'dark:bg-slate-600',      darkText: 'dark:text-white' },
+};
+
+// ─── Provider config ──────────────────────────────────────────────────────────
+const PROVIDERS = [
+  {
+    key: 'default' as ProviderKey,
+    label: 'Default',
+    icon: Globe,
+    activeClass: 'bg-blue-600 text-white shadow-lg shadow-blue-600/25 border-blue-600',
+    inactiveClass: 'bg-white dark:bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-blue-400 hover:text-blue-500',
+    accentText: 'text-blue-600',
+    accentBtn: 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20',
+    focusBorder: 'focus:border-blue-600',
+    activeCat: 'bg-blue-600 text-white',
+    hoverCat: 'hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-700 dark:hover:text-blue-300',
+  },
+  {
+    key: 'premium' as ProviderKey,
+    label: 'Premium',
+    icon: Shield,
+    activeClass: 'bg-violet-600 text-white shadow-lg shadow-violet-600/25 border-violet-600',
+    inactiveClass: 'bg-white dark:bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-violet-400 hover:text-violet-500',
+    accentText: 'text-violet-600',
+    accentBtn: 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/20',
+    focusBorder: 'focus:border-violet-600',
+    activeCat: 'bg-violet-600 text-white',
+    hoverCat: 'hover:bg-violet-50 dark:hover:bg-violet-900/20 hover:text-violet-700 dark:hover:text-violet-300',
+  },
+];
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export default function OrdersPageView({ scrollContainerRef }: any) {
-  const location = useLocation();
-  const navigate  = useNavigate();
+export default function ServicesPageView({ scrollContainerRef }: any) {
+  const navigate = useNavigate();
+  const { isFavourite, toggleFavourite, count: favCount } = useFavourites();
 
-  const dropdownRef     = useRef(null);
-  const dateDropdownRef = useRef(null);
-  const topRef          = useRef<HTMLDivElement>(null);
+  const [activeProvider, setActiveProvider] = useState<ProviderKey>('default');
+  const [defaultServices, setDefaultServices] = useState<any[]>([]);
+  const [premiumServices, setPremiumServices] = useState<any[]>([]);
+  const [defaultLoading, setDefaultLoading] = useState(false);
+  const [premiumLoading, setPremiumLoading] = useState(false);
+  const [defaultError, setDefaultError]     = useState('');
+  const [premiumError, setPremiumError]     = useState('');
 
-  const [currentUser,        setCurrentUser]        = useState<any>(null);
-  const [activeProvider,     setActiveProvider]     = useState<ProviderKey>('default');
-  const [activeView,         setActiveView]         = useState<'orders' | 'new'>('orders');
-  const [filterOpen,         setFilterOpen]         = useState(false);
-  const [dateFilterOpen,     setDateFilterOpen]     = useState(false);
-  const [searchTerm,         setSearchTerm]         = useState('');
-  const [activeStatus,       setActiveStatus]       = useState('All');
-  const [showHeader,         setShowHeader]         = useState(true);
-  const [lastScrollY,        setLastScrollY]        = useState(0);
-  const [dateRange,          setDateRange]          = useState('Last 30 days');
-  const [orders,             setOrders]             = useState<any[]>([]);
-  const [defaultServices,    setDefaultServices]    = useState<any[]>([]);
-  const [premiumServices,    setPremiumServices]    = useState<any[]>([]);
-  const [loadingServices,    setLoadingServices]    = useState(false);
-  const [loading,            setLoading]            = useState(false);
-  const [error,              setError]              = useState('');
-  const [visibleCount,       setVisibleCount]       = useState(20);
-  const [refreshing,         setRefreshing]         = useState(false);
-  const [selectedService,    setSelectedService]    = useState('');
-  const [selectedServiceId,  setSelectedServiceId]  = useState('');
-  const [serviceDetails,     setServiceDetails]     = useState<any>(null);
-  const [link,               setLink]               = useState('');
-  const [quantity,           setQuantity]           = useState('');
-  const [customComments,     setCustomComments]     = useState('');
-  const [usernames,          setUsernames]          = useState('');
-  const [orderLoading,       setOrderLoading]       = useState(false);
-  const [orderSuccess,       setOrderSuccess]       = useState<any>(null);
-  const [orderError,         setOrderError]         = useState('');
-  const [serviceSearch,      setServiceSearch]      = useState('');
-  const [showServiceDropdown,setShowServiceDropdown]= useState(false);
-  const [navigationLoading,  setNavigationLoading]  = useState(false);
-  const [userBalance,        setUserBalance]        = useState({ total_balance: '0.00', pending_balance: '0.00' });
-  const [insufficientBalance,setInsufficientBalance]= useState(false);
-  const [usdRate,            setUsdRate]            = useState(310);
-  const [lastRefresh,        setLastRefresh]        = useState(0);
+  const [searchTerm, setSearchTerm]         = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [visibleCount, setVisibleCount]     = useState(25);
+  const [showHeader, setShowHeader]         = useState(true);
+  const [lastScrollY, setLastScrollY]       = useState(0);
 
-  const PAGE_SIZE = 30;
-  const services = activeProvider === 'premium' ? premiumServices : defaultServices;
-  const p = PROVIDERS[activeProvider];
+  const [catOpen, setCatOpen]               = useState(false);
+  const [catSearch, setCatSearch]           = useState('');
+  const [openPlatforms, setOpenPlatforms]   = useState<Record<string, boolean>>({});
 
-  // ── Exchange rate ─────────────────────────────────────────────────────────
-  useEffect(() => {
-    const fetchRate = async () => {
-      try {
-        const res  = await fetch(EXCHANGE_API);
-        const data = await res.json();
-        if (data.result === 'success') setUsdRate(data.conversion_rates.LKR);
-      } catch { /* keep default */ }
-    };
-    fetchRate();
-    const id = setInterval(fetchRate, SIX_HOURS_IN_MS);
-    return () => clearInterval(id);
-  }, []);
+  const topRef = useRef<HTMLDivElement>(null);
+  const PAGE_SIZE = 40;
 
-  // ── Wallet ────────────────────────────────────────────────────────────────
-  const fetchUserBalance = async (uid: string) => {
-    try {
-      const res  = await fetch(`${WORKER_URL}/get-balance?userId=${uid}`);
-      const data = await res.json();
-      setUserBalance({
-        total_balance:   parseFloat(data.total_balance   || 0).toFixed(2),
-        pending_balance: parseFloat(data.pending_balance || 0).toFixed(2),
-      });
-    } catch { /* silent */ }
-  };
+  const services  = activeProvider === 'default' ? defaultServices : premiumServices;
+  const loading   = activeProvider === 'default' ? defaultLoading  : premiumLoading;
+  const error     = activeProvider === 'default' ? defaultError    : premiumError;
+  const isPremium = activeProvider === 'premium';
+  const p = PROVIDERS.find(x => x.key === activeProvider)!;
 
-  // ── Auth ──────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, user => {
-      setCurrentUser(user);
-      if (user) fetchUserBalance(user.uid);
-      else setOrders([]);
-    });
-    return () => unsub();
-  }, []);
-
-  // ── Navigation state ──────────────────────────────────────────────────────
-  useEffect(() => {
-    const state = location.state as any;
-    if (!state?.selectedService) return;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setNavigationLoading(true);
-    setActiveView('new');
-    const incomingProvider: ProviderKey = state.provider === 'premium' ? 'premium' : 'default';
-    setActiveProvider(incomingProvider);
-    const { id, name, rate, min, max } = state.selectedService;
-    setSelectedService(name);
-    setSelectedServiceId(id);
-    setTimeout(() => {
-      setServiceDetails({ service: parseInt(id), name, rate, min, max });
-      setQuantity(min.toString());
-      setNavigationLoading(false);
-    }, 500);
-    navigate(location.pathname, { replace: true, state: {} });
-  }, [location.state, navigate]);
-
-  // ── Load services ─────────────────────────────────────────────────────────
+  // ── Load ────────────────────────────────────────────────────────────────────
   const loadDefaultServices = async () => {
-    try { const data = await fetchDefaultServicesFromWorker(); if (Array.isArray(data)) setDefaultServices(data); } catch { /* silent */ }
+    setDefaultLoading(true); setDefaultError('');
+    try { const d = await fetchDefaultServices(); setDefaultServices(Array.isArray(d) ? d : []); }
+    catch { setDefaultError('Failed to load services.'); setDefaultServices([]); }
+    finally { setDefaultLoading(false); }
   };
   const loadPremiumServices = async () => {
-    try { const data = await fetchPremiumServicesFromWorker(); if (Array.isArray(data)) setPremiumServices(data); } catch { /* silent */ }
+    setPremiumLoading(true); setPremiumError('');
+    try { const d = await fetchPremiumServices(); setPremiumServices(Array.isArray(d) ? d : []); }
+    catch { setPremiumError('Failed to load premium services.'); setPremiumServices([]); }
+    finally { setPremiumLoading(false); }
   };
+  const reloadCurrent = () => isPremium ? loadPremiumServices() : loadDefaultServices();
+
+  useEffect(() => { loadDefaultServices(); }, []);
   useEffect(() => {
-    setLoadingServices(true);
-    Promise.all([loadDefaultServices(), loadPremiumServices()]).finally(() => setLoadingServices(false));
-  }, []);
-
-  // ── Load orders ───────────────────────────────────────────────────────────
-  const loadUserOrders = async () => {
-    if (!currentUser) { setOrders([]); return; }
-    setLoading(true); setError('');
-    try { const userOrders = await getUserOrders(currentUser.uid); setOrders(userOrders); }
-    catch { setError('Failed to load your orders. Please try again.'); }
-    finally { setLoading(false); }
-  };
-  useEffect(() => { if (currentUser && activeView === 'orders') loadUserOrders(); }, [currentUser, activeView]);
-
-  // ── Refresh statuses ──────────────────────────────────────────────────────
-  const refreshOrderStatuses = async () => {
-    if (!orders.length || !currentUser) return;
-    setRefreshing(true);
-    try {
-      const cutoff = new Date(); cutoff.setHours(cutoff.getHours() - 6);
-      const recent = orders.filter(o => o.date && new Date(o.date) >= cutoff);
-      if (!recent.length) return;
-      const updated = await Promise.all(recent.map(async order => {
-        try {
-          const apiFn = order.provider === 'premium' ? fetchPremiumApi : fetchDefaultApi;
-          const statusData = await apiFn({ action: 'status', order: order.orderId });
-          const sd = statusData?.order && typeof statusData.order === 'object' ? statusData.order : statusData;
-          if (sd?.status) {
-            await updateOrderStatus(order.id, sd);
-            return { ...order, status: sd.status, remains: sd.remains ?? order.remains, charge: sd.charge ?? order.charge, start_count: sd.start_count ?? order.start_count };
-          }
-        } catch { /* keep original */ }
-        return order;
-      }));
-      const map = new Map(orders.map(o => [o.id, o]));
-      updated.forEach(o => map.set(o.id, o));
-      setOrders(Array.from(map.values()));
-    } finally { setRefreshing(false); }
-  };
-
-  // ── Balance check ─────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (serviceDetails && quantity && currentUser) {
-      const price = getPriceLkr(activeProvider, parseInt(quantity) || 0, serviceDetails.rate);
-      setInsufficientBalance(price > parseFloat(userBalance.total_balance));
-    }
-  }, [serviceDetails, quantity, userBalance, currentUser, activeProvider]);
-
-  // ── Service sync ──────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!selectedServiceId) { setServiceDetails(null); return; }
-    const svc = services.find(s => s.service.toString() === selectedServiceId);
-    setServiceDetails(svc || null);
-    if (svc) setQuantity(svc.min.toString());
-  }, [selectedServiceId, services]);
+    if (activeProvider === 'premium' && premiumServices.length === 0 && !premiumLoading)
+      loadPremiumServices();
+  }, [activeProvider]);
 
   const handleProviderSwitch = (key: ProviderKey) => {
     if (key === activeProvider) return;
     setActiveProvider(key);
-    setSelectedService(''); setSelectedServiceId(''); setServiceDetails(null);
-    setQuantity(''); setServiceSearch('');
+    setSearchTerm('');
+    setActiveCategory('All');
+    setVisibleCount(25);
+    setCatSearch('');
+    setCatOpen(false);
+    setOpenPlatforms({});
   };
 
-  // ── Scroll ────────────────────────────────────────────────────────────────
+  // ── Scroll ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
@@ -301,787 +267,748 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [lastScrollY]);
 
+  // outside-click handled by portal backdrop
+
+  // ── Category data ───────────────────────────────────────────────────────────
+  const allCategories = useMemo(() =>
+    Array.from(new Set(services.map(s => String(s.category)))).sort(),
+    [services]
+  );
+
+  const platformGroups = useMemo(() => {
+    const filtered = catSearch
+      ? allCategories.filter(c => c.toLowerCase().includes(catSearch.toLowerCase()))
+      : allCategories;
+    const groups: Record<string, string[]> = {};
+    filtered.forEach(cat => {
+      const plat = detectPlatform(cat);
+      if (!groups[plat]) groups[plat] = [];
+      groups[plat].push(cat);
+    });
+    const knownOrder = PLATFORMS.map(pl => pl.name);
+    const sorted: Record<string, string[]> = {};
+    knownOrder.forEach(name => { if (groups[name]) sorted[name] = groups[name]; });
+    if (groups['Other']) sorted['Other'] = groups['Other'];
+    return sorted;
+  }, [allCategories, catSearch]);
+
+  const togglePlatform = (name: string) =>
+    setOpenPlatforms(prev => ({ ...prev, [name]: !prev[name] }));
+
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (dropdownRef.current && !(dropdownRef.current as any).contains(e.target)) setFilterOpen(false);
-      if (dateDropdownRef.current && !(dateDropdownRef.current as any).contains(e.target)) setDateFilterOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+    if (activeCategory === 'All') return;
+    const plat = detectPlatform(activeCategory);
+    setOpenPlatforms(prev => ({ ...prev, [plat]: true }));
+  }, [activeCategory]);
 
-  // ── Filters ───────────────────────────────────────────────────────────────
-  const statusFilters = ['All', 'Pending', 'Processing', 'In progress', 'Completed', 'Partial', 'Canceled', 'Refunded'];
-  const dateFilters   = ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 'This month', 'All time'];
-
-  const filteredOrders = useMemo(() => {
-    return orders.filter(order => {
-      const matchSearch =
-        order.orderId?.toString().includes(searchTerm) ||
-        order.serviceId?.toString().includes(searchTerm) ||
-        order.link?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.serviceName?.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchStatus = activeStatus === 'All' ||
-        order.status?.toLowerCase() === activeStatus.toLowerCase() ||
-        order.status?.toLowerCase().includes(activeStatus.toLowerCase());
-      let matchDate = true;
-      if (dateRange !== 'All time' && order.date) {
-        const d = new Date(order.date), now = new Date();
-        if (dateRange === 'Today') matchDate = d.toDateString() === now.toDateString();
-        else if (dateRange === 'Yesterday') { const y = new Date(now); y.setDate(y.getDate()-1); matchDate = d.toDateString() === y.toDateString(); }
-        else if (dateRange === 'Last 7 days')  { const pp = new Date(now); pp.setDate(pp.getDate()-7);  matchDate = d >= pp; }
-        else if (dateRange === 'Last 30 days') { const pp = new Date(now); pp.setDate(pp.getDate()-30); matchDate = d >= pp; }
-        else if (dateRange === 'This month') matchDate = d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-      }
-      return matchSearch && matchStatus && matchDate;
-    }).sort((a, b) => (new Date(b.date||0).getTime()) - (new Date(a.date||0).getTime()));
-  }, [orders, searchTerm, activeStatus, dateRange]);
-
-  const visibleOrders = useMemo(() => filteredOrders.slice(0, visibleCount), [filteredOrders, visibleCount]);
-
+  // ── Filtered services ───────────────────────────────────────────────────────
   const filteredServices = useMemo(() =>
-    services.filter(s =>
-      s.name.toLowerCase().includes(serviceSearch.toLowerCase()) ||
-      s.service.toString().includes(serviceSearch) ||
-      s.category?.toLowerCase().includes(serviceSearch.toLowerCase())
-    ), [services, serviceSearch]);
+    services.filter(s => {
+      const matchSearch =
+        s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        s.service.toString().includes(searchTerm);
+      const matchCat = activeCategory === 'All' || s.category === activeCategory;
+      return matchSearch && matchCat;
+    }),
+    [services, searchTerm, activeCategory]
+  );
+  const visibleServices = useMemo(() => filteredServices.slice(0, visibleCount), [filteredServices, visibleCount]);
 
-  // ── Stats ─────────────────────────────────────────────────────────────────
-  const orderStats = useMemo(() => {
-    const total      = filteredOrders.length;
-    const completed  = filteredOrders.filter(o => o.status?.toLowerCase().includes('completed') || o.status?.toLowerCase().includes('success')).length;
-    const pending    = filteredOrders.filter(o => o.status?.toLowerCase().includes('pending')).length;
-    const processing = filteredOrders.filter(o => o.status?.toLowerCase().includes('processing') || o.status?.toLowerCase().includes('progress')).length;
-    const totalSpentLkr = filteredOrders.reduce((sum, o) => sum + (parseFloat(o.charge||0) || 0), 0);
-    return { total, completed, pending, processing,
-      totalSpentLkr: totalSpentLkr.toFixed(2),
-      totalSpentUsd: convertLkrToUsd(totalSpentLkr, usdRate).toFixed(2) };
-  }, [filteredOrders, usdRate]);
-
-  // ── Place order ───────────────────────────────────────────────────────────
-  const placeOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
-    if (!selectedServiceId || !link || !quantity) { setOrderError('Service, link, and quantity are required'); return; }
-    const finalPrice = getPriceLkr(activeProvider, parseInt(quantity) || 0, serviceDetails?.rate || 0);
-    if (finalPrice > parseFloat(userBalance.total_balance)) {
-      setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
-      return;
-    }
-    setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
-    try {
-      const params: Record<string, string> = { action: 'add', service: selectedServiceId, link, quantity };
-      if (customComments) params.comments  = customComments;
-      if (usernames)      params.usernames = usernames;
-      const apiFn = activeProvider === 'premium' ? fetchPremiumApi : fetchDefaultApi;
-      const data  = await apiFn(params);
-      const orderId: number | undefined = typeof data?.order === 'object' ? data.order?.id : data?.order;
-      if (data && orderId) {
-        const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: currentUser.uid, amount: finalPrice,
-            description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}` }),
-        });
-        const deductResult = await deductRes.json();
-        if (!deductResult.success) throw new Error(deductResult.error || 'Failed to deduct from wallet.');
-        await saveOrderToFirestore(currentUser.uid, {
-          orderId, provider: activeProvider, serviceId: selectedServiceId,
-          serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
-          link, quantity: parseInt(quantity), charge: finalPrice.toFixed(2),
-          status: 'Pending', remains: parseInt(quantity), date: new Date().toISOString(),
-        });
-        await fetchUserBalance(currentUser.uid);
-        setOrderSuccess({ order: orderId, message: 'Order placed successfully!', price: finalPrice.toFixed(2) });
-        setSelectedService(''); setSelectedServiceId(''); setServiceDetails(null);
-        setLink(''); setQuantity(''); setCustomComments(''); setUsernames('');
-        setServiceSearch(''); setShowServiceDropdown(false);
-        await loadUserOrders();
-        setTimeout(() => { setActiveView('orders'); setOrderSuccess(null); }, 2000);
-      } else if (data?.error) {
-        setOrderError(data.error);
-      } else {
-        setOrderError('Failed to place order. Unknown response.');
-      }
-    } catch (err: any) {
-      setOrderError(err.message || 'Order placement failed. Please try again.');
-    } finally {
-      setOrderLoading(false);
-    }
-  };
-
-  // ── Misc ──────────────────────────────────────────────────────────────────
+  // ── Handlers ────────────────────────────────────────────────────────────────
   const handleLoadMore = () => setVisibleCount(prev => prev + PAGE_SIZE);
   const scrollToTop = () => {
     scrollContainerRef?.current?.scrollTo({ top: 0, behavior: 'smooth' });
     setShowHeader(true); setLastScrollY(0);
   };
-  const copyToClipboard = (text: string) => navigator.clipboard.writeText(text.toString());
-
-  const handleManualRefresh = async () => {
-    const now = Date.now();
-    if (now - lastRefresh < 15000) {
-      const s = Math.ceil((15000 - (now - lastRefresh)) / 1000);
-      setOrderError(`Please wait ${s}s before refreshing again`);
-      setTimeout(() => setOrderError(''), 3000); return;
-    }
-    setLastRefresh(now); setRefreshing(true);
-    try {
-      await loadUserOrders();
-      await refreshOrderStatuses();
-      if (currentUser) await fetchUserBalance(currentUser.uid);
-    } finally { setRefreshing(false); }
+  const handleAddToOrder = (service: any) => {
+    navigate('/dashboard/orders', {
+      state: {
+        provider: activeProvider,
+        selectedService: {
+          id: service.service.toString(), name: service.name,
+          rate: service.rate, min: service.min, max: service.max,
+        },
+      },
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const handleWhatsAppBoost = () => {
+    navigate('/wa-boost');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  const handleToggleFav = (service: any, e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleFavourite({
+      serviceId: service.service.toString(),
+      provider: activeProvider,
+      name: service.name,
+      rate: service.rate,
+      min: service.min,
+      max: service.max,
+      category: service.category,
+    });
+  };
+
+  const selectCategory = (cat: string) => {
+    setActiveCategory(cat); setVisibleCount(25); setCatOpen(false);
+  };
+
+  // ── Heart button ─────────────────────────────────────────────────────────────
+  const HeartButton = ({ service }: { service: any }) => {
+    const fav = isFavourite(service.service.toString(), activeProvider);
+    return (
+      <button
+        onClick={(e) => handleToggleFav(service, e)}
+        title={fav ? 'Remove from favourites' : 'Add to favourites'}
+        className={`p-2 rounded-xl transition-all active:scale-90 ${
+          fav
+            ? 'text-rose-500 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20'
+            : 'text-slate-300 dark:text-slate-600 hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10'
+        }`}
+      >
+        <Heart size={16} className={fav ? 'fill-rose-500' : ''} />
+      </button>
+    );
+  };
+
+  // ── Shared inner list (used by both desktop + mobile) ────────────────────────
+  // ── Category Dropdown — simple, clean, standard ─────────────────────────────
+  // Panel is position:fixed. Coords captured on open. Closes on outside click or scroll.
+
+  // outside-click handled by portal backdrop
+
+  // ── CSS variables for dropdown panel ────────────────────────────────────────
+  useEffect(() => {
+    const id = 'cat-panel-vars';
+    if (document.getElementById(id)) return;
+    const s = document.createElement('style');
+    s.id = id;
+    s.textContent = `
+      .cat-panel { --cat-input-bg:#f1f5f9; --cat-border:#e2e8f0; --cat-text:#0f172a;
+        --cat-text-secondary:#475569; --cat-hover:#f1f5f9; --cat-badge-bg:#e2e8f0;
+        --cat-badge-text:#64748b; --cat-divider:#e2e8f0; --cat-muted:#94a3b8; --cat-bg:#ffffff; }
+      .dark .cat-panel { --cat-input-bg:rgba(255,255,255,0.06); --cat-border:rgba(255,255,255,0.1);
+        --cat-text:#f1f5f9; --cat-text-secondary:#cbd5e1; --cat-hover:rgba(255,255,255,0.06);
+        --cat-badge-bg:rgba(255,255,255,0.1); --cat-badge-text:#94a3b8;
+        --cat-divider:rgba(255,255,255,0.08); --cat-muted:#64748b; --cat-bg:#0f172a; }
+    `;
+    document.head.appendChild(s);
+  }, []);
+
+  // ── Scrollable list inside the dropdown panel ────────────────────────────────
+  const CatList = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      {/* Search */}
+      <div style={{ padding: '10px 12px 8px', flexShrink: 0 }}>
+        <div style={{ position: 'relative' }}>
+          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
+          <input
+            autoFocus
+            type="text"
+            placeholder="Search platforms & categories..."
+            value={catSearch}
+            onChange={e => setCatSearch(e.target.value)}
+            style={{
+              width: '100%', boxSizing: 'border-box',
+              background: 'var(--cat-input-bg)', border: '1.5px solid var(--cat-border)',
+              borderRadius: 10, padding: '8px 10px 8px 32px',
+              fontSize: 13, outline: 'none', color: 'var(--cat-text)',
+            }}
+            onFocus={e => (e.target.style.borderColor = isPremium ? '#7c3aed' : '#2563eb')}
+            onBlur={e => (e.target.style.borderColor = 'var(--cat-border)')}
+          />
+        </div>
+      </div>
+      {/* All Services */}
+      <div style={{ padding: '0 12px 6px', flexShrink: 0 }}>
+        <button
+          onClick={() => { setActiveCategory('All'); setVisibleCount(25); setCatOpen(false); }}
+          style={{
+            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '9px 12px', borderRadius: 9, border: 'none', cursor: 'pointer',
+            background: activeCategory === 'All' ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
+            color: activeCategory === 'All' ? '#fff' : 'var(--cat-text)', fontWeight: 600, fontSize: 14,
+          }}
+          onMouseEnter={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+          onMouseLeave={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'transparent'); }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Tag size={14} /><span>All Services</span></div>
+          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
+            background: activeCategory === 'All' ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
+            color: activeCategory === 'All' ? '#fff' : 'var(--cat-badge-text)' }}>
+            {services.length}
+          </span>
+        </button>
+      </div>
+      {/* Divider + label */}
+      <div style={{ borderTop: '1px solid var(--cat-divider)', margin: '0 12px', padding: '6px 4px 4px', flexShrink: 0 }}>
+        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--cat-muted)' }}>Platforms</span>
+      </div>
+      {/* Platform list */}
+      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 12px 16px' }}>
+        {Object.keys(platformGroups).length === 0
+          ? <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--cat-muted)', padding: '20px 0' }}>No categories found</p>
+          : Object.entries(platformGroups).map(([platform, cats]) => {
+            const isOpen    = openPlatforms[platform] ?? false;
+            const hasActive = (cats as string[]).includes(activeCategory);
+            const count     = (cats as string[]).reduce((n, c) => n + services.filter(s => s.category === c).length, 0);
+            const colors    = PLATFORM_COLORS[platform] ?? PLATFORM_COLORS['Other'];
+            return (
+              <div key={platform} style={{ marginBottom: 2 }}>
+                <button
+                  onClick={() => togglePlatform(platform)}
+                  style={{
+                    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '8px 10px', borderRadius: 9, border: 'none', cursor: 'pointer',
+                    background: hasActive ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)') : 'transparent',
+                  }}
+                  onMouseEnter={e => { if (!hasActive) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+                  onMouseLeave={e => { if (!hasActive) (e.currentTarget.style.background = hasActive ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)') : 'transparent'); }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ width: 30, height: 30, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} className={`${colors.bg} ${colors.darkBg}`}>
+                      <PlatformIcon platform={platform} size={15} className={`${colors.text} ${colors.darkText}`} />
+                    </div>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-text)' }}>{platform}</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 20,
+                      background: hasActive ? (isPremium ? 'rgba(124,58,237,0.12)' : 'rgba(37,99,235,0.12)') : 'var(--cat-badge-bg)',
+                      color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-badge-text)' }}>{count}</span>
+                    <ChevronRight size={13} style={{ transition: 'transform 0.15s', transform: isOpen ? 'rotate(90deg)' : 'none', color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-muted)', flexShrink: 0 }} />
+                  </div>
+                </button>
+                {isOpen && (
+                  <div style={{ marginLeft: 14, borderLeft: '2px solid var(--cat-divider)', paddingLeft: 8, marginTop: 2, marginBottom: 2 }}>
+                    {(cats as string[]).map(cat => {
+                      const n = services.filter(s => s.category === cat).length;
+                      const active = activeCategory === cat;
+                      return (
+                        <button key={cat}
+                          onClick={() => { setActiveCategory(cat); setVisibleCount(25); setCatOpen(false); }}
+                          style={{
+                            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            padding: '8px 10px', minHeight: 40, borderRadius: 8, border: 'none', cursor: 'pointer',
+                            background: active ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
+                            color: active ? '#fff' : 'var(--cat-text-secondary)', fontWeight: active ? 600 : 500, fontSize: 13,
+                          }}
+                          onMouseEnter={e => { if (!active) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
+                          onMouseLeave={e => { if (!active) (e.currentTarget.style.background = 'transparent'); }}
+                        >
+                          <span style={{ lineHeight: 1.4, paddingRight: 8, textAlign: 'left' }}>{cat}</span>
+                          <span style={{ fontSize: 11, fontWeight: 700, flexShrink: 0, padding: '2px 7px', borderRadius: 20,
+                            background: active ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
+                            color: active ? '#fff' : 'var(--cat-badge-text)' }}>{n}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+      </div>
+    </div>
+  );
+
+  // ── Outside click closes dropdown ───────────────────────────────────────────
+  const catWrapperRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!catOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (catWrapperRef.current && !catWrapperRef.current.contains(e.target as Node))
+        setCatOpen(false);
+    };
+    const id = setTimeout(() => document.addEventListener('mousedown', handler), 0);
+    return () => { clearTimeout(id); document.removeEventListener('mousedown', handler); };
+  }, [catOpen]);
+
+  // ── Category Dropdown — simple position:absolute, same pattern as orders page ──
+  const CategoryDropdown = () => (
+    <div ref={catWrapperRef} className="relative flex-shrink-0">
+      {/* Trigger button */}
+      <button
+        onClick={() => setCatOpen(o => !o)}
+        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm active:scale-95 h-[52px] ${
+          activeCategory !== 'All'
+            ? isPremium ? 'bg-violet-600 text-white border-violet-600' : 'bg-blue-600 text-white border-blue-600'
+            : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-blue-400'
+        }`}
+      >
+        {activeCategory !== 'All'
+          ? <div className="w-5 h-5 rounded flex items-center justify-center shrink-0" style={{ background: 'rgba(255,255,255,0.2)' }}>
+              <PlatformIcon platform={detectPlatform(activeCategory)} size={13} className="text-white" />
+            </div>
+          : <Tag size={15} />}
+        <span className="max-w-[110px] truncate">
+          {activeCategory === 'All' ? 'Categories' : activeCategory}
+        </span>
+        <ChevronDown size={14} className={`transition-transform duration-200 shrink-0 ${catOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      {/* Dropdown panel — position:absolute, anchored to wrapper */}
+      {catOpen && (
+        <div
+          className="cat-panel absolute right-0 mt-2 w-[300px] bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden"
+          style={{ top: '100%', height: 480 }}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 shrink-0">
+            <div className="flex items-center gap-2">
+              <Tag size={14} className={isPremium ? 'text-violet-600' : 'text-blue-600'} />
+              <span className="font-bold text-sm text-slate-900 dark:text-white">
+                {isPremium ? 'Premium' : 'Default'} Categories
+              </span>
+            </div>
+            <button
+              onClick={() => setCatOpen(false)}
+              className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
+            >
+              <X size={13} />
+            </button>
+          </div>
+          <div className="h-px bg-slate-100 dark:bg-white/10 shrink-0" />
+          <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <CatList />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  // ─────────────────────────────────────────────────────────────────────────────
   return (
     <div className="relative animate-fade-in pb-32">
       <div ref={topRef} className="absolute top-0 left-0 w-0 h-0" />
 
-      {/* ── Main Header ──────────────────────────────────────────────────── */}
+      {/* ── Main Header ────────────────────────────────────────────────────── */}
       <div className={`-mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 pt-6 md:pt-8 pb-6 bg-[#fcfdfe] dark:bg-[#020617] border-b border-slate-200 dark:border-white/5 shadow-sm transition-all duration-300 ${
         showHeader ? 'translate-y-0 opacity-100 relative' : '-translate-y-full opacity-0 pointer-events-none absolute'
       }`}>
         <div className="max-w-6xl mx-auto space-y-4 md:space-y-5">
 
-          {/* Title row */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <h1 className="text-2xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none">
-                {activeView === 'orders' ? 'Orders Section' : 'New Order'}
+                Services Section
               </h1>
-              <p className="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-[0.3em] text-[10px] mt-1.5 flex items-center gap-2">
-                <Activity size={10} className="text-blue-500 animate-pulse" />
-                {activeView === 'orders'
-                  ? currentUser ? `${filteredOrders.length} Active Orders` : 'Sign in to view orders'
-                  : `Deploy New Order · ${p.label} Provider`}
+              <p className="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-[0.3em] text-[10px] mt-1.5 flex items-center gap-2 flex-wrap">
+                <Activity size={10} className={`${isPremium ? 'text-violet-500' : 'text-blue-500'} animate-pulse`} />
+                {filteredServices.length} Active Services
+                {activeCategory !== 'All' && (
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black border ${
+                    isPremium
+                      ? 'bg-violet-500/10 text-violet-600 border-violet-500/20'
+                      : 'bg-blue-500/10 text-blue-600 border-blue-500/20'
+                  }`}>
+                    {activeCategory}
+                  </span>
+                )}
               </p>
             </div>
-
-            <div className="flex items-center gap-3 flex-wrap">
-              {currentUser && (
-                <div className="hidden md:flex items-center gap-2.5 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl shadow-lg shadow-blue-600/20">
-                  <Wallet size={16} />
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-black uppercase tracking-wider opacity-80">Balance</span>
-                    <span className="text-sm font-black">LKR {userBalance.total_balance}</span>
-                  </div>
-                </div>
-              )}
-
+            <div className="hidden md:flex items-center gap-3">
               <button
-                onClick={() => { setActiveView('orders'); setOrderSuccess(null); setOrderError(''); }}
-                className={`px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all border ${
-                  activeView === 'orders'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-600/30'
-                    : 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/5 hover:border-blue-500'
-                }`}>
-                Orders
+                onClick={() => navigate('/dashboard/favourites')}
+                className="flex items-center gap-2 px-4 py-2.5 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-xl text-rose-500 font-bold text-sm hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-all active:scale-95"
+              >
+                <Heart size={15} className="fill-rose-500" />
+                <span>Favourites</span>
+                {favCount > 0 && (
+                  <span className="w-5 h-5 flex items-center justify-center rounded-full bg-rose-500 text-white text-[9px] font-black">
+                    {favCount}
+                  </span>
+                )}
               </button>
-
               <button
-                onClick={() => {
-                  if (!currentUser) { setOrderError('Please sign in to place an order'); return; }
-                  setActiveView('new'); setOrderSuccess(null); setOrderError('');
-                }}
-                className={`px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all border flex items-center gap-2 ${
-                  activeView === 'new'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-600/30'
-                    : 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/5 hover:border-blue-500'
-                }`}>
-                <PlusCircle size={15} />New Order
+                onClick={reloadCurrent}
+                disabled={loading}
+                className="flex items-center gap-2 px-5 py-3 bg-white dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-500 hover:text-blue-500 transition-all shadow-sm active:scale-95"
+              >
+                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                <span className="text-xs font-black uppercase tracking-widest">Refresh</span>
               </button>
-
-              {currentUser && activeView === 'orders' && (
-                <button
-                  onClick={handleManualRefresh} disabled={loading || refreshing}
-                  className="hidden md:flex items-center gap-2 px-5 py-3 bg-white dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-500 hover:text-blue-500 transition-all shadow-sm active:scale-95">
-                  <RefreshCw size={14} className={(loading || refreshing) ? 'animate-spin' : ''} />
-                  <span className="text-xs font-black uppercase tracking-widest">Refresh</span>
-                </button>
-              )}
             </div>
           </div>
 
-          {/* Stats cards */}
-          {activeView === 'orders' && currentUser && (
-            <div className="hidden md:grid grid-cols-4 gap-4 pt-2">
-              {[
-                { label: 'Total Orders', value: orderStats.total, cls: 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10', textCls: 'text-slate-900 dark:text-white' },
-                { label: 'Completed',    value: orderStats.completed, cls: 'bg-emerald-500/5 border-emerald-500/20', textCls: 'text-emerald-600' },
-                { label: 'In Progress',  value: orderStats.processing + orderStats.pending, cls: 'bg-amber-500/5 border-amber-500/20', textCls: 'text-amber-600' },
-                { label: 'Total Spent',  value: `LKR ${orderStats.totalSpentLkr}`, sub: `≈ $${orderStats.totalSpentUsd}`, cls: 'bg-blue-500/5 border-blue-500/20', textCls: 'text-blue-600' },
-              ].map(({ label, value, sub, cls, textCls }) => (
-                <div key={label} className={`rounded-2xl border p-4 ${cls}`}>
-                  <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">{label}</p>
-                  <p className={`text-2xl font-black ${textCls}`}>{value}</p>
-                  {sub && <p className="text-xs font-bold text-blue-400/70 mt-0.5">{sub}</p>}
-                </div>
-              ))}
+          {/* Provider tabs */}
+          <div className="flex flex-wrap items-center gap-2">
+            {PROVIDERS.map(prov => {
+              const Icon = prov.icon;
+              return (
+                <button
+                  key={prov.key}
+                  onClick={() => handleProviderSwitch(prov.key)}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl border font-black text-sm transition-all duration-200 active:scale-95 ${
+                    activeProvider === prov.key ? prov.activeClass : prov.inactiveClass
+                  }`}
+                >
+                  <Icon size={15} />
+                  <span>{prov.label}</span>
+                  {activeProvider === prov.key && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/70 ml-0.5" />
+                  )}
+                </button>
+              );
+            })}
+            {isPremium && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/10 border border-violet-500/20">
+                <Star size={11} className="text-violet-400 fill-violet-400" />
+                <span className="text-[10px] font-black uppercase tracking-widest text-violet-400">
+                  Non-drop · Guaranteed
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Search + Categories + WA Boost */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex-1 relative group">
+              <Search
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors"
+                size={18}
+              />
+              <input
+                type="text"
+                placeholder="Search by service name or ID..."
+                value={searchTerm}
+                onChange={e => { setSearchTerm(e.target.value); setVisibleCount(25); }}
+                className={`w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3.5 pl-12 pr-4 font-semibold text-sm ${p.focusBorder} outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400`}
+              />
+            </div>
+            <div className="flex gap-3">
+              <CategoryDropdown />
+              <button
+                onClick={handleWhatsAppBoost}
+                className="flex items-center justify-center gap-2 px-5 py-3 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold text-sm shadow-md hover:shadow-xl transition-all active:scale-95 whitespace-nowrap h-[52px]"
+              >
+                <MessageCircle size={18} />
+                <span>WhatsApp Boost</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Active category clear pill */}
+          {activeCategory !== 'All' && (
+            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+              <span className="text-xs text-slate-400 font-medium shrink-0">Filtered by:</span>
+              <button
+                onClick={() => { setActiveCategory('All'); setVisibleCount(25); }}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all min-w-0 max-w-full ${
+                  isPremium
+                    ? 'bg-violet-500/10 text-violet-600 border-violet-500/20 hover:bg-violet-500/20'
+                    : 'bg-blue-500/10 text-blue-600 border-blue-500/20 hover:bg-blue-500/20'
+                }`}
+              >
+                <span className="shrink-0"><PlatformIcon platform={detectPlatform(activeCategory)} size={11} /></span>
+                <span className="truncate max-w-[160px] sm:max-w-[280px]">{activeCategory}</span>
+                <span className="shrink-0"><X size={11} /></span>
+              </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* ── Sticky Mini Header — orders ───────────────────────────────────── */}
-      {!showHeader && activeView === 'orders' && currentUser && (
-        <div className="sticky top-0 z-40 -mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 py-3 bg-[#fcfdfe]/95 dark:bg-[#020617]/95 backdrop-blur-2xl border-b border-slate-200 dark:border-white/5 shadow-sm">
-          <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-2 md:gap-3">
-            <div className="flex-1 relative group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={16} />
-              <input type="text" placeholder="Search orders..." value={searchTerm}
-                onChange={e => { setSearchTerm(e.target.value); setVisibleCount(20); }}
-                className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pl-9 pr-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all" />
-            </div>
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-              {statusFilters.slice(0, 4).map(s => (
-                <button key={s} onClick={() => { setActiveStatus(s); setVisibleCount(20); }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest whitespace-nowrap border flex-shrink-0 transition-all ${
-                    activeStatus === s ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/5'
-                  }`}>{s}</button>
-              ))}
-              {currentUser && (
-                <div className="flex items-center gap-1 bg-blue-600/10 px-3 py-1.5 rounded-lg md:hidden flex-shrink-0">
-                  <Wallet size={11} className="text-blue-600" />
-                  <span className="text-xs font-black text-blue-600">LKR {userBalance.total_balance}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Sticky Mini Header — new order ───────────────────────────────── */}
-      {!showHeader && activeView === 'new' && (
-        <div className="sticky top-0 z-40 -mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 py-3 bg-[#fcfdfe]/95 dark:bg-[#020617]/95 backdrop-blur-2xl border-b border-slate-200 dark:border-white/5 shadow-sm">
-          <div className="max-w-6xl mx-auto flex items-center gap-3">
-            <ShoppingCart size={16} className={p.accentText} />
-            <p className="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">
-              New Order · {p.label} Provider
-            </p>
-            {currentUser && (
-              <div className="ml-auto flex items-center gap-1.5 bg-blue-600/10 px-3 py-1.5 rounded-lg">
-                <Wallet size={12} className="text-blue-600" />
-                <span className="text-xs font-black text-blue-600">LKR {userBalance.total_balance}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Main Content ──────────────────────────────────────────────────── */}
-      <div className="mt-3 pt-1">
-        {!currentUser ? (
-          <div className="max-w-3xl mx-auto py-20 text-center">
-            <div className="bg-white dark:bg-white/5 rounded-[2.5rem] border border-slate-200 dark:border-white/10 p-12">
-              <Activity size={48} className="mx-auto text-slate-400 mb-4" />
-              <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Sign In Required</h3>
-              <p className="text-sm text-slate-500 mb-6">Please sign in to view your orders and place new missions</p>
-              <button className="px-8 py-4 bg-blue-600 text-white rounded-xl font-black text-sm uppercase tracking-widest">Sign In</button>
-            </div>
-          </div>
-
-        ) : activeView === 'orders' ? (
-          /* ──────────────── ORDERS VIEW ──────────────── */
-          <>
-            {/* Desktop table */}
-            <div className="hidden md:block bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm">
-
-              {/* Filter bar */}
-              <div className="p-5 border-b border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-white/2 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="relative" ref={dropdownRef}>
-                    <button onClick={() => setFilterOpen(!filterOpen)}
-                      className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-black uppercase tracking-widest hover:border-blue-500 transition-all">
-                      <Filter size={13} />{activeStatus}
-                    </button>
-                    {filterOpen && (
-                      <div className="absolute z-50 mt-2 w-48 bg-white dark:bg-[#020617] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl p-2">
-                        {statusFilters.map(s => (
-                          <button key={s} onClick={() => { setActiveStatus(s); setFilterOpen(false); setVisibleCount(20); }}
-                            className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${activeStatus === s ? 'bg-blue-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
-                            {s}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="relative" ref={dateDropdownRef}>
-                    <button onClick={() => setDateFilterOpen(!dateFilterOpen)}
-                      className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-black uppercase tracking-widest hover:border-blue-500 transition-all">
-                      <Calendar size={13} />{dateRange}
-                    </button>
-                    {dateFilterOpen && (
-                      <div className="absolute z-50 mt-2 w-48 bg-white dark:bg-[#020617] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl p-2">
-                        {dateFilters.map(d => (
-                          <button key={d} onClick={() => { setDateRange(d); setDateFilterOpen(false); setVisibleCount(20); }}
-                            className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${dateRange === d ? 'bg-blue-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
-                            {d}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {refreshing && (
-                    <span className="text-xs font-bold text-blue-500 flex items-center gap-1.5">
-                      <Loader2 size={12} className="animate-spin" />Updating...
-                    </span>
-                  )}
-                  <span className="text-xs font-bold text-slate-400">Showing {visibleOrders.length} of {filteredOrders.length}</span>
-                </div>
-              </div>
-
-              {/* Table */}
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02]">
-                    {['Order ID', 'Service', 'Provider', 'Link', 'Quantity', 'Charge', 'Status', 'Date', 'Remains'].map(h => (
-                      <th key={h} className="px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-400">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                  {loading ? (
-                    <tr><td colSpan={9} className="py-24 text-center">
-                      <Loader2 className="mx-auto animate-spin text-blue-600 mb-4" size={32} />
-                      <p className="text-xs font-black uppercase text-slate-400 tracking-[0.3em]">Loading Orders...</p>
-                    </td></tr>
-                  ) : visibleOrders.length > 0 ? visibleOrders.map((order: any) => {
-                    const badge = getOrderStatusBadge(order.status || 'Pending');
-                    const Icon  = badge.icon;
-                    const isP   = order.provider === 'premium';
-                    return (
-                      <tr key={order.id} className="hover:bg-blue-600/5 transition-all group cursor-default">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-blue-600 text-sm">#{order.orderId}</span>
-                            <button onClick={() => copyToClipboard(order.orderId)} className="opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Copy size={13} className="text-slate-400 hover:text-blue-500" />
-                            </button>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 max-w-[200px]">
-                          <p className="font-bold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2">{order.serviceName}</p>
-                          <p className="text-xs font-semibold text-slate-400 mt-0.5">ID: {order.serviceId}</p>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`text-xs font-black px-2.5 py-1 rounded-lg border flex items-center gap-1.5 w-fit whitespace-nowrap ${
-                            isP ? 'bg-violet-500/10 text-violet-600 border-violet-500/20' : 'bg-blue-500/10 text-blue-600 border-blue-500/20'
-                          }`}>
-                            {isP ? <Shield size={10}/> : <Globe size={10}/>}
-                            {isP ? 'Premium' : 'Default'}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 max-w-[130px]">
-                          {order.link ? (
-                            <a href={order.link} target="_blank" rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline truncate">
-                              <Link2 size={11} className="shrink-0" />
-                              <span className="truncate">{order.link.replace(/^https?:\/\//,'').substring(0,20)}...</span>
-                            </a>
-                          ) : <span className="text-xs text-slate-400">—</span>}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="font-bold text-slate-900 dark:text-white text-sm">{order.quantity?.toLocaleString()}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="font-black text-slate-900 dark:text-white text-sm whitespace-nowrap">LKR {parseFloat(order.charge||0).toFixed(2)}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`${badge.color} border text-xs font-black px-2.5 py-1 rounded-lg flex items-center gap-1.5 w-fit whitespace-nowrap`}>
-                            <Icon size={12} />{badge.text}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">{order.date ? formatDate(order.date) : '—'}</span>
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <span className="font-bold text-slate-900 dark:text-white text-sm">{order.remains?.toLocaleString() || '0'}</span>
-                        </td>
-                      </tr>
-                    );
-                  }) : (
-                    <tr><td colSpan={9} className="py-20 text-center">
-                      <AlertCircle size={32} className="mx-auto text-slate-400 mb-3" />
-                      <p className="text-sm font-black uppercase text-slate-400 tracking-widest">No orders found</p>
-                      <button onClick={() => setActiveView('new')} className="mt-4 px-5 py-3 bg-blue-600 text-white rounded-xl text-sm font-black uppercase tracking-widest inline-flex items-center gap-2">
-                        <PlusCircle size={14} />Place First Order
-                      </button>
-                    </td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile order cards */}
-            <div className="md:hidden space-y-3">
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                <div className="relative" ref={dropdownRef}>
-                  <button onClick={() => setFilterOpen(!filterOpen)}
-                    className="flex items-center gap-1.5 px-4 py-2.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-black uppercase whitespace-nowrap">
-                    <Filter size={13}/>{activeStatus}
-                  </button>
-                  {filterOpen && (
-                    <div className="absolute z-50 mt-2 w-44 bg-white dark:bg-[#020617] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl p-2">
-                      {statusFilters.map(s => (
-                        <button key={s} onClick={() => { setActiveStatus(s); setFilterOpen(false); }}
-                          className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold uppercase ${activeStatus === s ? 'bg-blue-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{s}</button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="relative" ref={dateDropdownRef}>
-                  <button onClick={() => setDateFilterOpen(!dateFilterOpen)}
-                    className="flex items-center gap-1.5 px-4 py-2.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-black uppercase whitespace-nowrap">
-                    <Calendar size={13}/>{dateRange === 'All time' ? 'All' : dateRange}
-                  </button>
-                  {dateFilterOpen && (
-                    <div className="absolute z-50 mt-2 w-44 bg-white dark:bg-[#020617] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl p-2">
-                      {dateFilters.map(d => (
-                        <button key={d} onClick={() => { setDateRange(d); setDateFilterOpen(false); }}
-                          className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold uppercase ${dateRange === d ? 'bg-blue-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{d}</button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <button onClick={handleManualRefresh} disabled={loading || refreshing}
-                  className="p-2.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl shrink-0">
-                  <RefreshCw size={15} className={(loading || refreshing) ? 'animate-spin' : ''} />
-                </button>
-              </div>
-
-              <div className="relative group">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={16} />
-                <input type="text" placeholder="Search orders..." value={searchTerm}
-                  onChange={e => { setSearchTerm(e.target.value); setVisibleCount(20); }}
-                  className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-3 pl-10 pr-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all" />
-              </div>
-
-              {loading ? (
-                <div className="py-16 text-center"><Loader2 className="mx-auto animate-spin text-blue-600" size={32} /></div>
-              ) : visibleOrders.length > 0 ? visibleOrders.map((order: any) => {
-                const badge = getOrderStatusBadge(order.status || 'Pending');
-                const Icon  = badge.icon;
-                const isP   = order.provider === 'premium';
+      {/* ── Sticky Mini Header ──────────────────────────────────────────────── */}
+      {!showHeader && (
+        <div className="sticky top-0 z-30 -mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 py-3 bg-[#fcfdfe]/95 dark:bg-[#020617]/95 backdrop-blur-2xl border-b border-slate-200 dark:border-white/5 shadow-sm">
+          <div className="max-w-6xl mx-auto space-y-2">
+            <div className="flex gap-1.5 items-center flex-wrap">
+              {PROVIDERS.map(prov => {
+                const Icon = prov.icon;
                 return (
-                  <div key={order.id} className="bg-white dark:bg-white/5 p-5 rounded-[1.8rem] border border-slate-200 dark:border-white/10 shadow-sm">
-                    <div className="flex justify-between items-start mb-3">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-black text-blue-600 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20">#{order.orderId}</span>
-                        <span className={`text-xs font-black px-2.5 py-1 rounded-lg border flex items-center gap-1 ${isP ? 'bg-violet-500/10 text-violet-600 border-violet-500/20' : 'bg-blue-500/10 text-blue-600 border-blue-500/20'}`}>
-                          {isP ? <Shield size={10}/> : <Globe size={10}/>}{isP ? 'Premium' : 'Default'}
-                        </span>
-                        <span className={`${badge.color} border text-xs font-black px-2.5 py-1 rounded-lg flex items-center gap-1`}>
-                          <Icon size={11}/>{badge.text}
-                        </span>
-                      </div>
-                      <button onClick={() => copyToClipboard(order.orderId)} className="p-2 text-slate-400 hover:text-blue-600 shrink-0">
-                        <Copy size={15} />
-                      </button>
-                    </div>
-                    <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-2 leading-snug">{order.serviceName}</h4>
-                    {order.link && (
-                      <a href={order.link} target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 mb-3 truncate">
-                        <Link2 size={11}/>{order.link.substring(0, 40)}...
-                      </a>
-                    )}
-                    <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-white/5">
-                      <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Quantity</p><p className="text-base font-black text-slate-900 dark:text-white">{order.quantity?.toLocaleString()}</p></div>
-                      <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Charge</p><p className="text-base font-black text-blue-600">LKR {parseFloat(order.charge||0).toFixed(2)}</p></div>
-                      <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Date</p><p className="text-xs font-semibold text-slate-500">{order.date ? formatDate(order.date) : '—'}</p></div>
-                      <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Remains</p><p className="text-sm font-bold text-slate-700 dark:text-slate-200">{order.remains?.toLocaleString()||'0'}</p></div>
-                    </div>
-                  </div>
+                  <button
+                    key={prov.key}
+                    onClick={() => handleProviderSwitch(prov.key)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-black uppercase tracking-widest transition-all ${
+                      activeProvider === prov.key ? prov.activeClass : prov.inactiveClass
+                    }`}
+                  >
+                    <Icon size={11} />{prov.label}
+                  </button>
                 );
-              }) : (
-                <div className="py-16 text-center bg-white dark:bg-white/5 rounded-[2rem] border border-slate-200 dark:border-white/10">
-                  <AlertCircle size={32} className="mx-auto text-slate-400 mb-3" />
-                  <p className="text-sm font-black uppercase text-slate-400">No orders found</p>
-                  <button onClick={() => setActiveView('new')} className="mt-4 px-5 py-3 bg-blue-600 text-white rounded-xl text-sm font-black uppercase inline-flex items-center gap-2">
-                    <PlusCircle size={14}/>Place Order
-                  </button>
-                </div>
-              )}
-              {!loading && filteredOrders.length > visibleCount && (
-                <button onClick={handleLoadMore} className="w-full py-4 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl font-black text-sm text-slate-900 dark:text-white flex items-center justify-center gap-2">
-                  Load More <ArrowRight size={14}/>
+              })}
+              {activeCategory !== 'All' && (
+                <button
+                  onClick={() => { setActiveCategory('All'); setVisibleCount(25); }}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black bg-slate-100 dark:bg-white/10 text-slate-500 border border-slate-200 dark:border-white/10 ml-1 max-w-[140px]"
+                >
+                  <span className="shrink-0"><PlatformIcon platform={detectPlatform(activeCategory)} size={10} /></span>
+                  <span className="ml-1 truncate">{activeCategory}</span>
+                  <span className="shrink-0"><X size={10} /></span>
                 </button>
               )}
+              <button
+                onClick={() => navigate('/dashboard/favourites')}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 text-rose-500 text-xs font-black transition-all ml-auto"
+              >
+                <Heart size={11} className="fill-rose-500" />
+                {favCount > 0 && <span>{favCount}</span>}
+              </button>
             </div>
-
-            {/* Desktop load more */}
-            {!loading && filteredOrders.length > visibleCount && (
-              <div className="hidden md:flex flex-col items-center gap-6 mt-12 mb-10">
-                <div className="h-1.5 w-32 bg-slate-200 dark:bg-white/5 rounded-full overflow-hidden">
-                  <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${(visibleCount/filteredOrders.length)*100}%` }} />
-                </div>
-                <p className="text-xs text-slate-400 font-medium">Showing {Math.min(visibleCount, filteredOrders.length)} of {filteredOrders.length}</p>
-                <button onClick={handleLoadMore}
-                  className="group flex items-center gap-3 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 px-8 py-4 rounded-2xl font-black text-sm text-slate-900 dark:text-white hover:border-blue-500 hover:text-blue-500 transition-all shadow-xl active:scale-95">
-                  Load More Orders <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform"/>
-                </button>
+            <div className="flex gap-2">
+              <div className="flex-1 relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                <input
+                  type="text"
+                  placeholder="Search services..."
+                  value={searchTerm}
+                  onChange={e => { setSearchTerm(e.target.value); setVisibleCount(25); }}
+                  className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pl-9 pr-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all"
+                />
               </div>
-            )}
-          </>
-
-        ) : (
-          /* ──────────────── NEW ORDER FORM ──────────────── */
-          <div className="max-w-3xl mx-auto">
-
-            {/* Success banner */}
-            {orderSuccess && (
-              <div className="mb-6 p-5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-emerald-500/20 rounded-full flex items-center justify-center shrink-0">
-                    <CheckCircle size={20} className="text-emerald-500" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-black text-emerald-600">Order Placed Successfully!</p>
-                    <p className="text-xs font-semibold text-emerald-600/70 mt-0.5">Order ID: #{orderSuccess.order} · Charged: LKR {orderSuccess.price}</p>
-                  </div>
-                </div>
-                <button onClick={() => { setActiveView('orders'); setOrderSuccess(null); }}
-                  className="px-4 py-2 bg-emerald-500/20 rounded-xl text-xs font-black uppercase text-emerald-600 whitespace-nowrap">
-                  View Orders
-                </button>
-              </div>
-            )}
-
-            {/* Error banner */}
-            {orderError && (
-              <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-3">
-                <XCircle size={18} className="text-red-500 shrink-0" />
-                <p className="text-sm font-semibold text-red-500">{orderError}</p>
-              </div>
-            )}
-
-            {/* Insufficient balance warning */}
-            {insufficientBalance && serviceDetails && quantity && !orderError && (
-              <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center gap-3">
-                <AlertCircle size={18} className="text-amber-500 shrink-0" />
-                <p className="text-sm font-semibold text-amber-600">
-                  Insufficient funds — you need LKR {getPriceLkr(activeProvider, parseInt(quantity)||0, serviceDetails.rate).toFixed(2)} but have LKR {userBalance.total_balance}
-                </p>
-              </div>
-            )}
-
-            <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm">
-
-              {/* Form header */}
-              <div className="p-6 md:p-8 border-b border-slate-200 dark:border-white/5">
-                <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tighter flex items-center gap-3">
-                  <ShoppingCart size={24} className={p.accentText} />
-                  Deploy New Order
-                </h2>
-                <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mt-1">
-                  Fill the form below to start your mission
-                </p>
-
-                {/* Provider toggle */}
-                <div className="mt-4 flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-black uppercase tracking-widest text-slate-400 mr-1">Provider:</span>
-                  {(Object.keys(PROVIDERS) as ProviderKey[]).map(key => {
-                    const Icon = PROVIDERS[key].icon;
-                    return (
-                      <button key={key} type="button" onClick={() => handleProviderSwitch(key)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-black uppercase tracking-widest transition-all active:scale-95 ${
-                          activeProvider === key ? PROVIDERS[key].activeClass : PROVIDERS[key].inactiveClass
-                        }`}>
-                        <Icon size={14}/>{PROVIDERS[key].label}
-                        {activeProvider === key && <span className="w-1.5 h-1.5 rounded-full bg-white/70 ml-0.5"/>}
-                      </button>
-                    );
-                  })}
-                  {activeProvider === 'premium' && (
-                    <span className="text-xs font-black text-violet-600 bg-violet-500/10 border border-violet-500/20 px-2.5 py-1 rounded-lg">
-                      Non-drop · Guaranteed
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <form onSubmit={placeOrder} className="p-6 md:p-8 space-y-6">
-
-                {/* ── Service selection ── */}
-                <div>
-                  <FieldLabel icon={Hash} required badge={p.label}>Select Service</FieldLabel>
-                  <div className="relative">
-                    <button type="button" onClick={() => setShowServiceDropdown(!showServiceDropdown)} disabled={navigationLoading}
-                      className={`w-full bg-white dark:bg-white/5 border rounded-2xl p-4 text-left flex justify-between items-center transition-all disabled:opacity-70 hover:shadow-md ${
-                        activeProvider === 'premium' ? 'border-slate-200 dark:border-white/10 hover:border-violet-400' : 'border-slate-200 dark:border-white/10 hover:border-blue-500'
-                      }`}>
-                      <div className="flex-1 min-w-0">
-                        {navigationLoading ? (
-                          <div className="flex items-center gap-3">
-                            <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin shrink-0"/>
-                            <p className="text-sm font-semibold text-slate-400">Loading service details...</p>
-                          </div>
-                        ) : serviceDetails ? (
-                          <div>
-                            <p className="font-black text-slate-900 dark:text-white text-sm leading-snug">{serviceDetails.name}</p>
-                            <p className="text-xs font-semibold text-slate-400 mt-1">
-                              ID: {serviceDetails.service} &nbsp;·&nbsp; Min: {Number(serviceDetails.min).toLocaleString()} &nbsp;·&nbsp; Max: {Number(serviceDetails.max).toLocaleString()}
-                            </p>
-                            <span className={`text-sm font-black mt-1 inline-block ${p.accentText}`}>
-                              LKR {getRateLkr(activeProvider, serviceDetails.rate).toFixed(2)} / 1,000
-                            </span>
-                          </div>
-                        ) : (
-                          <p className="text-sm text-slate-400 font-medium">Choose a service to deploy</p>
-                        )}
-                      </div>
-                      {!navigationLoading && (
-                        <ChevronUp size={18} className={`shrink-0 ml-3 transition-transform ${showServiceDropdown ? '' : 'rotate-180'} text-slate-400`}/>
-                      )}
-                    </button>
-
-                    {showServiceDropdown && !navigationLoading && (
-                      <div className="absolute z-50 mt-2 w-full bg-white dark:bg-[#020617] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-3 max-h-96 overflow-y-auto">
-                        <div className="mb-3 relative">
-                          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
-                          <input type="text" placeholder={`Search ${p.label} services...`} value={serviceSearch}
-                            onChange={e => setServiceSearch(e.target.value)}
-                            className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pl-9 pr-4 text-sm font-medium focus:border-blue-600 outline-none"
-                            autoFocus/>
-                        </div>
-                        <div className="space-y-0.5 max-h-72 overflow-y-auto">
-                          {loadingServices ? (
-                            <div className="py-8 text-center"><Loader2 size={24} className="mx-auto animate-spin text-blue-600"/></div>
-                          ) : filteredServices.length > 0 ? (
-                            <>
-                              {filteredServices.slice(0, visibleCount).map(svc => (
-                                <button key={svc.service} type="button"
-                                  onClick={() => { setSelectedService(svc.name); setSelectedServiceId(svc.service.toString()); setServiceSearch(''); setShowServiceDropdown(false); setVisibleCount(20); }}
-                                  className="w-full text-left px-3 py-3 rounded-xl hover:bg-blue-600/10 transition-all">
-                                  <p className="font-bold text-slate-900 dark:text-white text-sm leading-snug">{svc.name}</p>
-                                  <div className="flex items-center gap-3 mt-1 flex-wrap">
-                                    <span className={`text-xs font-black px-1.5 py-0.5 rounded ${activeProvider === 'premium' ? 'bg-violet-500/10 text-violet-600' : 'bg-blue-500/10 text-blue-600'}`}>
-                                      ID: {svc.service}
-                                    </span>
-                                    <span className={`text-xs font-black ${p.accentText}`}>
-                                      LKR {getRateLkr(activeProvider, svc.rate).toFixed(2)}/1k
-                                    </span>
-                                    <span className="text-xs font-semibold text-slate-400 whitespace-nowrap">
-                                      {Number(svc.min).toLocaleString()} – {Number(svc.max).toLocaleString()}
-                                    </span>
-                                  </div>
-                                </button>
-                              ))}
-                              {filteredServices.length > visibleCount && (
-                                <button onClick={() => setVisibleCount(v => v + 20)}
-                                  className="w-full mt-2 py-2.5 bg-slate-100 dark:bg-white/5 rounded-xl text-xs font-black uppercase text-blue-600 hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center gap-2 border border-slate-200 dark:border-white/10">
-                                  Load More <ArrowRight size={12}/>
-                                </button>
-                              )}
-                              <div className="text-xs font-semibold text-slate-400 text-center pt-2">
-                                Showing {Math.min(visibleCount, filteredServices.length)} of {filteredServices.length}
-                              </div>
-                            </>
-                          ) : (
-                            <p className="py-6 text-center text-sm font-semibold text-slate-500">No services found</p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* ── Link ── */}
-                <div>
-                  <FieldLabel icon={Link2} required>Link / Username</FieldLabel>
-                  <input type="text" value={link} onChange={e => setLink(e.target.value)}
-                    placeholder="Enter profile URL or username"
-                    className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all placeholder:text-slate-400" required/>
-                </div>
-
-                {/* ── Quantity ── */}
-                <div>
-                  <FieldLabel icon={DollarSign} required>Quantity</FieldLabel>
-                  <input type="number" value={quantity} onChange={e => setQuantity(e.target.value)}
-                    placeholder={serviceDetails ? `Min: ${Number(serviceDetails.min).toLocaleString()} — Max: ${Number(serviceDetails.max).toLocaleString()}` : 'Enter quantity'}
-                    min={serviceDetails?.min || 10} max={serviceDetails?.max || 1000000}
-                    className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all placeholder:text-slate-400" required/>
-
-                  {serviceDetails && quantity && (
-                    <div className={`mt-3 p-4 rounded-2xl border ${p.accentBg} ${p.accentBorder}`}>
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs font-black uppercase tracking-widest text-slate-500">Total Price</span>
-                        <span className={`text-2xl font-black ${p.accentText}`}>
-                          LKR {getPriceLkr(activeProvider, parseInt(quantity)||0, serviceDetails.rate).toFixed(2)}
-                        </span>
-                      </div>
-                      {activeProvider === 'premium' && (
-                        <p className="text-xs text-violet-400/70 mt-1 text-right font-medium">Rate includes quality premium</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* ── Custom comments ── */}
-                <div>
-                  <FieldLabel>Custom Comments (Optional)</FieldLabel>
-                  <textarea value={customComments} onChange={e => setCustomComments(e.target.value)}
-                    placeholder="Enter custom comments" rows={3}
-                    className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all resize-none placeholder:text-slate-400"/>
-                </div>
-
-                {/* ── Usernames ── */}
-                <div>
-                  <FieldLabel>Usernames (Optional)</FieldLabel>
-                  <textarea value={usernames} onChange={e => setUsernames(e.target.value)}
-                    placeholder="Enter usernames (one per line)" rows={3}
-                    className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all resize-none placeholder:text-slate-400"/>
-                </div>
-
-                {/* ── Balance ── */}
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-white/10 flex items-center justify-between gap-4">
-                  <span className="text-sm font-black uppercase tracking-widest text-slate-500 flex items-center gap-2">
-                    <Wallet size={15}/>Your Balance
-                  </span>
-                  <div className="text-right">
-                    <p className="text-lg font-black text-slate-900 dark:text-white">LKR {userBalance.total_balance}</p>
-                    <p className="text-xs font-semibold text-slate-400">≈ ${convertLkrToUsd(parseFloat(userBalance.total_balance), usdRate).toFixed(2)} USD</p>
-                  </div>
-                </div>
-
-                {/* ── Submit ── */}
-                <div className="flex flex-col md:flex-row gap-3 pt-2">
-                  <button type="submit"
-                    disabled={orderLoading || !selectedServiceId || !link || !quantity || !currentUser || insufficientBalance}
-                    className={`flex-1 text-white p-4 rounded-2xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${p.accentButton}`}>
-                    {orderLoading
-                      ? <><Loader2 size={17} className="animate-spin"/>Processing...</>
-                      : insufficientBalance
-                      ? <><AlertCircle size={17}/>Insufficient Funds</>
-                      : <><Send size={17}/>Place Order</>}
-                  </button>
-                  <button type="button" onClick={() => setActiveView('orders')}
-                    className="px-6 py-4 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl font-black text-sm uppercase tracking-widest text-slate-700 dark:text-slate-300 hover:border-slate-400 transition-all">
-                    Cancel
-                  </button>
-                </div>
-              </form>
+              <CategoryDropdown />
+              <button
+                onClick={handleWhatsAppBoost}
+                className="flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 transition-all whitespace-nowrap"
+              >
+                <MessageCircle size={14} />
+                <span className="hidden sm:inline">WA Boost</span>
+              </button>
             </div>
           </div>
-        )}
+        </div>
+      )}
+
+      {/* ── Services Grid ───────────────────────────────────────────────────── */}
+      <div className="mt-3 pt-1">
+        {/* Desktop table */}
+        <div className="hidden md:block bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02]">
+                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-24">ID</th>
+                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400">Service Details</th>
+                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-40">Rate / 1k</th>
+                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-56">Min – Max</th>
+                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 text-center w-28">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="py-24 text-center">
+                    <Loader2 className={`mx-auto animate-spin mb-4 ${p.accentText}`} size={32} />
+                    <p className="text-xs font-black uppercase text-slate-400 tracking-[0.3em]">
+                      {isPremium ? 'Loading Premium Services...' : 'Loading Services...'}
+                    </p>
+                  </td>
+                </tr>
+              ) : visibleServices.length > 0 ? (
+                visibleServices.map((service: any) => (
+                  <tr
+                    key={service.service}
+                    className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-all group cursor-default"
+                  >
+                    <td className={`px-8 py-5 font-black text-sm ${p.accentText}`}>#{service.service}</td>
+                    <td className="px-8 py-5">
+                      <div className="flex gap-1.5 mb-2 flex-wrap">
+                        {isPremium && (
+                          <span className="bg-violet-500/10 text-violet-600 border border-violet-500/20 text-[10px] font-black px-2 py-0.5 rounded-md">
+                            PREMIUM
+                          </span>
+                        )}
+                        {getStatusBadges(service.name).map((b, idx) => (
+                          <span key={idx} className={`${b.color} border text-[10px] font-black px-2 py-0.5 rounded-md`}>
+                            {b.text}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="font-semibold text-slate-900 dark:text-white text-sm leading-snug group-hover:text-blue-500 transition-colors">
+                        {service.name}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-1.5">
+                        {/* Inline platform icon next to category */}
+                        <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
+                          (PLATFORM_COLORS[detectPlatform(service.category)] ?? PLATFORM_COLORS['Other']).bg
+                        }`}>
+                          <PlatformIcon
+                            platform={detectPlatform(service.category)}
+                            size={10}
+                            className="text-white"
+                          />
+                        </div>
+                        <p className="text-xs font-medium text-slate-400">{service.category}</p>
+                      </div>
+                    </td>
+                    <td className="px-8 py-5">
+                      <div className={`font-black text-base ${p.accentText}`}>
+                        {getDisplayRate(activeProvider, service.rate)}
+                      </div>
+                      <p className="text-xs text-slate-400 font-medium mt-0.5">per 1,000</p>
+                    </td>
+                    <td className="px-8 py-5">
+                      <div className="flex items-center gap-1.5 flex-nowrap">
+                        <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 whitespace-nowrap">
+                          {Number(service.min).toLocaleString()}
+                        </span>
+                        <ChevronRight size={12} className="text-slate-300 dark:text-slate-600 shrink-0" />
+                        <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 whitespace-nowrap">
+                          {Number(service.max).toLocaleString()}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-8 py-5">
+                      <div className="flex items-center justify-center gap-2">
+                        <HeartButton service={service} />
+                        <button
+                          onClick={() => handleAddToOrder(service)}
+                          className={`text-white p-2.5 rounded-xl hover:scale-110 active:scale-95 transition-all shadow-lg ${p.accentBtn}`}
+                        >
+                          <PlusCircle size={18} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} className="py-20 text-center">
+                    <p className="text-sm font-black text-slate-400 uppercase tracking-widest">No services found</p>
+                    {searchTerm && (
+                      <button onClick={() => setSearchTerm('')} className="mt-3 text-xs font-bold text-blue-500 hover:underline">
+                        Clear search
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile cards */}
+        <div className="md:hidden space-y-3">
+          {loading ? (
+            <div className="py-16 text-center">
+              <Loader2 className={`mx-auto animate-spin ${p.accentText}`} size={28} />
+              <p className="text-xs font-black uppercase text-slate-400 mt-3 tracking-widest">Loading...</p>
+            </div>
+          ) : visibleServices.length > 0 ? (
+            visibleServices.map((service: any) => (
+              <div
+                key={service.service}
+                className="bg-white dark:bg-white/5 p-4 rounded-2xl border border-slate-200 dark:border-white/10 shadow-sm"
+              >
+                <div className="flex justify-between items-start gap-3 mb-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${
+                        isPremium
+                          ? 'text-violet-600 bg-violet-500/10 border-violet-500/20'
+                          : 'text-blue-600 bg-blue-500/10 border-blue-500/20'
+                      }`}>
+                        #{service.service}
+                      </span>
+                      {isPremium && (
+                        <span className="bg-violet-500/10 text-violet-600 border border-violet-500/20 text-[10px] font-black px-2 py-0.5 rounded-md">
+                          PREMIUM
+                        </span>
+                      )}
+                      {getStatusBadges(service.name).map((b, idx) => (
+                        <span key={idx} className={`${b.color} border text-[10px] font-black px-2 py-0.5 rounded-md`}>
+                          {b.text}
+                        </span>
+                      ))}
+                    </div>
+                    <h4 className="font-semibold text-slate-900 dark:text-white text-sm leading-snug break-words">
+                      {service.name}
+                    </h4>
+                    {/* Category with platform icon */}
+                    <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                      <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
+                        (PLATFORM_COLORS[detectPlatform(service.category)] ?? PLATFORM_COLORS['Other']).bg
+                      }`}>
+                        <PlatformIcon
+                          platform={detectPlatform(service.category)}
+                          size={10}
+                          className="text-white"
+                        />
+                      </div>
+                      <p className="text-xs text-slate-400 font-medium truncate">{service.category}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <HeartButton service={service} />
+                    <button
+                      onClick={() => handleAddToOrder(service)}
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg ${p.accentBtn}`}
+                    >
+                      <PlusCircle size={20} />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-white/5">
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Rate / 1k</p>
+                    <p className={`text-base font-black tracking-tight ${p.accentText}`}>
+                      {getDisplayRate(activeProvider, service.rate)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Min – Max</p>
+                    <p className="text-xs font-bold text-slate-500 whitespace-nowrap">
+                      {Number(service.min).toLocaleString()} – {Number(service.max).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="py-16 text-center bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+              <p className="text-sm font-black text-slate-400 uppercase tracking-widest">No services found</p>
+              {searchTerm && (
+                <button onClick={() => setSearchTerm('')} className="mt-3 text-xs font-bold text-blue-500 hover:underline">
+                  Clear search
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Load more */}
+      {!loading && filteredServices.length > visibleCount && (
+        <div className="flex flex-col items-center gap-4 mt-10 mb-6">
+          <div className="h-1.5 w-32 bg-slate-200 dark:bg-white/5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-500 ${isPremium ? 'bg-violet-600' : 'bg-blue-600'}`}
+              style={{ width: `${(visibleCount / filteredServices.length) * 100}%` }}
+            />
+          </div>
+          <p className="text-xs text-slate-400 font-medium">
+            Showing {Math.min(visibleCount, filteredServices.length)} of {filteredServices.length}
+          </p>
+          <button
+            onClick={handleLoadMore}
+            className="group flex items-center gap-3 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 px-8 py-4 rounded-2xl font-black text-sm text-slate-900 dark:text-white hover:border-blue-500 hover:text-blue-500 transition-all shadow-xl active:scale-95"
+          >
+            Load More Services
+            <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+          </button>
+        </div>
+      )}
+
       {/* Scroll to top */}
-      <button onClick={scrollToTop}
-        className="fixed bottom-24 right-6 w-12 h-12 bg-white dark:bg-slate-900 rounded-full flex items-center justify-center text-blue-600 shadow-2xl border border-slate-200 dark:border-white/10 z-50 md:hidden active:scale-90 transition-transform hover:bg-blue-600 hover:text-white">
-        <ChevronUp size={24}/>
+      <button
+        onClick={scrollToTop}
+        className="fixed bottom-24 right-6 w-12 h-12 bg-white dark:bg-slate-900 rounded-full flex items-center justify-center text-blue-600 shadow-2xl border border-slate-200 dark:border-white/10 z-30 md:hidden active:scale-90 transition-transform hover:bg-blue-600 hover:text-white"
+      >
+        <ChevronUp size={24} />
       </button>
 
-      {/* Error state */}
-      {error && !loading && activeView === 'orders' && currentUser && (
+      {/* Error */}
+      {error && !loading && (
         <div className="py-20 text-center">
           <div className="bg-red-500/10 text-red-500 p-8 rounded-[2rem] border border-red-500/20 max-w-sm mx-auto inline-block">
-            <Zap size={24} className="mx-auto mb-3"/>
+            <Zap size={24} className="mx-auto mb-3" />
             <p className="text-sm font-black uppercase tracking-widest">{error}</p>
-            <button onClick={handleManualRefresh} className="mt-4 px-4 py-2 bg-red-500 text-white rounded-lg text-xs font-black uppercase">Retry</button>
+            <button
+              onClick={reloadCurrent}
+              className="mt-4 px-4 py-2 bg-red-500 text-white rounded-lg text-xs font-black uppercase"
+            >
+              Retry
+            </button>
           </div>
         </div>
       )}
