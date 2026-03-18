@@ -383,7 +383,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
 
   // ── Category dropdown content (shared desktop + mobile) ──────────────────────
   const CategoryDropdownContent = () => (
-    <>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
       {/* Search */}
       <div className="px-4 pb-3 flex-shrink-0">
         <div className="relative">
@@ -432,8 +432,9 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         </span>
       </div>
 
-      {/* Platform groups */}
-      <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-2">
+      {/* Platform groups — this is the ONLY scrollable area */}
+      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 16px 32px' }}
+           className="space-y-2">
         {Object.keys(platformGroups).length === 0 ? (
           <p className="text-center text-sm text-slate-400 py-8 font-medium">No categories found</p>
         ) : Object.entries(platformGroups).map(([platform, cats]) => {
@@ -528,7 +529,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
           );
         })}
       </div>
-    </>
+    </div>
   );
 
   // ── Category Dropdown wrapper ─────────────────────────────────────────────────
@@ -579,7 +580,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               <X size={13} />
             </button>
           </div>
-          <div className="flex flex-col flex-1 overflow-hidden pt-3">
+          <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', paddingTop: 12 }}>
             <CategoryDropdownContent />
           </div>
         </div>
@@ -587,18 +588,30 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
 
       {/* MOBILE full-screen bottom sheet */}
       {catOpen && (
-        <div className="sm:hidden fixed inset-0 z-[200] flex flex-col justify-end">
+        <div
+          className="sm:hidden fixed inset-0 z-[200]"
+          style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}
+        >
           {/* Backdrop */}
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setCatOpen(false)}
           />
-          {/* Sheet */}
-          <div className="relative bg-white dark:bg-[#0f172a] rounded-t-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+          {/* Sheet — explicit height so flex children can grow */}
+          <div
+            className="relative bg-white dark:bg-[#0f172a] rounded-t-3xl shadow-2xl"
+            style={{
+              height: '82vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
               <div className="w-9 h-1 bg-slate-300 dark:bg-white/20 rounded-full" />
             </div>
+
             {/* Sheet header */}
             <div className="flex items-center justify-between px-5 py-3 flex-shrink-0">
               <div className="flex items-center gap-3">
@@ -623,10 +636,12 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                 <X size={15} />
               </button>
             </div>
+
             {/* Separator */}
             <div className="border-t border-slate-100 dark:border-white/[0.07] mx-5 mb-3 flex-shrink-0" />
-            {/* Content */}
-            <div className="flex flex-col flex-1 overflow-hidden">
+
+            {/* Scrollable content area — takes all remaining height */}
+            <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               <CategoryDropdownContent />
             </div>
           </div>
