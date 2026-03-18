@@ -542,9 +542,29 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     return () => { clearTimeout(id); document.removeEventListener('mousedown', handler); };
   }, [catOpen]);
 
-  // Dropdown stays open while scrolling — no scroll-to-close
+  // On scroll: directly update panel DOM position without re-rendering (no lag)
+  useEffect(() => {
+    if (!catOpen) return;
+    const update = () => {
+      if (!triggerRef.current || !panelRef.current) return;
+      const r   = triggerRef.current.getBoundingClientRect();
+      const vw  = window.innerWidth;
+      const mob = vw < 640;
+      const w   = mob ? vw - 24 : 300;
+      const l   = mob ? 12 : Math.max(0, Math.min(r.left, vw - w - 8));
+      panelRef.current.style.top   = `${r.bottom + 6}px`;
+      panelRef.current.style.left  = `${l}px`;
+      panelRef.current.style.width = `${w}px`;
+    };
+    window.addEventListener('scroll', update, { passive: true, capture: true });
+    window.addEventListener('resize', update, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [catOpen]);
 
-  const panelW  = Math.max(300, window.innerWidth < 640 ? window.innerWidth - 24 : 300);
+  const panelW    = window.innerWidth < 640 ? window.innerWidth - 24 : 300;
   const panelLeft = rect
     ? (window.innerWidth < 640 ? 12 : Math.max(0, Math.min(rect.left, window.innerWidth - panelW - 8)))
     : 0;
