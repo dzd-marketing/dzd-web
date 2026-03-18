@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import ReactDOM from 'react-dom';
 import {
   Search, Loader2, RefreshCw, PlusCircle, Globe, Activity, Zap,
   ArrowRight, ChevronUp, MessageCircle, Shield, Star, X, Heart,
@@ -216,7 +217,6 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   const [openPlatforms, setOpenPlatforms]   = useState<Record<string, boolean>>({});
   const catDropdownRef = useRef<HTMLDivElement>(null);
   const triggerBtnRef  = useRef<HTMLButtonElement>(null);
-  const [dropdownTop, setDropdownTop]       = useState(120);
 
   const topRef = useRef<HTMLDivElement>(null);
   const PAGE_SIZE = 40;
@@ -557,63 +557,117 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     </div>
   );
 
-  // ── JS breakpoint — sm = 640px, same as Tailwind ─────────────────────────────
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 640);
+  // ── Breakpoint tracking ────────────────────────────────────────────────────
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
   useEffect(() => {
-    const handler = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener('resize', handler);
-    return () => window.removeEventListener('resize', handler);
+    const h = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener('resize', h);
+    return () => window.removeEventListener('resize', h);
   }, []);
 
-  // ── CSS variables (injected once into <head>) ─────────────────────────────────
+  // ── Dropdown panel rect (recalculated on open) ───────────────────────────────
+  const [panelRect, setPanelRect] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  const openDropdown = () => {
+    if (triggerBtnRef.current) {
+      const r = triggerBtnRef.current.getBoundingClientRect();
+      setPanelRect({ top: r.bottom + 6, left: r.left, width: r.width });
+    }
+    setCatOpen(true);
+  };
+
+  // ── CSS variables (injected once) ────────────────────────────────────────────
   useEffect(() => {
     const id = 'cat-panel-vars';
     if (document.getElementById(id)) return;
-    const style = document.createElement('style');
-    style.id = id;
-    style.textContent = `
+    const s = document.createElement('style');
+    s.id = id;
+    s.textContent = `
       .cat-panel {
-        --cat-input-bg: #f1f5f9;
-        --cat-border: #e2e8f0;
-        --cat-text: #0f172a;
-        --cat-text-secondary: #475569;
-        --cat-hover: #f1f5f9;
-        --cat-badge-bg: #e2e8f0;
-        --cat-badge-text: #64748b;
-        --cat-divider: #e2e8f0;
-        --cat-muted: #94a3b8;
-        --cat-bg: #ffffff;
+        --cat-input-bg:#f1f5f9; --cat-border:#e2e8f0; --cat-text:#0f172a;
+        --cat-text-secondary:#475569; --cat-hover:#f1f5f9; --cat-badge-bg:#e2e8f0;
+        --cat-badge-text:#64748b; --cat-divider:#e2e8f0; --cat-muted:#94a3b8; --cat-bg:#ffffff;
       }
       .dark .cat-panel {
-        --cat-input-bg: rgba(255,255,255,0.06);
-        --cat-border: rgba(255,255,255,0.1);
-        --cat-text: #f1f5f9;
-        --cat-text-secondary: #cbd5e1;
-        --cat-hover: rgba(255,255,255,0.06);
-        --cat-badge-bg: rgba(255,255,255,0.1);
-        --cat-badge-text: #94a3b8;
-        --cat-divider: rgba(255,255,255,0.08);
-        --cat-muted: #64748b;
-        --cat-bg: #0f172a;
+        --cat-input-bg:rgba(255,255,255,0.06); --cat-border:rgba(255,255,255,0.1);
+        --cat-text:#f1f5f9; --cat-text-secondary:#cbd5e1; --cat-hover:rgba(255,255,255,0.06);
+        --cat-badge-bg:rgba(255,255,255,0.1); --cat-badge-text:#94a3b8;
+        --cat-divider:rgba(255,255,255,0.08); --cat-muted:#64748b; --cat-bg:#0f172a;
       }
     `;
-    document.head.appendChild(style);
+    document.head.appendChild(s);
   }, []);
 
-  // ── Category Dropdown wrapper ─────────────────────────────────────────────────
+  // ── Dropdown panel (portalled to body so it escapes all parent overflow) ──────
+  const DropdownPanel = () => {
+    if (!catOpen || !panelRect) return null;
+
+    // On mobile: full-width with 12px margins; on desktop: same width as trigger or 300px min
+    const left   = isMobile ? 12 : panelRect.left;
+    const width  = isMobile ? 'calc(100vw - 24px)' : Math.max(300, panelRect.width);
+    const top    = panelRect.top;
+    const maxH   = `calc(100vh - ${top + 16}px)`;
+
+    const panel = (
+      <div
+        className="cat-panel"
+        style={{
+          position: 'fixed',
+          top, left, width,
+          maxHeight: maxH,
+          background: 'var(--cat-bg)',
+          border: '1px solid var(--cat-border)',
+          borderRadius: 14,
+          boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+          zIndex: 99999,
+          display: 'flex', flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 14px 10px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
+            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
+              {isPremium ? 'Premium' : 'Default'} Categories
+            </span>
+          </div>
+          <button
+            onClick={() => setCatOpen(false)}
+            style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
+          >
+            <X size={13} />
+          </button>
+        </div>
+        <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
+        {/* Scrollable list */}
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <CategoryList />
+        </div>
+      </div>
+    );
+
+    // Backdrop (transparent click-away layer beneath the panel)
+    const backdrop = (
+      <div
+        onClick={() => setCatOpen(false)}
+        style={{ position: 'fixed', inset: 0, zIndex: 99998 }}
+      />
+    );
+
+    return ReactDOM.createPortal(
+      <>{backdrop}{panel}</>,
+      document.body
+    );
+  };
+
+  // ── Category Dropdown trigger ─────────────────────────────────────────────────
   const CategoryDropdown = () => (
     <div ref={catDropdownRef} style={{ position: 'relative' }}>
-
-      {/* ── Trigger button ── */}
+      {/* Trigger button */}
       <button
         ref={triggerBtnRef}
-        onClick={() => {
-          if (!catOpen && triggerBtnRef.current) {
-            const rect = triggerBtnRef.current.getBoundingClientRect();
-            setDropdownTop(rect.bottom + 8);
-          }
-          setCatOpen(!catOpen);
-        }}
+        onClick={() => catOpen ? setCatOpen(false) : openDropdown()}
         className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm hover:shadow-md active:scale-95 h-[52px] ${
           activeCategory !== 'All'
             ? isPremium ? 'bg-violet-600 text-white border-violet-600' : 'bg-blue-600 text-white border-blue-600'
@@ -632,101 +686,8 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         </span>
         <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: catOpen ? 'rotate(180deg)' : 'rotate(0deg)', flexShrink: 0 }} />
       </button>
-
-      {/* ══ DESKTOP popover — only renders when NOT mobile ══ */}
-      {catOpen && !isMobile && (
-        <div
-          className="cat-panel"
-          style={{
-            position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-            width: 300, height: 520,
-            background: 'var(--cat-bg)',
-            border: '1px solid var(--cat-border)',
-            borderRadius: 16,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
-            zIndex: 9999,
-            display: 'flex', flexDirection: 'column',
-            overflow: 'hidden',
-          }}
-        >
-          {/* Header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 10px', flexShrink: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
-              <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
-                {isPremium ? 'Premium' : 'Default'} Categories
-              </span>
-            </div>
-            <button
-              onClick={() => setCatOpen(false)}
-              style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
-            >
-              <X size={13} />
-            </button>
-          </div>
-          {/* Scrollable content */}
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <CategoryList />
-          </div>
-        </div>
-      )}
-
-      {/* ══ MOBILE dropdown — opens below button, full width, same style as desktop ══ */}
-      {catOpen && isMobile && (
-        <div
-          className="cat-panel"
-          style={{
-            position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
-            zIndex: 9999,
-          }}
-          onClick={() => setCatOpen(false)}
-        >
-          {/* Invisible backdrop to catch outside clicks */}
-          <div style={{ position: 'absolute', inset: 0 }} />
-
-          {/* The actual dropdown panel — positioned below trigger */}
-          <div
-            className="cat-panel"
-            style={{
-              position: 'absolute',
-              top: dropdownTop,
-              left: 12,
-              right: 12,
-              maxHeight: `calc(100vh - ${dropdownTop + 16}px)`,
-              background: 'var(--cat-bg)',
-              border: '1px solid var(--cat-border)',
-              borderRadius: 16,
-              boxShadow: '0 8px 40px rgba(0,0,0,0.18)',
-              display: 'flex', flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 10px', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
-                <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
-                  {isPremium ? 'Premium' : 'Default'} Categories
-                </span>
-              </div>
-              <button
-                onClick={() => setCatOpen(false)}
-                style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
-              >
-                <X size={13} />
-              </button>
-            </div>
-            {/* Divider */}
-            <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
-            {/* Content */}
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-              <CategoryList />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Panel is portalled — rendered outside this DOM subtree */}
+      <DropdownPanel />
     </div>
   );
 
