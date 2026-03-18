@@ -7,35 +7,17 @@ import { getUserOrders } from './firebase';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
-// ─────────────────────────────────────────────
-// Single source of truth for profit margin.
-// Change only this if margin changes.
-// ─────────────────────────────────────────────
-const PROFIT_MULTIPLIER = 1.65;
-
 export default function DashboardHomeView({ user, setActiveTab }: any) {
   const navigate = useNavigate();
 
-  const handleNavigation = (path: string) => {
-    navigate(path);
-  };
+  const handleNavigation = (path: string) => { navigate(path); };
 
   const [userBalance, setUserBalance] = useState("0.00");
-  const [orderStats, setOrderStats] = useState({
-    total: 0,
-    active: 0,
-    completed: 0,
-    recentCount: 0
-  });
+  const [orderStats, setOrderStats] = useState({ total: 0, active: 0, completed: 0, recentCount: 0 });
   const [ticketCount, setTicketCount] = useState(0);
   const [recentOrders, setRecentOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState({
-    balance: false,
-    orders: false,
-    tickets: false
-  });
+  const [loading, setLoading] = useState({ balance: false, orders: false, tickets: false });
 
-  // Fetch balance from API
   const fetchBalance = async (uid: string) => {
     setLoading(prev => ({ ...prev, balance: true }));
     try {
@@ -53,7 +35,6 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
     setLoading(prev => ({ ...prev, orders: true }));
     try {
       const userOrders = await getUserOrders(uid);
-
       const sortedOrders = userOrders.sort((a: any, b: any) => {
         const dateA = a.date ? new Date(a.date).getTime() : 0;
         const dateB = b.date ? new Date(b.date).getTime() : 0;
@@ -66,24 +47,13 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
 
       sortedOrders.forEach((order: any) => {
         const status = order.status?.toLowerCase() || '';
-        if (status.includes('completed') || status.includes('success')) {
-          completedCount++;
-        } else if (status.includes('pending') || status.includes('processing') || status.includes('progress')) {
-          activeCount++;
-        }
+        if (status.includes('completed') || status.includes('success')) completedCount++;
+        else if (status.includes('pending') || status.includes('processing') || status.includes('progress')) activeCount++;
       });
 
       const recent = sortedOrders.slice(0, 5);
-
-      setOrderStats({
-        total: totalCount,
-        active: activeCount,
-        completed: completedCount,
-        recentCount: recent.length
-      });
-
+      setOrderStats({ total: totalCount, active: activeCount, completed: completedCount, recentCount: recent.length });
       setRecentOrders(recent);
-      console.log("Dashboard orders loaded:", totalCount, "orders");
     } catch (error) {
       console.error("Error fetching orders:", error);
     } finally {
@@ -91,20 +61,11 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
     }
   };
 
-  // Fetch tickets from localStorage
   const fetchTickets = (uid: string) => {
     try {
       const savedTickets = localStorage.getItem(`supportTickets_${uid}`);
-      if (savedTickets) {
-        const tickets = JSON.parse(savedTickets);
-        setTicketCount(tickets.length);
-      } else {
-        setTicketCount(0);
-      }
-    } catch (error) {
-      console.error("Error fetching tickets:", error);
-      setTicketCount(0);
-    }
+      setTicketCount(savedTickets ? JSON.parse(savedTickets).length : 0);
+    } catch { setTicketCount(0); }
   };
 
   useEffect(() => {
@@ -112,14 +73,9 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
       fetchBalance(user.uid);
       fetchOrders(user.uid);
       fetchTickets(user.uid);
-
       const balanceInterval = setInterval(() => fetchBalance(user.uid), 30000);
       const ordersInterval  = setInterval(() => fetchOrders(user.uid), 15000);
-
-      return () => {
-        clearInterval(balanceInterval);
-        clearInterval(ordersInterval);
-      };
+      return () => { clearInterval(balanceInterval); clearInterval(ordersInterval); };
     }
   }, [user]);
 
@@ -131,7 +87,6 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
     const diffMins  = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays  = Math.floor(diffMs / 86400000);
-
     if (diffMins  < 60) return `${diffMins}m ago`;
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays  < 7)  return `${diffDays}d ago`;
@@ -152,14 +107,11 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            Dashboard Section
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">Dashboard Section</h1>
           <p className="text-slate-500 font-bold uppercase tracking-widest text-[8px] sm:text-[10px] mt-1">
             User Name: {user?.fullName || user?.displayName || user?.email}
           </p>
         </div>
-
         <button
           onClick={() => handleNavigation('/dashboard/orders')}
           className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 text-white px-6 sm:px-8 py-3 sm:py-4 rounded-2xl font-black shadow-xl shadow-blue-600/20 text-xs sm:text-sm hover:scale-105 active:scale-95 transition-all"
@@ -171,8 +123,6 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-
-        {/* Balance */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-blue-600 shadow-lg">
@@ -182,15 +132,10 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
               {loading.balance ? 'Syncing...' : 'Live Sync'}
             </span>
           </div>
-          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">
-            Available Balance
-          </p>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
-            LKR {userBalance}
-          </h3>
+          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">Available Balance</p>
+          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">LKR {userBalance}</h3>
         </div>
 
-        {/* Order History */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-pink-600 shadow-lg">
@@ -200,39 +145,25 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
               {loading.orders ? <Loader size={10} className="animate-spin" /> : `+${orderStats.recentCount} New`}
             </span>
           </div>
-          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">
-            Order History
-          </p>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
-            {orderStats.total}
-          </h3>
-          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 mt-1">
-            {orderStats.completed} completed • {orderStats.active} active
-          </p>
+          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">Order History</p>
+          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">{orderStats.total}</h3>
+          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 mt-1">{orderStats.completed} completed • {orderStats.active} active</p>
         </div>
 
-        {/* Active Orders */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-green-600 shadow-lg">
               <ListOrderedIcon size={18} className="sm:w-[22px] sm:h-[22px]" />
             </div>
-            <span className="text-[8px] sm:text-[10px] font-black text-green-500 bg-green-500/10 px-2 py-1 rounded-lg uppercase tracking-widest whitespace-nowrap">
-              In Progress
-            </span>
+            <span className="text-[8px] sm:text-[10px] font-black text-green-500 bg-green-500/10 px-2 py-1 rounded-lg uppercase tracking-widest whitespace-nowrap">In Progress</span>
           </div>
-          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">
-            Active Orders
-          </p>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
-            {orderStats.active}
-          </h3>
+          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">Active Orders</p>
+          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">{orderStats.active}</h3>
           <p className="text-[8px] sm:text-[9px] font-bold text-green-500 mt-1">
             {orderStats.total > 0 ? ((orderStats.active / orderStats.total) * 100).toFixed(0) : 0}% of total
           </p>
         </div>
 
-        {/* Tickets */}
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
           <div className="flex justify-between items-start mb-4 sm:mb-6">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-orange-600 shadow-lg">
@@ -242,12 +173,8 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
               {ticketCount === 0 ? 'Clear' : 'Active'}
             </span>
           </div>
-          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">
-            System Tickets
-          </p>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
-            {ticketCount}
-          </h3>
+          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">System Tickets</p>
+          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">{ticketCount}</h3>
           <button
             onClick={() => handleNavigation('/dashboard/tickets')}
             className="text-[8px] sm:text-[9px] font-bold text-orange-500 hover:text-orange-600 mt-1 flex items-center gap-1"
@@ -262,9 +189,7 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
         <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-8 rounded-[2rem] sm:rounded-[3rem] border border-slate-200 dark:border-white/5">
           <div className="flex flex-wrap justify-between items-center gap-3 mb-6 sm:mb-8">
             <div className="flex items-center gap-3">
-              <h3 className="text-base sm:text-xl font-black tracking-tight uppercase tracking-widest text-xs text-slate-400">
-                Recent Orders
-              </h3>
+              <h3 className="text-base sm:text-xl font-black tracking-tight uppercase tracking-widest text-xs text-slate-400">Recent Orders</h3>
               {loading.orders && <Loader size={12} className="animate-spin text-blue-500" />}
             </div>
             <button
@@ -279,11 +204,9 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
             <div className="space-y-3 sm:space-y-4">
               {recentOrders.map((order, i) => {
                 const statusBadge = getStatusColor(order.status);
-
-                // ✅ FIX: provider stores raw cost in order.charge
-                // We apply 65% profit margin to show customer-facing price
-                const rawCharge     = parseFloat(order.charge || 0);
-                const displayCharge = (rawCharge * PROFIT_MULTIPLIER).toFixed(2);
+                // order.charge is already the final customer price (with markup) stored in Firestore
+                // Do NOT apply any multiplier — just display it directly
+                const displayCharge = parseFloat(order.charge || 0).toFixed(2);
 
                 return (
                   <div
@@ -307,12 +230,10 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
                         </div>
                       </div>
                     </div>
-
                     <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 sm:flex-shrink-0">
                       <span className={`text-[8px] sm:text-[9px] font-black uppercase px-2 sm:px-3 py-1 sm:py-1.5 rounded-full ${statusBadge}`}>
                         {order.status || 'Pending'}
                       </span>
-                      {/* ✅ FIXED: shows charge with 65% profit applied */}
                       <span className="font-black text-xs sm:text-sm text-slate-900 dark:text-white whitespace-nowrap">
                         LKR {displayCharge}
                       </span>
@@ -327,9 +248,7 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
                 <History size={24} className="sm:w-8 sm:h-8" />
               </div>
               <p className="text-slate-500 font-black text-xs sm:text-sm uppercase tracking-widest">No Orders Yet</p>
-              <p className="text-slate-400 text-[8px] sm:text-[10px] font-bold mt-1 px-4">
-                Deploy your first mission to get started
-              </p>
+              <p className="text-slate-400 text-[8px] sm:text-[10px] font-bold mt-1 px-4">Deploy your first mission to get started</p>
               <button
                 onClick={() => handleNavigation('/dashboard/orders')}
                 className="mt-4 sm:mt-6 flex items-center gap-2 mx-auto bg-blue-600 text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl font-black text-[10px] sm:text-xs hover:scale-105 transition-all"
