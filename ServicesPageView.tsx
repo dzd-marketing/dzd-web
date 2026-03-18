@@ -399,27 +399,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   // ── Scrollable list inside the dropdown panel ────────────────────────────────
   const CatList = () => (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-      {/* Search */}
-      <div style={{ padding: '10px 12px 8px', flexShrink: 0 }}>
-        <div style={{ position: 'relative' }}>
-          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
-          <input
-            autoFocus
-            type="text"
-            placeholder="Search platforms & categories..."
-            value={catSearch}
-            onChange={e => setCatSearch(e.target.value)}
-            style={{
-              width: '100%', boxSizing: 'border-box',
-              background: 'var(--cat-input-bg)', border: '1.5px solid var(--cat-border)',
-              borderRadius: 10, padding: '8px 10px 8px 32px',
-              fontSize: 13, outline: 'none', color: 'var(--cat-text)',
-            }}
-            onFocus={e => (e.target.style.borderColor = isPremium ? '#7c3aed' : '#2563eb')}
-            onBlur={e => (e.target.style.borderColor = 'var(--cat-border)')}
-          />
-        </div>
-      </div>
+
       {/* All Services */}
       <div style={{ padding: '0 12px 6px', flexShrink: 0 }}>
         <button
@@ -547,11 +527,19 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         <ChevronDown size={14} className={`transition-transform duration-200 shrink-0 ${catOpen ? 'rotate-180' : ''}`} />
       </button>
 
-      {/* Dropdown panel — position:absolute, anchored to wrapper */}
-      {catOpen && (
+      {/* Dropdown panel */}
+      {catOpen && (() => {
+        const mob = window.innerWidth < 640;
+        return (
         <div
-          className="cat-panel absolute right-0 mt-2 w-[300px] bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden"
-          style={{ top: '100%', height: 480 }}
+          className="cat-panel absolute mt-2 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden"
+          style={{
+            top: '100%',
+            height: 480,
+            width: mob ? Math.min(300, window.innerWidth - 24) : 300,
+            right: mob ? 'auto' : 0,
+            left: mob ? 0 : 'auto',
+          }}
         >
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 shrink-0">
@@ -573,7 +561,8 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
             <CatList />
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 
