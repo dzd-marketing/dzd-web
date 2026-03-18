@@ -549,39 +549,57 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     </div>
   ))();
 
-  // ── Breakpoint tracking ────────────────────────────────────────────────────
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
-  useEffect(() => {
-    const h = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener('resize', h);
-    return () => window.removeEventListener('resize', h);
-  }, []);
+  // ── Dropdown positioning — rAF loop directly mutates DOM, no setState lag ──────
+  const [catOpenState, setCatOpenState] = useState(false);
+  const rafRef = useRef<number | null>(null);
 
-  // ── Dropdown panel rect (recalculated on open) ───────────────────────────────
-  const [panelRect, setPanelRect] = useState<{ top: number; left: number; width: number } | null>(null);
+  const applyPosition = () => {
+    if (!triggerBtnRef.current || !panelRef.current) return;
+    const r   = triggerBtnRef.current.getBoundingClientRect();
+    const vw  = window.innerWidth;
+    const vh  = window.innerHeight;
+    const mob = vw < 640;
+    const left  = mob ? 12 : r.left;
+    const width = mob ? vw - 24 : Math.max(300, r.width);
+    const top   = r.bottom + 6;
+    const maxH  = Math.max(200, vh - top - 16);
+    const el = panelRef.current;
+    el.style.top        = `${top}px`;
+    el.style.left       = `${left}px`;
+    el.style.width      = `${width}px`;
+    el.style.maxHeight  = `${maxH}px`;
+    el.style.visibility = 'visible';
+  };
 
-  const calcRect = () => {
-    if (triggerBtnRef.current) {
-      const r = triggerBtnRef.current.getBoundingClientRect();
-      setPanelRect({ top: r.bottom + 6, left: r.left, width: r.width });
+  const startPositionLoop = () => {
+    const loop = () => {
+      applyPosition();
+      rafRef.current = requestAnimationFrame(loop);
+    };
+    rafRef.current = requestAnimationFrame(loop);
+  };
+
+  const stopPositionLoop = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
   };
 
   const openDropdown = () => {
-    calcRect();
     setCatOpen(true);
+    setCatOpenState(true);
   };
 
-  // Recalculate position on scroll/resize so panel stays anchored to button
   useEffect(() => {
-    if (!catOpen) return;
-    const update = () => calcRect();
-    window.addEventListener('scroll', update, { passive: true, capture: true });
-    window.addEventListener('resize', update, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', update, true);
-      window.removeEventListener('resize', update);
-    };
+    if (catOpen) {
+      // Start the rAF loop — runs every frame, always reads fresh getBoundingClientRect
+      startPositionLoop();
+    } else {
+      stopPositionLoop();
+      setCatOpenState(false);
+    }
+    return () => stopPositionLoop();
   }, [catOpen]);
 
   // ── CSS variables (injected once) ────────────────────────────────────────────
@@ -624,23 +642,17 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   }, [catOpen]);
 
   const dropdownPanel = (() => {
-    if (!catOpen || !panelRect) return null;
-
-    const left  = isMobile ? 12 : panelRect.left;
-    const width = isMobile ? 'calc(100vw - 24px)' : Math.max(300, panelRect.width);
-    const top   = panelRect.top;
-    const maxH  = `calc(100vh - ${top + 16}px)`;
+    if (!catOpen) return null;
 
     return ReactDOM.createPortal(
       <div
         ref={panelRef}
         className="cat-panel"
-        // Stop mousedown bubbling so our outside-click handler ignores clicks inside panel
         onMouseDown={e => e.stopPropagation()}
         style={{
           position: 'fixed',
-          top, left, width,
-          maxHeight: maxH,
+          top: 0, left: 0, width: 300,      /* rAF overwrites these every frame */
+          maxHeight: 520,
           background: 'var(--cat-bg)',
           border: '1px solid var(--cat-border)',
           borderRadius: 14,
@@ -648,6 +660,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
           zIndex: 99999,
           display: 'flex', flexDirection: 'column',
           overflow: 'hidden',
+          visibility: catOpenState ? 'visible' : 'hidden', /* hide until first rAF paints */
         }}
       >
         {/* Header */}
