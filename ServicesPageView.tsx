@@ -529,13 +529,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     }
   }, [catOpen]);
 
-  // Close on any scroll (page or inner containers)
-  useEffect(() => {
-    if (!catOpen) return;
-    const close = () => setCatOpen(false);
-    window.addEventListener('scroll', close, { passive: true, capture: true });
-    return () => window.removeEventListener('scroll', close, true);
-  }, [catOpen]);
+  // Dropdown stays open while scrolling — no scroll-to-close
 
   const panelW  = Math.max(300, window.innerWidth < 640 ? window.innerWidth - 24 : 300);
   const panelLeft = rect
@@ -576,6 +570,9 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
           <div
             className="cat-panel"
             onMouseDown={e => e.stopPropagation()}
+            onScroll={e => e.stopPropagation()}
+            onWheel={e => e.stopPropagation()}
+            onTouchMove={e => e.stopPropagation()}
             style={{
               position: 'fixed',
               top: rect.top,
