@@ -215,6 +215,8 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   const [catSearch, setCatSearch]           = useState('');
   const [openPlatforms, setOpenPlatforms]   = useState<Record<string, boolean>>({});
   const catDropdownRef = useRef<HTMLDivElement>(null);
+  const triggerBtnRef  = useRef<HTMLButtonElement>(null);
+  const [dropdownTop, setDropdownTop]       = useState(120);
 
   const topRef = useRef<HTMLDivElement>(null);
   const PAGE_SIZE = 40;
@@ -604,7 +606,14 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
 
       {/* ── Trigger button ── */}
       <button
-        onClick={() => setCatOpen(!catOpen)}
+        ref={triggerBtnRef}
+        onClick={() => {
+          if (!catOpen && triggerBtnRef.current) {
+            const rect = triggerBtnRef.current.getBoundingClientRect();
+            setDropdownTop(rect.bottom + 8);
+          }
+          setCatOpen(!catOpen);
+        }}
         className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm hover:shadow-md active:scale-95 h-[52px] ${
           activeCategory !== 'All'
             ? isPremium ? 'bg-violet-600 text-white border-violet-600' : 'bg-blue-600 text-white border-blue-600'
@@ -662,49 +671,56 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         </div>
       )}
 
-      {/* ══ MOBILE bottom sheet — same clean style as desktop, fullscreen ══ */}
+      {/* ══ MOBILE dropdown — opens below button, full width, same style as desktop ══ */}
       {catOpen && isMobile && (
         <div
           className="cat-panel"
-          style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}
+          style={{
+            position: 'fixed',
+            top: 0, left: 0, right: 0, bottom: 0,
+            zIndex: 9999,
+          }}
+          onClick={() => setCatOpen(false)}
         >
-          {/* Backdrop */}
+          {/* Invisible backdrop to catch outside clicks */}
+          <div style={{ position: 'absolute', inset: 0 }} />
+
+          {/* The actual dropdown panel — positioned below trigger */}
           <div
-            style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.4)' }}
-            onClick={() => setCatOpen(false)}
-          />
-          {/* Sheet — identical inner layout to desktop popover */}
-          <div style={{
-            position: 'relative',
-            height: '88vh',
-            background: 'var(--cat-bg)',
-            borderRadius: '20px 20px 0 0',
-            display: 'flex', flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 -4px 30px rgba(0,0,0,0.15)',
-          }}>
-            {/* Drag handle */}
-            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 10, paddingBottom: 2, flexShrink: 0 }}>
-              <div style={{ width: 32, height: 3, borderRadius: 2, background: 'var(--cat-border)' }} />
-            </div>
-            {/* Header — same as desktop */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 10px', flexShrink: 0 }}>
+            className="cat-panel"
+            style={{
+              position: 'absolute',
+              top: dropdownTop,
+              left: 12,
+              right: 12,
+              maxHeight: `calc(100vh - ${dropdownTop + 16}px)`,
+              background: 'var(--cat-bg)',
+              border: '1px solid var(--cat-border)',
+              borderRadius: 16,
+              boxShadow: '0 8px 40px rgba(0,0,0,0.18)',
+              display: 'flex', flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 10px', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Tag size={14} style={{ color: isPremium ? '#7c3aed' : '#2563eb' }} />
-                <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--cat-text)' }}>
+                <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cat-text)' }}>
                   {isPremium ? 'Premium' : 'Default'} Categories
                 </span>
               </div>
               <button
                 onClick={() => setCatOpen(false)}
-                style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
+                style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--cat-hover)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cat-muted)' }}
               >
-                <X size={14} />
+                <X size={13} />
               </button>
             </div>
             {/* Divider */}
             <div style={{ height: 1, background: 'var(--cat-border)', flexShrink: 0 }} />
-            {/* Content — exact same CategoryList */}
+            {/* Content */}
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <CategoryList />
             </div>
