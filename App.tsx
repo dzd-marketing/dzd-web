@@ -26,7 +26,6 @@ import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
 import HowToUseView from './HowToUse';
-import FavouritesPageView from './Favouritespageview'
 
 
 
@@ -289,8 +288,6 @@ export default function App() {
               <Route path="/maintain" element={<Maintain />} />
               <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
               <Route path="/login" element={<LoginPage onLogin={handleAuth} onClose={() => {}} onSwitchToSignup={openSignup} />} />
-              <Route path="/dashboard/favourites" element={<FavouritesPageView />} />
-
             </Routes>
           </main>
 
