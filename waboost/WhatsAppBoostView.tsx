@@ -10,7 +10,7 @@ import {
   X,
   Target,
   Lock,
-  Rss // Subscription එකට අලුත් Icon එකක්
+  Rss 
 } from 'lucide-react';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
@@ -106,7 +106,7 @@ export default function WhatsAppBoostView({
     setStatus(null);
 
     try {
-      // 1. මුදල් කපා ගැනීම
+
       if (totalCost > 0) {
         const payRes = await fetch(`${cleanBaseUrl}/deduct-balance`, {
           method: "POST",
@@ -120,11 +120,9 @@ export default function WhatsAppBoostView({
         if (!payRes.ok) throw new Error("Payment Failed");
       }
 
-      // 2. සර්වර් එකට සිග්නල් එක හෝ සබ්ස්ක්‍රිප්ෂන් එක යැවීම
       let signalRes;
       
       if (type === 'subscribe') {
-        // Channel JID එක Database එකට ඇඩ් කිරීම
         signalRes = await fetch('/api/send-signal?action=addChannel', {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -265,7 +263,7 @@ export default function WhatsAppBoostView({
                         {type === 'subscribe' ? 'Status' : 'Active Users'}
                     </label>
                     <div className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white flex items-center justify-between h-[52px]">
-                        <span>{type === 'subscribe' ? 'LIFETIME' : (loading.sessions ? "..." : quantity)}</span>
+                        <span>{type === 'subscribe' ? 'ONE MONTH' : (loading.sessions ? "..." : quantity)}</span>
                         <Lock size={12} className="text-slate-500 opacity-50" />
                     </div>
                 </div>
