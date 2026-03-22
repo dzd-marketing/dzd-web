@@ -28,7 +28,7 @@ export default function WhatsAppBoostView({
   const [totalBalance, setTotalBalance] = useState<string>("0.00");
   const [loading, setLoading] = useState({ balance: false, executing: false, sessions: false });
   const [link, setLink] = useState('');
-  const [type, setType] = useState<'follow' | 'react' | 'subscribe'>('follow'); // 'subscribe' ඇඩ් කළා
+  const [type, setType] = useState<'follow' | 'react' | 'subscribe'>('follow');
   const [quantity, setQuantity] = useState<string>("0"); 
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>(["❤️"]);
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
@@ -37,10 +37,12 @@ export default function WhatsAppBoostView({
   const allEmojis = ["❤️", "💙", "💚", "💛", "🤍", "😂", "😃", "😍", "😪", "😒", "😡", "👍", "👎", "👊", "👌", "🙏", "🎉", "✨", "🎀", "🎭", "🌝", "🌚", "🌈", "⚡"];
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
+  // --- 1. Session Count එක ලබා ගැනීම (Fixed Action Query) ---
   const fetchSessionData = useCallback(async () => {
     setLoading(prev => ({ ...prev, sessions: true }));
     try {
-      const response = await fetch('/api/send-signal'); 
+      // action=sessions එකතු කළා එවිට API එකෙන් count එක හරියටම එනවා
+      const response = await fetch('/api/send-signal?action=sessions'); 
       const data = await response.json();
       if (data.success) {
         setQuantity(data.count.toString());
@@ -58,9 +60,9 @@ export default function WhatsAppBoostView({
   if (type === 'follow') {
     totalCost = (currentQty * 35) / 100;
   } else if (type === 'subscribe') {
-    totalCost = 150; // Channel Subscription cost
+    totalCost = 150;
   } else {
-    totalCost = 0; // Reactions full free
+    totalCost = 0;
   }
 
   const refreshBalance = useCallback(async (uid: string) => {
@@ -106,7 +108,6 @@ export default function WhatsAppBoostView({
     setStatus(null);
 
     try {
-
       if (totalCost > 0) {
         const payRes = await fetch(`${cleanBaseUrl}/deduct-balance`, {
           method: "POST",
@@ -129,7 +130,7 @@ export default function WhatsAppBoostView({
           body: JSON.stringify({ channelJid: link.trim() })
         });
       } else {
-        // සාමාන්‍ය Strike Signal එක
+        // --- 2. Signal යැවීම (Fixed: GET වෙනුවට POST කළා body එක වැඩ කිරීමට) ---
         const signalPayload: any = {
             type: type,
             targetJid: link.trim(),
@@ -147,14 +148,14 @@ export default function WhatsAppBoostView({
             appIdCounter++;
         }
 
-        const signalRes = await fetch('/api/send-signal', {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(signalPayload)
-      });
+        signalRes = await fetch('/api/send-signal', {
+          method: "POST", // මෙතන POST විය යුතුමයි
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(signalPayload)
+        });
       }
 
-      if (signalRes.ok) {
+      if (signalRes && signalRes.ok) {
         setStatus({ 
             type: 'success', 
             msg: type === 'subscribe' ? 'CHANNEL REGISTERED SUCCESSFULLY' : 'STRIKE INITIATED SUCCESSFULLY' 
@@ -196,7 +197,6 @@ export default function WhatsAppBoostView({
           </div>
 
           <div className="p-6 space-y-5">
-            {/* --- Navigation Tabs --- */}
             <div className="grid grid-cols-3 gap-2">
               <button onClick={() => setType('follow')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'follow' ? 'border-blue-500 bg-blue-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
                 <UserPlus className={`${type === 'follow' ? 'text-blue-500' : ''}`} size={18} />
@@ -215,7 +215,6 @@ export default function WhatsAppBoostView({
               </button>
             </div>
 
-            {/* --- Input Field --- */}
             <div className="space-y-1.5">
               <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
                 {type === 'subscribe' ? 'Channel JID' : 'Channel Link'}
@@ -232,7 +231,6 @@ export default function WhatsAppBoostView({
               )}
             </div>
 
-            {/* --- Emoji Mix for Reactions --- */}
             {type === 'react' && (
               <div className="space-y-3 animate-in slide-in-from-top-2 duration-300">
                 <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Reaction Mix (Max 10)</label>
@@ -256,7 +254,6 @@ export default function WhatsAppBoostView({
               </div>
             )}
 
-            {/* --- Info Grid --- */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
@@ -277,7 +274,6 @@ export default function WhatsAppBoostView({
                 </div>
             </div>
 
-            {/* --- Execute Button --- */}
             <button
               onClick={handleExecute}
               disabled={loading.executing || !link || (type === 'react' && selectedEmojis.length === 0) || (type !== 'subscribe' && quantity === "0")}
@@ -298,7 +294,6 @@ export default function WhatsAppBoostView({
               )}
             </button>
 
-            {/* --- Status Alert --- */}
             {status && (
               <div className={`flex items-center gap-3 p-4 rounded-2xl border text-[9px] font-black uppercase tracking-tight animate-in zoom-in ${status.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : 'bg-red-500/10 border-red-500/20 text-red-500'}`}>
                 {status.type === 'success' ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
