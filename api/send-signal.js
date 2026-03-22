@@ -27,6 +27,8 @@ export default async function handler(req, res) {
 
     if (req.method === 'OPTIONS') return res.status(200).end();
 
+
+
     try {
         if (mongoose.connection.readyState !== 1) {
             await mongoose.connect(MONGO_URI);
@@ -35,13 +37,15 @@ export default async function handler(req, res) {
         const { action, jid } = req.query;
         // --- 1. GET Request 
         if (req.method === 'GET') {
-            // (A)
+            // (A) Session Count එක ගැනීම
             if (action === 'sessions') {
-                const sessionCount = await mongoose.connection.db.collection('sessions').countDocuments();
+                // සෘජුවම MongoDB collection එකට access කරනවා
+                const db = mongoose.connection.db;
+                const sessionCount = await db.collection('sessions').countDocuments();
                 return res.status(200).json({ success: true, count: sessionCount });
             }
             
-            // (B) 
+            // (B) Channel List එක ගැනීම
             if (action === 'channels') {
                 const channels = await ChannelReact.find({}).sort({ addedAt: -1 });
                 return res.status(200).json({ success: true, channels });
