@@ -9,8 +9,8 @@ import {
   SmilePlus,
   X,
   Target,
-  ChevronDown,
-  Lock
+  Lock,
+  Rss // Subscription එකට අලුත් Icon එකක්
 } from 'lucide-react';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
@@ -28,8 +28,8 @@ export default function WhatsAppBoostView({
   const [totalBalance, setTotalBalance] = useState<string>("0.00");
   const [loading, setLoading] = useState({ balance: false, executing: false, sessions: false });
   const [link, setLink] = useState('');
-  const [type, setType] = useState<'follow' | 'react'>('follow');
-  const [quantity, setQuantity] = useState<string>("0"); // Auto-set from API
+  const [type, setType] = useState<'follow' | 'react' | 'subscribe'>('follow'); // 'subscribe' ඇඩ් කළා
+  const [quantity, setQuantity] = useState<string>("0"); 
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>(["❤️"]);
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
@@ -37,11 +37,9 @@ export default function WhatsAppBoostView({
   const allEmojis = ["❤️", "💙", "💚", "💛", "🤍", "😂", "😃", "😍", "😪", "😒", "😡", "👍", "👎", "👊", "👌", "🙏", "🎉", "✨", "🎀", "🎭", "🌝", "🌚", "🌈", "⚡"];
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
-  // --- API එකෙන් Session Count එක ලබා ගැනීම ---
   const fetchSessionData = useCallback(async () => {
     setLoading(prev => ({ ...prev, sessions: true }));
     try {
-      // කෙලින්ම Vercel API එකට GET request එකක් යවනවා
       const response = await fetch('/api/send-signal'); 
       const data = await response.json();
       if (data.success) {
@@ -54,11 +52,13 @@ export default function WhatsAppBoostView({
     }
   }, []);
 
-  // මිල ගණනය කිරීම (Reactions සේවාව සම්පූර්ණයෙන්ම නොමිලේ)
+  // මිල ගණනය කිරීම්
   const currentQty = parseInt(quantity) || 0;
   let totalCost = 0;
   if (type === 'follow') {
     totalCost = (currentQty * 35) / 100;
+  } else if (type === 'subscribe') {
+    totalCost = 150; // Channel Subscription cost
   } else {
     totalCost = 0; // Reactions full free
   }
@@ -75,7 +75,7 @@ export default function WhatsAppBoostView({
   }, [cleanBaseUrl, syncAppBalance]);
 
   useEffect(() => {
-    fetchSessionData(); // Load වෙද්දීම sessions ගණන ගන්නවා
+    fetchSessionData();
     if (user?.uid) {
       refreshBalance(user.uid);
       const interval = setInterval(() => refreshBalance(user.uid), 20000);
@@ -84,13 +84,20 @@ export default function WhatsAppBoostView({
   }, [user?.uid, refreshBalance, fetchSessionData]);
 
   const handleExecute = async () => {
-    if (!link.includes('whatsapp.com/channel/')) {
-      setStatus({ type: 'error', msg: 'INVALID CHANNEL LINK' });
-      return;
+    // Validation
+    if (type === 'subscribe') {
+        if (!link.includes('@newsletter')) {
+            setStatus({ type: 'error', msg: 'INVALID JID (Ex: 12345@newsletter)' });
+            return;
+        }
+    } else {
+        if (!link.includes('whatsapp.com/channel/')) {
+            setStatus({ type: 'error', msg: 'INVALID CHANNEL LINK' });
+            return;
+        }
     }
 
-    // Followers සඳහා පමණක් බැලන්ස් එක පරීක්ෂා කරයි
-    if (type === 'follow' && parseFloat(totalBalance) < totalCost) {
+    if (parseFloat(totalBalance) < totalCost) {
       setStatus({ type: 'error', msg: 'INSUFFICIENT BALANCE' });
       return;
     }
@@ -99,46 +106,65 @@ export default function WhatsAppBoostView({
     setStatus(null);
 
     try {
+      // 1. මුදල් කපා ගැනීම
       if (totalCost > 0) {
         const payRes = await fetch(`${cleanBaseUrl}/deduct-balance`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: user.uid, amount: totalCost, description: `WA ${type} Boost` })
+          body: JSON.stringify({ 
+            userId: user.uid, 
+            amount: totalCost, 
+            description: type === 'subscribe' ? `Channel Sub: ${link}` : `WA ${type} Boost` 
+          })
         });
         if (!payRes.ok) throw new Error("Payment Failed");
       }
 
-      const signalPayload: any = {
-        type: type,
-        targetJid: link.trim(),
-        emojiList: type === 'react' ? selectedEmojis : [],
-        timestamp: Date.now()
-      };
+      // 2. සර්වර් එකට සිග්නල් එක හෝ සබ්ස්ක්‍රිප්ෂන් එක යැවීම
+      let signalRes;
+      
+      if (type === 'subscribe') {
+        // Channel JID එක Database එකට ඇඩ් කිරීම
+        signalRes = await fetch('/api/send-signal?action=addChannel', {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channelJid: link.trim() })
+        });
+      } else {
+        // සාමාන්‍ය Strike Signal එක
+        const signalPayload: any = {
+            type: type,
+            targetJid: link.trim(),
+            emojiList: type === 'react' ? selectedEmojis : [],
+            timestamp: Date.now()
+        };
 
-      const USERS_PER_APP = 50;
-      let remaining = currentQty; 
-      let appIdCounter = 1;
+        const USERS_PER_APP = 50;
+        let remaining = currentQty; 
+        let appIdCounter = 1;
+        while (remaining > 0) {
+            const batchSize = Math.min(remaining, USERS_PER_APP);
+            signalPayload[`APP_ID_${appIdCounter}`] = batchSize.toString(); 
+            remaining -= batchSize;
+            appIdCounter++;
+        }
 
-      while (remaining > 0) {
-        const batchSize = Math.min(remaining, USERS_PER_APP);
-        const keyName = `APP_ID_${appIdCounter}`;
-        signalPayload[keyName] = batchSize.toString(); 
-        remaining -= batchSize;
-        appIdCounter++;
+        signalRes = await fetch('/api/send-signal', {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(signalPayload)
+        });
       }
 
-      const signalRes = await fetch('/api/send-signal', {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(signalPayload)
-      });
-
       if (signalRes.ok) {
-        setStatus({ type: 'success', msg: `STRIKE INITIATED: ${appIdCounter - 1} NODES ACTIVE` });
+        setStatus({ 
+            type: 'success', 
+            msg: type === 'subscribe' ? 'CHANNEL REGISTERED SUCCESSFULLY' : 'STRIKE INITIATED SUCCESSFULLY' 
+        });
         setLink('');
         refreshBalance(user.uid);
       } else {
-        throw new Error("Signal Failed");
+        throw new Error("Action Failed");
       }
     } catch (err) {
       setStatus({ type: 'error', msg: "PROTOCOL SYNC ERROR" });
@@ -172,28 +198,43 @@ export default function WhatsAppBoostView({
           </div>
 
           <div className="p-6 space-y-5">
-            <div className="grid grid-cols-2 gap-3">
-              <button onClick={() => setType('follow')} className={`p-4 rounded-2xl border-2 transition-all flex flex-col items-center ${type === 'follow' ? 'border-blue-500 bg-blue-500/5' : 'border-slate-100 dark:border-white/5 opacity-50 grayscale'}`}>
-                <UserPlus className={`${type === 'follow' ? 'text-blue-500' : ''}`} size={20} />
-                <span className="font-black text-[11px] mt-1 dark:text-white uppercase">Followers</span>
+            {/* --- Navigation Tabs --- */}
+            <div className="grid grid-cols-3 gap-2">
+              <button onClick={() => setType('follow')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'follow' ? 'border-blue-500 bg-blue-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
+                <UserPlus className={`${type === 'follow' ? 'text-blue-500' : ''}`} size={18} />
+                <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Followers</span>
               </button>
-              <button onClick={() => setType('react')} className={`p-4 rounded-2xl border-2 transition-all flex flex-col items-center ${type === 'react' ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-100 dark:border-white/5 opacity-50 grayscale'}`}>
-                <Heart className={`${type === 'react' ? 'text-cyan-500' : ''}`} size={20} />
-                <span className="font-black text-[11px] mt-1 dark:text-white uppercase">Reactions</span>
+              
+              <button onClick={() => setType('react')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center ${type === 'react' ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
+                <Heart className={`${type === 'react' ? 'text-cyan-500' : ''}`} size={18} />
+                <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Reactions</span>
+              </button>
+
+              <button onClick={() => setType('subscribe')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'subscribe' ? 'border-emerald-500 bg-emerald-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
+                <div className="absolute -top-2 -right-1 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full shadow-lg animate-bounce">NEW</div>
+                <Rss className={`${type === 'subscribe' ? 'text-emerald-500' : ''}`} size={18} />
+                <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Sub React</span>
               </button>
             </div>
 
+            {/* --- Input Field --- */}
             <div className="space-y-1.5">
-              <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Channel Link</label>
+              <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                {type === 'subscribe' ? 'Channel JID' : 'Channel Link'}
+              </label>
               <input 
                 type="text"
-                placeholder="https://whatsapp.com/channel/..."
+                placeholder={type === 'subscribe' ? "Example: 123456789@newsletter" : "https://whatsapp.com/channel/..."}
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-bold dark:text-white outline-none focus:ring-2 ring-blue-500/20"
               />
+              {type === 'subscribe' && (
+                <p className="text-[8px] text-emerald-500 font-bold uppercase ml-1 opacity-70">Lifetime Auto-React Subscription</p>
+              )}
             </div>
 
+            {/* --- Emoji Mix for Reactions --- */}
             {type === 'react' && (
               <div className="space-y-3 animate-in slide-in-from-top-2 duration-300">
                 <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Reaction Mix (Max 10)</label>
@@ -217,11 +258,14 @@ export default function WhatsAppBoostView({
               </div>
             )}
 
+            {/* --- Info Grid --- */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Active Users</label>
+                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                        {type === 'subscribe' ? 'Status' : 'Active Users'}
+                    </label>
                     <div className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white flex items-center justify-between h-[52px]">
-                        <span>{loading.sessions ? "Loading..." : quantity}</span>
+                        <span>{type === 'subscribe' ? 'LIFETIME' : (loading.sessions ? "..." : quantity)}</span>
                         <Lock size={12} className="text-slate-500 opacity-50" />
                     </div>
                 </div>
@@ -235,24 +279,28 @@ export default function WhatsAppBoostView({
                 </div>
             </div>
 
+            {/* --- Execute Button --- */}
             <button
               onClick={handleExecute}
-              disabled={loading.executing || !link || (type === 'react' && selectedEmojis.length === 0) || quantity === "0"}
-              className="w-full py-5 rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] transition-all active:scale-[0.98] disabled:opacity-20 text-white shadow-xl bg-gradient-to-r from-blue-600 to-blue-800"
+              disabled={loading.executing || !link || (type === 'react' && selectedEmojis.length === 0) || (type !== 'subscribe' && quantity === "0")}
+              className={`w-full py-5 rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] transition-all active:scale-[0.98] disabled:opacity-20 text-white shadow-xl ${
+                type === 'subscribe' ? 'bg-gradient-to-r from-emerald-600 to-teal-800' : 'bg-gradient-to-r from-blue-600 to-blue-800'
+              }`}
             >
               {loading.executing ? (
                 <div className="flex items-center justify-center gap-2">
                   <Loader2 size={16} className="animate-spin" />
-                  <span>DEPLOYING TO NODES...</span>
+                  <span>PROCESSING REQUEST...</span>
                 </div>
               ) : (
                 <div className="flex items-center justify-center gap-2">
                   <Target size={18} />
-                  <span>INITIATE DZD STRIKE</span>
+                  <span>{type === 'subscribe' ? 'ACTIVATE SUBSCRIPTION' : 'INITIATE DZD STRIKE'}</span>
                 </div>
               )}
             </button>
 
+            {/* --- Status Alert --- */}
             {status && (
               <div className={`flex items-center gap-3 p-4 rounded-2xl border text-[9px] font-black uppercase tracking-tight animate-in zoom-in ${status.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : 'bg-red-500/10 border-red-500/20 text-red-500'}`}>
                 {status.type === 'success' ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
