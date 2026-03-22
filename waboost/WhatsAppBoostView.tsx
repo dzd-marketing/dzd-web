@@ -148,7 +148,8 @@ export default function WhatsAppBoostView({
         }
 
         signalRes = await fetch('/api/send-signal', {
-            method: "POST",
+            method: 'GET', 
+            mode: 'cors',  
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(signalPayload)
         });
