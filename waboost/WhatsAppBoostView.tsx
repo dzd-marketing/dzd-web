@@ -147,12 +147,11 @@ export default function WhatsAppBoostView({
             appIdCounter++;
         }
 
-        signalRes = await fetch('/api/send-signal', {
-            method: 'GET', 
-            mode: 'cors',  
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(signalPayload)
-        });
+        const signalRes = await fetch('/api/send-signal', {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(signalPayload)
+      });
       }
 
       if (signalRes.ok) {
