@@ -263,7 +263,7 @@ export default function WhatsAppBoostView({
                         {type === 'subscribe' ? 'Status' : 'Active Users'}
                     </label>
                     <div className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white flex items-center justify-between h-[52px]">
-                        <span>{type === 'subscribe' ? 'ONE MONTH' : (loading.sessions ? "..." : quantity)}</span>
+                        <span>{type === 'subscribe' ? 'MONTH' : (loading.sessions ? "..." : quantity)}</span>
                         <Lock size={12} className="text-slate-500 opacity-50" />
                     </div>
                 </div>
