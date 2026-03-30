@@ -297,59 +297,93 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     } catch { /* silent — don't break the status update flow */ }
   };
 
-  // ── Refresh statuses ──────────────────────────────────────────────────────
-  // ordersSnapshot: always pass the current orders list explicitly so this
-  // function never reads a stale closure value of `orders`.
-  // silent: true = no spinner (auto-poll); false = spinner shown (manual refresh).
-  const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orders) => {
-    if (!ordersSnapshot.length || !currentUser) return;
-    if (!silent) setRefreshing(true);
-    try {
-      // Step 1 — skip orders already in a terminal state (completed/canceled/refunded)
-      const pollable = ordersSnapshot.filter(o => !isTerminalStatus(o.status || ''));
-      if (!pollable.length) return;
+// ── Refresh statuses ──────────────────────────────────────────────────────
+const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orders) => {
+  if (!ordersSnapshot.length || !currentUser) return;
+  if (!silent) setRefreshing(true);
+  try {
+    // Step 1 — skip orders already in a terminal state (completed/canceled/refunded)
+    const pollable = ordersSnapshot.filter(o => !isTerminalStatus(o.status || ''));
+    if (!pollable.length) return;
 
-      // Step 2 — call the provider API for every non-terminal order
-      const updated = await Promise.all(pollable.map(async order => {
-        try {
-          const apiFn = order.provider === 'premium' ? fetchPremiumApi : fetchDefaultApi;
-          const statusData = await apiFn({ action: 'status', order: String(order.orderId) });
-          const sd = statusData?.order && typeof statusData.order === 'object' ? statusData.order : statusData;
-
-          if (sd?.status) {
-            const prevStatus = order.status?.toLowerCase() || '';
-            const nextStatus = sd.status?.toLowerCase() || '';
-            const statusChanged = prevStatus !== nextStatus;
-
-            // Step 3 — persist latest provider status to Firestore
-            await updateOrderStatus(order.id, sd);
-
-            // Step 4 — if status just flipped to canceled/partial, issue a refund
-            if (statusChanged && (nextStatus.includes('cancel') || nextStatus.includes('partial') || nextStatus.includes('failed'))) {
-              await processRefund(order, sd.status, sd.remains !== undefined ? parseInt(sd.remains) : undefined);
-            }
-
-            // Step 5 — return the updated order object for the UI
-            return {
-              ...order,
-              status:      sd.status,
-              remains:     sd.remains     ?? order.remains,
-              charge:      sd.charge      ?? order.charge,
-              start_count: sd.start_count ?? order.start_count,
-            };
+    // Step 2 — call the provider API for every non-terminal order
+    const updated = await Promise.all(pollable.map(async order => {
+      try {
+        const apiFn = order.provider === 'premium' ? fetchPremiumApi : fetchDefaultApi;
+        const response = await apiFn({ action: 'status', order: String(order.orderId) });
+        
+        // FIX: Extract the actual order data based on provider
+        let orderData: any = null;
+        
+        if (order.provider === 'premium') {
+          // Premium API returns data directly
+          orderData = response;
+        } else {
+          // Default API wraps data in 'order' object and has status field
+          if (response?.status === 'success' && response?.order) {
+            orderData = response.order;
+          } else {
+            console.warn(`Unexpected default API response for order ${order.orderId}:`, response);
+            return order;
           }
-        } catch { /* provider call failed — keep original order unchanged */ }
-        return order;
-      }));
+        }
+        
+        // Check if we have status data
+        if (orderData?.status) {
+          const prevStatus = order.status?.toLowerCase() || '';
+          const nextStatus = orderData.status?.toLowerCase() || '';
+          const statusChanged = prevStatus !== nextStatus;
 
-      // Step 6 — merge updated orders back into the full list and update UI state
-      const map = new Map(ordersSnapshot.map(o => [o.id, o]));
-      updated.forEach(o => map.set(o.id, o));
-      setOrders(Array.from(map.values()));
-    } finally {
-      if (!silent) setRefreshing(false);
-    }
-  };
+          // Prepare update data
+          const updateData: any = {
+            status: orderData.status,
+          };
+          
+          // Add optional fields if they exist
+          if (orderData.remains !== undefined) {
+            updateData.remains = parseInt(orderData.remains) || orderData.remains;
+          }
+          if (orderData.charge !== undefined) {
+            updateData.charge = orderData.charge;
+          }
+          if (orderData.start_count !== undefined) {
+            updateData.start_count = orderData.start_count;
+          }
+
+          // Step 3 — persist latest provider status to Firestore
+          await updateOrderStatus(order.id, updateData);
+
+          // Step 4 — if status just flipped to canceled/partial, issue a refund
+          if (statusChanged && (nextStatus.includes('cancel') || nextStatus.includes('partial') || nextStatus.includes('failed'))) {
+            await processRefund(order, orderData.status, 
+              orderData.remains !== undefined ? parseInt(orderData.remains) : undefined);
+          }
+
+          // Step 5 — return the updated order object for the UI
+          return { ...order, ...updateData };
+        }
+        
+        console.warn(`No status field in response for order ${order.orderId}:`, orderData);
+        return order;
+        
+      } catch (err) {
+        console.error(`Failed to fetch status for order ${order.orderId}:`, err);
+        return order;
+      }
+    }));
+
+    // Step 6 — merge updated orders back into the full list and update UI state
+    const map = new Map(ordersSnapshot.map(o => [o.id, o]));
+    updated.forEach(o => map.set(o.id, o));
+    setOrders(Array.from(map.values()));
+    
+  } catch (err) {
+    console.error('Refresh statuses error:', err);
+    if (!silent) setError('Failed to refresh order statuses');
+  } finally {
+    if (!silent) setRefreshing(false);
+  }
+};
 
   // ── Auto-poll every 3 minutes ─────────────────────────────────────────────
   // Use a ref so the interval callback always sees the latest orders list
