@@ -232,40 +232,139 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   }, []);
 
   // ── Load orders ───────────────────────────────────────────────────────────
-  const loadUserOrders = async () => {
-    if (!currentUser) { setOrders([]); return; }
+  const loadUserOrders = async (): Promise<any[]> => {
+    if (!currentUser) { setOrders([]); return []; }
     setLoading(true); setError('');
-    try { const userOrders = await getUserOrders(currentUser.uid); setOrders(userOrders); }
-    catch { setError('Failed to load your orders. Please try again.'); }
+    try {
+      const userOrders = await getUserOrders(currentUser.uid);
+      setOrders(userOrders);
+      return userOrders;        // ← caller gets the fresh list immediately
+    }
+    catch { setError('Failed to load your orders. Please try again.'); return []; }
     finally { setLoading(false); }
   };
   useEffect(() => { if (currentUser && activeView === 'orders') loadUserOrders(); }, [currentUser, activeView]);
 
-  // ── Refresh statuses ──────────────────────────────────────────────────────
-  const refreshOrderStatuses = async () => {
-    if (!orders.length || !currentUser) return;
-    setRefreshing(true);
+  // ── Terminal status check ──────────────────────────────────────────────────
+  const isTerminalStatus = (status: string) => {
+    const s = status?.toLowerCase() || '';
+    return s.includes('completed') || s.includes('success') || s.includes('done') ||
+           s.includes('cancel') || s.includes('refund') || s.includes('error') || s.includes('failed');
+  };
+
+  // ── Refund helper ─────────────────────────────────────────────────────────
+  const processRefund = async (order: any, newStatus: string, apiRemains: number | undefined) => {
     try {
-      const cutoff = new Date(); cutoff.setHours(cutoff.getHours() - 6);
-      const recent = orders.filter(o => o.date && new Date(o.date) >= cutoff);
-      if (!recent.length) return;
-      const updated = await Promise.all(recent.map(async order => {
+      const s = newStatus.toLowerCase();
+      const isCanceled = s.includes('cancel') || s.includes('failed') || s.includes('error');
+      const isPartial  = s.includes('partial');
+      if (!isCanceled && !isPartial) return;
+
+      // For partial: refund only the undelivered portion
+      // For canceled: refund full original charge
+      const originalCharge = parseFloat(order.charge || 0);
+      let refundAmount = 0;
+
+      if (isCanceled) {
+        refundAmount = originalCharge;
+      } else if (isPartial && apiRemains !== undefined && order.quantity > 0) {
+        // remains = undelivered quantity → refund proportionally
+        const refundRatio = Math.min(apiRemains / order.quantity, 1);
+        refundAmount = parseFloat((originalCharge * refundRatio).toFixed(2));
+      }
+
+      if (refundAmount <= 0) return;
+
+      // Only refund once — if refundedAmount is already set, skip
+      if (order.refundedAmount && parseFloat(order.refundedAmount) > 0) return;
+
+      const refundRes = await fetch(`${WORKER_URL}/add-balance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: currentUser.uid,
+          amount: refundAmount,
+          description: `Refund for Order #${order.orderId} (${isCanceled ? 'Canceled' : 'Partial'})`,
+        }),
+      });
+      const refundResult = await refundRes.json();
+      if (refundResult.success) {
+        // Persist refundedAmount on the order doc so we never double-refund
+        await updateOrderStatus(order.id, { refundedAmount: refundAmount.toFixed(2) });
+        // Refresh wallet balance shown in UI
+        await fetchUserBalance(currentUser.uid);
+      }
+    } catch { /* silent — don't break the status update flow */ }
+  };
+
+  // ── Refresh statuses ──────────────────────────────────────────────────────
+  // ordersSnapshot: always pass the current orders list explicitly so this
+  // function never reads a stale closure value of `orders`.
+  // silent: true = no spinner (auto-poll); false = spinner shown (manual refresh).
+  const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orders) => {
+    if (!ordersSnapshot.length || !currentUser) return;
+    if (!silent) setRefreshing(true);
+    try {
+      // Step 1 — skip orders already in a terminal state (completed/canceled/refunded)
+      const pollable = ordersSnapshot.filter(o => !isTerminalStatus(o.status || ''));
+      if (!pollable.length) return;
+
+      // Step 2 — call the provider API for every non-terminal order
+      const updated = await Promise.all(pollable.map(async order => {
         try {
           const apiFn = order.provider === 'premium' ? fetchPremiumApi : fetchDefaultApi;
-          const statusData = await apiFn({ action: 'status', order: order.orderId });
+          const statusData = await apiFn({ action: 'status', order: String(order.orderId) });
           const sd = statusData?.order && typeof statusData.order === 'object' ? statusData.order : statusData;
+
           if (sd?.status) {
+            const prevStatus = order.status?.toLowerCase() || '';
+            const nextStatus = sd.status?.toLowerCase() || '';
+            const statusChanged = prevStatus !== nextStatus;
+
+            // Step 3 — persist latest provider status to Firestore
             await updateOrderStatus(order.id, sd);
-            return { ...order, status: sd.status, remains: sd.remains ?? order.remains, charge: sd.charge ?? order.charge, start_count: sd.start_count ?? order.start_count };
+
+            // Step 4 — if status just flipped to canceled/partial, issue a refund
+            if (statusChanged && (nextStatus.includes('cancel') || nextStatus.includes('partial') || nextStatus.includes('failed'))) {
+              await processRefund(order, sd.status, sd.remains !== undefined ? parseInt(sd.remains) : undefined);
+            }
+
+            // Step 5 — return the updated order object for the UI
+            return {
+              ...order,
+              status:      sd.status,
+              remains:     sd.remains     ?? order.remains,
+              charge:      sd.charge      ?? order.charge,
+              start_count: sd.start_count ?? order.start_count,
+            };
           }
-        } catch { /* keep original */ }
+        } catch { /* provider call failed — keep original order unchanged */ }
         return order;
       }));
-      const map = new Map(orders.map(o => [o.id, o]));
+
+      // Step 6 — merge updated orders back into the full list and update UI state
+      const map = new Map(ordersSnapshot.map(o => [o.id, o]));
       updated.forEach(o => map.set(o.id, o));
       setOrders(Array.from(map.values()));
-    } finally { setRefreshing(false); }
+    } finally {
+      if (!silent) setRefreshing(false);
+    }
   };
+
+  // ── Auto-poll every 3 minutes ─────────────────────────────────────────────
+  // Use a ref so the interval callback always sees the latest orders list
+  // without needing to re-register the interval on every render.
+  const ordersRef = useRef<any[]>(orders);
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
+
+  useEffect(() => {
+    if (!currentUser || activeView !== 'orders') return;
+    const runPoll = () => refreshOrderStatuses(true, ordersRef.current);
+    runPoll(); // immediate first run when the orders view opens
+    const interval = setInterval(runPoll, 3 * 60 * 1000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, activeView]);
 
   // ── Balance check ─────────────────────────────────────────────────────────
   useEffect(() => {
@@ -424,12 +523,11 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       setOrderError(`Please wait ${s}s before refreshing again`);
       setTimeout(() => setOrderError(''), 3000); return;
     }
-    setLastRefresh(now); setRefreshing(true);
-    try {
-      await loadUserOrders();
-      await refreshOrderStatuses();
-      if (currentUser) await fetchUserBalance(currentUser.uid);
-    } finally { setRefreshing(false); }
+    setLastRefresh(now);
+    // Flow: Provider API → Firestore update → UI update → wallet refresh
+    // Pass ordersRef.current so we always have the latest list, not a stale closure.
+    await refreshOrderStatuses(false, ordersRef.current);
+    if (currentUser) await fetchUserBalance(currentUser.uid);
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
