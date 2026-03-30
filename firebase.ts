@@ -111,15 +111,15 @@ export const getUserOrders = async (userId: string) => {
 
 /**
  * Update an order's status from SMM API response
- * FIXED: Preserve provider field when updating
+ * FIXED: Never update the charge field - preserve original website charge
  */
 export const updateOrderStatus = async (orderDocId: string, statusData: any) => {
   try {
     const orderRef = doc(db, 'orders', orderDocId);
     
-    // Get current order data first to preserve provider
+    // Get current order data first to preserve original charge
     const orderSnap = await getDoc(orderRef);
-    const currentProvider = orderSnap.exists() ? orderSnap.data().provider : null;
+    const originalCharge = orderSnap.exists() ? orderSnap.data().charge : null;
     
     const updatePayload: any = {
       status: statusData.status,
@@ -128,12 +128,18 @@ export const updateOrderStatus = async (orderDocId: string, statusData: any) => 
     
     // Only update these fields if they exist in the response
     if (statusData.remains !== undefined) updatePayload.remains = statusData.remains;
-    if (statusData.charge !== undefined) updatePayload.charge = statusData.charge;
     if (statusData.start_count !== undefined) updatePayload.start_count = statusData.start_count;
     if (statusData.currency !== undefined) updatePayload.currency = statusData.currency;
     if (statusData.refundedAmount !== undefined) updatePayload.refundedAmount = statusData.refundedAmount;
     
-    // ✅ Ensure provider is preserved if it exists
+    // ✅ IMPORTANT: NEVER update charge - preserve the original website charge
+    // if (statusData.charge !== undefined) updatePayload.charge = statusData.charge; // ❌ REMOVED
+    
+    // Ensure charge is preserved
+    if (originalCharge) updatePayload.charge = originalCharge;
+    
+    // Ensure provider is preserved
+    const currentProvider = orderSnap.exists() ? orderSnap.data().provider : null;
     if (currentProvider) updatePayload.provider = currentProvider;
     
     await updateDoc(orderRef, updatePayload);
