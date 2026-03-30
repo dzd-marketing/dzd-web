@@ -7,6 +7,7 @@ import {
   query, 
   where, 
   getDocs, 
+  getDoc,
   orderBy, 
   serverTimestamp,
   doc,
@@ -41,12 +42,14 @@ export const ordersCollection = collection(db, 'orders');
 
 /**
  * Save a new order to Firestore after successful API order placement
+ * FIXED: Added provider field to save
  */
 export const saveOrderToFirestore = async (userId: string, orderData: any) => {
   try {
     const orderPayload = {
       userId: userId,
       orderId: orderData.orderId,           // from SMM API
+      provider: orderData.provider || 'default', // ✅ FIXED: Added provider field
       serviceId: orderData.serviceId,
       serviceName: orderData.serviceName,
       link: orderData.link,
@@ -61,6 +64,8 @@ export const saveOrderToFirestore = async (userId: string, orderData: any) => {
       updatedAt: serverTimestamp()
     };
 
+    console.log('💾 Saving order with provider:', orderPayload.provider); // Debug log
+    
     const docRef = await addDoc(ordersCollection, orderPayload);
     return { id: docRef.id, ...orderPayload };
   } catch (error) {
@@ -71,6 +76,7 @@ export const saveOrderToFirestore = async (userId: string, orderData: any) => {
 
 /**
  * Get all orders for a specific user
+ * FIXED: Ensure provider field exists with fallback
  */
 export const getUserOrders = async (userId: string) => {
   try {
@@ -84,12 +90,15 @@ export const getUserOrders = async (userId: string) => {
     const orders: any[] = [];
     
     querySnapshot.forEach((doc) => {
+      const data = doc.data();
       orders.push({
         id: doc.id,
-        ...doc.data(),
+        ...data,
+        // ✅ FIXED: Add fallback for orders missing provider field
+        provider: data.provider || 'default',
         // Convert Firestore timestamps to ISO strings for easy display
-        createdAt: doc.data().createdAt?.toDate?.().toISOString() || null,
-        updatedAt: doc.data().updatedAt?.toDate?.().toISOString() || null
+        createdAt: data.createdAt?.toDate?.().toISOString() || null,
+        updatedAt: data.updatedAt?.toDate?.().toISOString() || null
       });
     });
     
@@ -102,18 +111,32 @@ export const getUserOrders = async (userId: string) => {
 
 /**
  * Update an order's status from SMM API response
+ * FIXED: Preserve provider field when updating
  */
 export const updateOrderStatus = async (orderDocId: string, statusData: any) => {
   try {
     const orderRef = doc(db, 'orders', orderDocId);
-    await updateDoc(orderRef, {
+    
+    // Get current order data first to preserve provider
+    const orderSnap = await getDoc(orderRef);
+    const currentProvider = orderSnap.exists() ? orderSnap.data().provider : null;
+    
+    const updatePayload: any = {
       status: statusData.status,
-      remains: statusData.remains,
-      charge: statusData.charge,
-      start_count: statusData.start_count,
-      currency: statusData.currency,
       updatedAt: serverTimestamp()
-    });
+    };
+    
+    // Only update these fields if they exist in the response
+    if (statusData.remains !== undefined) updatePayload.remains = statusData.remains;
+    if (statusData.charge !== undefined) updatePayload.charge = statusData.charge;
+    if (statusData.start_count !== undefined) updatePayload.start_count = statusData.start_count;
+    if (statusData.currency !== undefined) updatePayload.currency = statusData.currency;
+    if (statusData.refundedAmount !== undefined) updatePayload.refundedAmount = statusData.refundedAmount;
+    
+    // ✅ Ensure provider is preserved if it exists
+    if (currentProvider) updatePayload.provider = currentProvider;
+    
+    await updateDoc(orderRef, updatePayload);
     return true;
   } catch (error) {
     console.error("Error updating order status:", error);
@@ -144,11 +167,13 @@ export const getOrderById = async (orderDocId: string) => {
     const orderSnap = await getDoc(orderRef);
     
     if (orderSnap.exists()) {
+      const data = orderSnap.data();
       return {
         id: orderSnap.id,
-        ...orderSnap.data(),
-        createdAt: orderSnap.data().createdAt?.toDate?.().toISOString() || null,
-        updatedAt: orderSnap.data().updatedAt?.toDate?.().toISOString() || null
+        ...data,
+        provider: data.provider || 'default', // ✅ Fallback for missing provider
+        createdAt: data.createdAt?.toDate?.().toISOString() || null,
+        updatedAt: data.updatedAt?.toDate?.().toISOString() || null
       };
     }
     return null;
@@ -174,11 +199,13 @@ export const getUserOrdersByStatus = async (userId: string, status: string) => {
     const orders: any[] = [];
     
     querySnapshot.forEach((doc) => {
+      const data = doc.data();
       orders.push({
         id: doc.id,
-        ...doc.data(),
-        createdAt: doc.data().createdAt?.toDate?.().toISOString() || null,
-        updatedAt: doc.data().updatedAt?.toDate?.().toISOString() || null
+        ...data,
+        provider: data.provider || 'default', // ✅ Fallback for missing provider
+        createdAt: data.createdAt?.toDate?.().toISOString() || null,
+        updatedAt: data.updatedAt?.toDate?.().toISOString() || null
       });
     });
     
