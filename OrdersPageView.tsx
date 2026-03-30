@@ -343,12 +343,17 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
           if (orderData.remains !== undefined) {
             updateData.remains = parseInt(orderData.remains) || orderData.remains;
           }
-          if (orderData.charge !== undefined) {
-            updateData.charge = orderData.charge;
-          }
+          
+          // ✅ FIX: ONLY update start_count, NEVER update charge
+          // Keep the original website charge, don't override with provider's charge
           if (orderData.start_count !== undefined) {
             updateData.start_count = orderData.start_count;
           }
+          
+          // ❌ REMOVED: Never update charge from provider response
+          // if (orderData.charge !== undefined) {
+          //   updateData.charge = orderData.charge;
+          // }
 
           // Step 3 — persist latest provider status to Firestore
           await updateOrderStatus(order.id, updateData);
