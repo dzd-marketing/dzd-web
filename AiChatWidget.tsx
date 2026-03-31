@@ -122,15 +122,15 @@ export default function AIChatWidget() {
   };
 
   return (
-    // මෙතන pointer-events-none දැම්මා, එවිට යට තියෙන බටන්ස් ඔබන්න පුළුවන්
+    // පිටතම Div එකේ ප්‍රමාණය අවම කළා සහ pointer events හරිගැස්සුවා
     <div id="aiChatWidget" className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-[9999] flex flex-col items-end font-sans pointer-events-none">
       
       {/* Chat Window */}
-      {/* මෙතන pointer-events-auto දැම්මා, එවිට චැට් එක ඇතුළේ වැඩ කරන්න පුළුවන් */}
       <div className={`
         mb-4 flex flex-col bg-white dark:bg-[#0f172a] shadow-2xl transition-all duration-500 ease-in-out origin-bottom-right overflow-hidden pointer-events-auto
-        ${isOpen ? 'scale-100 opacity-100 translate-y-0' : 'scale-95 opacity-0 translate-y-10 pointer-events-none'}
-        w-[calc(100vw-2rem)] h-[75vh] max-h-[600px] sm:w-[400px] sm:h-[650px] rounded-3xl border border-slate-200 dark:border-white/10
+        ${isOpen 
+          ? 'scale-100 opacity-100 translate-y-0 w-[calc(100vw-2rem)] h-[75vh] max-h-[600px] sm:w-[400px] sm:h-[650px] rounded-3xl border border-slate-200 dark:border-white/10' 
+          : 'scale-0 opacity-0 translate-y-10 w-0 h-0 pointer-events-none'}
       `}>
         
         {/* Header */}
@@ -242,7 +242,6 @@ export default function AIChatWidget() {
       </div>
 
       {/* Main Toggle Button */}
-      {/* මෙතන pointer-events-auto දැම්මා, එවිට ටොගල් බටන් එක ඔබන්න පුළුවන් */}
       <div className="relative group pointer-events-auto">
         {unreadCount > 0 && !isOpen && (
           <span className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 z-[10000] animate-bounce">
