@@ -26,18 +26,11 @@ export default function AIChatWidget() {
   const API_BASE = "https://chat-widget-api.sitewasd2026.workers.dev";
   const emojis = ['😊', '👋', '👍', '❤️', '🔥', '🙏', '😮', '😢'];
 
-  // --- මෙතනින් තමයි User Email එක ගන්නේ ---
   const [userId] = useState(() => {
-    // 1. මුලින්ම බලනවා Site එකේ login වෙලා ඉන්න user කෙනෙක්ගේ email එකක් තියෙනවද කියලා
-    // (ඔයාගේ system එකේ email එක save කරලා තියෙන key එක මෙතනට දාන්න. උදා: 'logged_in_email')
     const loggedInEmail = localStorage.getItem('user_email'); 
-    
-    if (loggedInEmail) return loggedInEmail; // Email එක තිබේ නම් එය ID එක ලෙස ගනියි
-
-    // 2. Email එකක් නැතිනම් පරණ විදිහටම random ID එකක් හදලා save කරගන්නවා
+    if (loggedInEmail) return loggedInEmail; 
     const savedId = localStorage.getItem('dzd_user_id');
     if (savedId) return savedId;
-    
     const newId = 'user_' + Math.random().toString(36).substr(2, 9);
     localStorage.setItem('dzd_user_id', newId);
     return newId;
@@ -48,7 +41,6 @@ export default function AIChatWidget() {
       try {
         const response = await fetch(`${API_BASE}/api/history?user_id=${userId}`);
         const data = await response.json();
-        
         if (Array.isArray(data) && data.length > 0) {
           setMessages(data.map((m: any) => ({
             role: m.role === 'admin' ? 'assistant' : m.role,
@@ -68,7 +60,6 @@ export default function AIChatWidget() {
         console.error('History load error:', e);
       }
     };
-
     fetchHistory();
   }, [userId]);
 
@@ -87,12 +78,10 @@ export default function AIChatWidget() {
 
   const sendMessage = async (content: string) => {
     if (!content.trim()) return;
-
     const userMsg: Message = { role: 'user', content: content.trim() };
     setMessages(prev => [...prev, userMsg]);
     setInputValue('');
     setShowEmojis(false);
-
     if (step === 1) {
       try {
         await fetch('/api/send-ticket', {
@@ -102,7 +91,7 @@ export default function AIChatWidget() {
             subject: `Chat Support: ${content.trim()}`, 
             priority: 'Medium',
             description: `User started a chat session. \nInitial Inquiry: ${content.trim()}`,
-            userEmail: userId.includes('@') ? userId : 'chat-widget@user.com', // මෙතනට auto userId (email) එක යනවා
+            userEmail: userId.includes('@') ? userId : 'chat-widget@user.com', 
             userName: userId, 
             userId: userId
           }),
@@ -110,7 +99,6 @@ export default function AIChatWidget() {
       } catch (error) {
         console.error('Email sending error:', error);
       }
-
       setTimeout(() => {
         setMessages(prev => [...prev, {
           role: 'assistant',
@@ -122,7 +110,6 @@ export default function AIChatWidget() {
     } else if (step === 2) {
       setStep(3);
     }
-
     try {
       await fetch(`${API_BASE}/api/send`, {
         method: 'POST',
@@ -135,11 +122,13 @@ export default function AIChatWidget() {
   };
 
   return (
-    <div id="aiChatWidget" className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-[9999] flex flex-col items-end font-sans">
+    // මෙතන pointer-events-none දැම්මා, එවිට යට තියෙන බටන්ස් ඔබන්න පුළුවන්
+    <div id="aiChatWidget" className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-[9999] flex flex-col items-end font-sans pointer-events-none">
       
       {/* Chat Window */}
+      {/* මෙතන pointer-events-auto දැම්මා, එවිට චැට් එක ඇතුළේ වැඩ කරන්න පුළුවන් */}
       <div className={`
-        mb-4 flex flex-col bg-white dark:bg-[#0f172a] shadow-2xl transition-all duration-500 ease-in-out origin-bottom-right overflow-hidden
+        mb-4 flex flex-col bg-white dark:bg-[#0f172a] shadow-2xl transition-all duration-500 ease-in-out origin-bottom-right overflow-hidden pointer-events-auto
         ${isOpen ? 'scale-100 opacity-100 translate-y-0' : 'scale-95 opacity-0 translate-y-10 pointer-events-none'}
         w-[calc(100vw-2rem)] h-[75vh] max-h-[600px] sm:w-[400px] sm:h-[650px] rounded-3xl border border-slate-200 dark:border-white/10
       `}>
@@ -253,7 +242,8 @@ export default function AIChatWidget() {
       </div>
 
       {/* Main Toggle Button */}
-      <div className="relative group">
+      {/* මෙතන pointer-events-auto දැම්මා, එවිට ටොගල් බටන් එක ඔබන්න පුළුවන් */}
+      <div className="relative group pointer-events-auto">
         {unreadCount > 0 && !isOpen && (
           <span className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 z-[10000] animate-bounce">
             {unreadCount}
