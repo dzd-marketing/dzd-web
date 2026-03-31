@@ -123,7 +123,13 @@ export default function AIChatWidget() {
 
   return (
     // පිටතම Div එකේ ප්‍රමාණය අවම කළා සහ pointer events හරිගැස්සුවා
-    <div id="aiChatWidget" className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-[9999] flex flex-col items-end font-sans pointer-events-none">
+    <div 
+    id="aiChatWidget" 
+    className={`
+      fixed right-4 sm:right-6 z-[9999] flex flex-col items-end font-sans pointer-events-none transition-all duration-300
+      ${isOpen ? 'bottom-4 sm:bottom-6' : 'bottom-24 sm:bottom-6'}
+    `}
+  >
       
       {/* Chat Window */}
       <div className={`
