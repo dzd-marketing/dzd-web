@@ -26,9 +26,18 @@ export default function AIChatWidget() {
   const API_BASE = "https://chat-widget-api.sitewasd2026.workers.dev";
   const emojis = ['😊', '👋', '👍', '❤️', '🔥', '🙏', '😮', '😢'];
 
+  // --- මෙතනින් තමයි User Email එක ගන්නේ ---
   const [userId] = useState(() => {
+    // 1. මුලින්ම බලනවා Site එකේ login වෙලා ඉන්න user කෙනෙක්ගේ email එකක් තියෙනවද කියලා
+    // (ඔයාගේ system එකේ email එක save කරලා තියෙන key එක මෙතනට දාන්න. උදා: 'logged_in_email')
+    const loggedInEmail = localStorage.getItem('user_email'); 
+    
+    if (loggedInEmail) return loggedInEmail; // Email එක තිබේ නම් එය ID එක ලෙස ගනියි
+
+    // 2. Email එකක් නැතිනම් පරණ විදිහටම random ID එකක් හදලා save කරගන්නවා
     const savedId = localStorage.getItem('dzd_user_id');
     if (savedId) return savedId;
+    
     const newId = 'user_' + Math.random().toString(36).substr(2, 9);
     localStorage.setItem('dzd_user_id', newId);
     return newId;
@@ -93,7 +102,7 @@ export default function AIChatWidget() {
             subject: `Chat Support: ${content.trim()}`, 
             priority: 'Medium',
             description: `User started a chat session. \nInitial Inquiry: ${content.trim()}`,
-            userEmail: 'chat-widget@user.com', 
+            userEmail: userId.includes('@') ? userId : 'chat-widget@user.com', // මෙතනට auto userId (email) එක යනවා
             userName: userId, 
             userId: userId
           }),
@@ -180,7 +189,6 @@ export default function AIChatWidget() {
                 </div>
               </div>
 
-              {/* Step 1: Help Buttons */}
               {msg.type === 'initial' && step === 1 && (
                 <div className="mt-3 flex flex-col gap-2 w-full animate-in fade-in slide-in-from-left-2 delay-300">
                   {["How to deposit funds?", "How to place order?", "Another question"].map(btn => (
@@ -191,7 +199,6 @@ export default function AIChatWidget() {
                 </div>
               )}
 
-              {/* Step 2: Language Buttons */}
               {msg.type === 'language' && step === 2 && (
                 <div className="mt-3 flex gap-2 animate-in fade-in zoom-in-95 delay-200">
                   <button onClick={() => sendMessage("English")} className="px-5 py-2 bg-blue-600 text-white rounded-full text-xs font-semibold hover:bg-blue-700 transition-colors shadow-md">English</button>
@@ -245,7 +252,7 @@ export default function AIChatWidget() {
         </div>
       </div>
 
-      {/* Main Toggle Button with Unread Badge */}
+      {/* Main Toggle Button */}
       <div className="relative group">
         {unreadCount > 0 && !isOpen && (
           <span className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 z-[10000] animate-bounce">
