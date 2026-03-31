@@ -127,7 +127,7 @@ export default function AIChatWidget() {
     id="aiChatWidget" 
     className={`
       fixed right-4 sm:right-6 z-[9999] flex flex-col items-end font-sans pointer-events-none transition-all duration-300
-      ${isOpen ? 'bottom-4 sm:bottom-6' : 'bottom-24 sm:bottom-6'}
+      ${isOpen ? 'bottom-4 sm:bottom-6' : 'bottom-20 sm:bottom-6'}
     `}
   >
       
