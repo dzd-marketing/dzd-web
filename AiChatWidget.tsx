@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 
 // ============================================================
-// 🔧 CONFIG — Change these
+// 🔧 CONFIG
 // ============================================================
 const CHAT_WORKER_URL  = 'https://chat-worker.sitewasd2026.workers.dev';
 const HISTORY_API_BASE = 'https://chat-widget-api.sitewasd2026.workers.dev';
@@ -15,43 +15,215 @@ interface Message {
   type?: 'initial' | 'normal';
 }
 
-// ─── Icon Components (no external deps) ──────────────────────
-const IconChat = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-  </svg>
-);
-const IconX = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-  </svg>
-);
-const IconSend = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-  </svg>
-);
-const IconBot = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M9 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4m6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
-  </svg>
-);
-const IconSmile = () => (
-  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>
-  </svg>
-);
-const IconLink = () => (
-  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
-  </svg>
-);
+// ─── Inline SVG Icons ─────────────────────────────────────────
+const Ico = {
+  chat:    () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+  x:       () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  send:    () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>,
+  bot:     () => <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M9 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4m6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>,
+  smile:   () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>,
+  link:    () => <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>,
+  trash:   () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6m4-6v6"/><path d="M9 6V4h6v2"/></svg>,
+  phone:   () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.62 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 6 6l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>,
+  zap:     () => <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>,
+  money:   () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>,
+  package: () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+  api:     () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>,
+  down:    () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="6 9 12 15 18 9"/></svg>,
+  sparkle: () => <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>,
+  tg:      () => <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8l-1.69 7.96c-.12.58-.46.72-.94.45l-2.6-1.92-1.25 1.21c-.14.14-.26.26-.53.26l.19-2.72 4.94-4.46c.22-.19-.05-.3-.34-.11L7.27 14.5l-2.57-.8c-.56-.17-.57-.56.12-.83l10.04-3.87c.47-.17.88.11.78.8z"/></svg>,
+  wa:      () => <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>,
+};
 
+// ─── Table → Card Transformer ─────────────────────────────────
+// Replaces wide markdown tables with responsive stacked cards
+function TableToCards({ raw }: { raw: string }) {
+  const lines = raw.trim().split('\n').filter(l => l.trim() && !/^\|[-\s|]+\|$/.test(l.trim()));
+  if (lines.length < 2) return <span style={{ fontSize: 13, color: '#555' }}>{raw}</span>;
+
+  const parseRow = (line: string) =>
+    line.split('|').map(c => c.trim()).filter(Boolean);
+
+  const headers = parseRow(lines[0]);
+  const rows    = lines.slice(1).map(parseRow);
+
+  if (rows.length === 0) return null;
+
+  // 2-col or 1-row → key-value layout
+  if (headers.length <= 2 || rows.length === 1) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+        {rows.map((row, ri) => (
+          <div key={ri} style={{
+            background: '#f6f8ff', border: '1px solid #e2e6f5',
+            borderRadius: 11, overflow: 'hidden',
+          }}>
+            {headers.map((h, hi) => row[hi] !== undefined && (
+              <div key={hi} style={{
+                display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+                padding: '6px 12px', borderBottom: hi < headers.length - 1 ? '1px solid #edf0fa' : 'none',
+                gap: 10,
+              }}>
+                <span style={{ fontSize: 11, color: '#8891a8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0 }}>{h}</span>
+                <span style={{ fontSize: 12.5, color: '#1e2235', fontWeight: 500, textAlign: 'right', wordBreak: 'break-word' }}>{row[hi]}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // Multi-row: one card per row
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
+      {rows.map((row, ri) => (
+        <div key={ri} style={{
+          background: '#f6f8ff', border: '1px solid #e2e6f5',
+          borderRadius: 12, overflow: 'hidden',
+        }}>
+          {/* Card number badge */}
+          <div style={{
+            background: 'linear-gradient(135deg, #1a73e8, #7c3aed)',
+            padding: '5px 12px',
+            display: 'flex', alignItems: 'center', gap: 6,
+          }}>
+            <span style={{ color: '#fff', fontSize: 11, fontWeight: 700 }}>#{ri + 1}</span>
+            {row[0] && <span style={{ color: 'rgba(255,255,255,0.9)', fontSize: 11.5, fontWeight: 600 }}>{row[0]}</span>}
+          </div>
+          {headers.slice(1).map((h, hi) => row[hi + 1] !== undefined && (
+            <div key={hi} style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+              padding: '6px 12px', borderBottom: hi < headers.length - 2 ? '1px solid #edf0fa' : 'none',
+              gap: 8,
+            }}>
+              <span style={{ fontSize: 11, color: '#8891a8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0, maxWidth: '44%' }}>{h}</span>
+              <span style={{ fontSize: 12.5, color: '#1e2235', fontWeight: 500, textAlign: 'right', wordBreak: 'break-word' }}>{row[hi + 1]}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Smart Bubble Content ─────────────────────────────────────
+function BubbleContent({ content, isUser }: { content: string; isUser: boolean }) {
+  if (isUser) {
+    return <span style={{ whiteSpace: 'pre-wrap' }}>{content}</span>;
+  }
+  // Split out markdown tables and render them as cards
+  const TABLE_RE = /((?:\|[^\n]+\|\n)+(?:\|[-:\s|]+\|\n?)(?:\|[^\n]+\|\n?)*)/g;
+  const parts: React.ReactNode[] = [];
+  let last = 0, match: RegExpExecArray | null;
+  TABLE_RE.lastIndex = 0;
+  while ((match = TABLE_RE.exec(content)) !== null) {
+    if (match.index > last) {
+      parts.push(
+        <ReactMarkdown key={`t${last}`} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}
+          components={{
+            p: ({ children }) => <p style={{ margin: '0 0 5px', lineHeight: 1.55 }}>{children}</p>,
+            a: (props: any) => <a target="_blank" rel="noopener noreferrer" style={{ color: '#1a73e8', textDecoration: 'underline', textUnderlineOffset: 2, display: 'inline-flex', alignItems: 'center', gap: 2 }} {...props}>{props.children}<Ico.link /></a>,
+            ul: ({ children }) => <ul style={{ paddingLeft: '1.3em', margin: '4px 0' }}>{children}</ul>,
+            ol: ({ children }) => <ol style={{ paddingLeft: '1.3em', margin: '4px 0' }}>{children}</ol>,
+            li: ({ children }) => <li style={{ margin: '2px 0' }}>{children}</li>,
+            strong: ({ children }) => <strong style={{ fontWeight: 700, color: '#1a2040' }}>{children}</strong>,
+          }}
+        >{content.slice(last, match.index)}</ReactMarkdown>
+      );
+    }
+    parts.push(<TableToCards key={`tbl${match.index}`} raw={match[0]} />);
+    last = match.index + match[0].length;
+  }
+  if (last < content.length) {
+    parts.push(
+      <ReactMarkdown key={`t${last}`} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}
+        components={{
+          p: ({ children }) => <p style={{ margin: '0 0 5px', lineHeight: 1.55 }}>{children}</p>,
+          a: (props: any) => <a target="_blank" rel="noopener noreferrer" style={{ color: '#1a73e8', textDecoration: 'underline', textUnderlineOffset: 2, display: 'inline-flex', alignItems: 'center', gap: 2 }} {...props}>{props.children}<Ico.link /></a>,
+          ul: ({ children }) => <ul style={{ paddingLeft: '1.3em', margin: '4px 0' }}>{children}</ul>,
+          ol: ({ children }) => <ol style={{ paddingLeft: '1.3em', margin: '4px 0' }}>{children}</ol>,
+          li: ({ children }) => <li style={{ margin: '2px 0' }}>{children}</li>,
+          strong: ({ children }) => <strong style={{ fontWeight: 700, color: '#1a2040' }}>{children}</strong>,
+          table: ({ children }) => <div style={{ fontSize: 13 }}>{children}</div>,
+        }}
+      >{content.slice(last)}</ReactMarkdown>
+    );
+  }
+  return <>{parts}</>;
+}
+
+// ─── Quick Actions Panel ──────────────────────────────────────
+function QuickActionsPanel({ onAction, onClose }: { onAction: (t: string) => void; onClose: () => void }) {
+  const actions = [
+    { icon: <Ico.money />,   label: 'Deposit',          color: '#1a73e8', bg: '#e8f0fe', prompt: 'How do I deposit funds?' },
+    { icon: <Ico.package />, label: 'Place Order',       color: '#16a34a', bg: '#dcfce7', prompt: 'How do I place an order?' },
+    { icon: <Ico.api />,     label: 'API Access',        color: '#7c3aed', bg: '#ede9fe', prompt: 'How do I access the API?' },
+    { icon: <Ico.zap />,     label: 'Instagram',         color: '#e1306c', bg: '#fce7f3', prompt: 'Tell me about Instagram services' },
+    { icon: <Ico.zap />,     label: 'YouTube',           color: '#ff0000', bg: '#fee2e2', prompt: 'Tell me about YouTube Views' },
+    { icon: <Ico.zap />,     label: 'TikTok',            color: '#010101', bg: '#f1f5f9', prompt: 'What TikTok services do you offer?' },
+  ];
+  return (
+    <div style={{
+      position: 'absolute', bottom: 68, left: 0, right: 0,
+      background: '#fff', borderTop: '1px solid #eef0f8',
+      padding: '14px 13px', zIndex: 10,
+      boxShadow: '0 -6px 24px rgba(0,0,0,0.08)',
+      animation: 'qaUp 0.22s ease',
+    }}>
+      <style>{`@keyframes qaUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }`}</style>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 11 }}>
+        <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Quick Actions</span>
+        <button onClick={onClose} style={{ background: '#f3f5fb', border: 'none', borderRadius: 7, width: 26, height: 26, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b93a8' }}><Ico.x /></button>
+      </div>
+      {/* Action Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginBottom: 14 }}>
+        {actions.map((a, i) => (
+          <button key={i} onClick={() => { onAction(a.prompt); onClose(); }} style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
+            background: '#f8f9ff', border: '1px solid #e8eaf4', borderRadius: 12,
+            padding: '10px 6px', cursor: 'pointer', transition: 'all 0.15s',
+          }}
+            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#eef1ff'; (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)'; }}
+            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f8f9ff'; (e.currentTarget as HTMLButtonElement).style.transform = 'none'; }}
+          >
+            <span style={{ width: 32, height: 32, borderRadius: 9, background: a.bg, color: a.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{a.icon}</span>
+            <span style={{ fontSize: 10.5, fontWeight: 600, color: '#3a4260', textAlign: 'center', lineHeight: 1.3 }}>{a.label}</span>
+          </button>
+        ))}
+      </div>
+      {/* Contact */}
+      <div style={{ borderTop: '1px solid #eef0f8', paddingTop: 12 }}>
+        <div style={{ fontSize: 10.5, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>Contact Admin</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <a href="https://t.me/DzDSupport" target="_blank" rel="noopener noreferrer" style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            background: '#e8f4fd', color: '#0088cc', border: '1px solid #bee3f8',
+            borderRadius: 10, padding: '8px 12px', fontSize: 12.5, fontWeight: 600, textDecoration: 'none',
+          }}>
+            <Ico.tg /> Telegram Support
+          </a>
+          <a href="https://wa.me/213XXXXXXXXX" target="_blank" rel="noopener noreferrer" style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            background: '#e8fdf1', color: '#25d366', border: '1px solid #b7f0d0',
+            borderRadius: 10, padding: '8px 12px', fontSize: 12.5, fontWeight: 600, textDecoration: 'none',
+          }}>
+            <Ico.wa /> WhatsApp Support
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Widget ──────────────────────────────────────────────
 export default function AIChatWidget() {
   const [isOpen, setIsOpen]           = useState(false);
   const [messages, setMessages]       = useState<Message[]>([]);
   const [inputValue, setInputValue]   = useState('');
   const [showEmojis, setShowEmojis]   = useState(false);
+  const [showActions, setShowActions] = useState(false);
   const [isTyping, setIsTyping]       = useState(false);
   const [unreadCount, setUnreadCount] = useState(1);
   const [aiHistory, setAiHistory]     = useState<{ role: string; content: string }[]>([]);
@@ -83,9 +255,7 @@ export default function AIChatWidget() {
           setMessages(mapped);
           setAiHistory(mapped.map(m => ({ role: m.role, content: m.content })));
           setUnreadCount(0);
-        } else {
-          setWelcome();
-        }
+        } else { setWelcome(); }
       } catch { setWelcome(); }
     })();
   }, [userId]);
@@ -93,10 +263,12 @@ export default function AIChatWidget() {
   function setWelcome() {
     setMessages([{
       role: 'assistant',
-      content: "👋 Hello! I'm your **DzD SMM Panel AI Assistant**.\n\nI can help you with:\n- 📦 Service info (likes, followers, views...)\n- 💳 How to deposit funds\n- 🛒 How to place orders\n- 🔧 API access & reseller info\n- And much more!\n\nWhat can I help you with today?",
+      content: "👋 Hello! I'm your **DzD SMM Panel AI Assistant**.\n\nI can help you with:\n- 📦 Service info (likes, followers, views...)\n- 💳 How to deposit funds\n- 🛒 How to place orders\n- 🔧 API access & reseller info\n\nWhat can I help you with today?",
       type: 'initial',
     }]);
   }
+
+  function clearChat() { setWelcome(); setAiHistory([]); }
 
   useEffect(() => { if (isOpen) setUnreadCount(0); }, [isOpen]);
 
@@ -113,22 +285,18 @@ export default function AIChatWidget() {
     setAiHistory(newHistory);
     setInputValue('');
     setShowEmojis(false);
+    setShowActions(false);
     setIsTyping(true);
-
-    if (chatInputRef.current) {
-      chatInputRef.current.style.height = 'auto';
-    }
+    if (chatInputRef.current) chatInputRef.current.style.height = 'auto';
 
     fetch(`${HISTORY_API_BASE}/api/send`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: userId, role: 'user', content: content.trim() }),
     }).catch(() => {});
 
     try {
       const res = await fetch(`${CHAT_WORKER_URL}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: content.trim(), history: newHistory.slice(-10) }),
       });
       if (!res.ok) throw new Error(`${res.status}`);
@@ -137,8 +305,7 @@ export default function AIChatWidget() {
       setMessages(prev => [...prev, { role: 'assistant', content: aiReply }]);
       setAiHistory(prev => [...prev, { role: 'assistant', content: aiReply }]);
       fetch(`${HISTORY_API_BASE}/api/send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: userId, role: 'assistant', content: aiReply }),
       }).catch(() => {});
     } catch {
@@ -146,580 +313,270 @@ export default function AIChatWidget() {
         role: 'assistant',
         content: "⚠️ Sorry, I'm having trouble connecting right now. Please try again or contact our support team.",
       }]);
-    } finally {
-      setIsTyping(false);
-    }
+    } finally { setIsTyping(false); }
   };
 
-  const quickReplies = [
-    "How to deposit? 💳",
-    "Instagram Likes 📸",
-    "API access 🔧",
-    "Place an order 🛒",
-  ];
+  const quickReplies = ["Deposit funds 💳", "Instagram Likes 📸", "API access 🔧", "Place an order 🛒"];
+
+  // ── Styles ────────────────────────────────────────────────────
+  const S = {
+    host: {
+      position: 'fixed' as const, right: 20, bottom: 20, zIndex: 9999,
+      display: 'flex', flexDirection: 'column' as const, alignItems: 'flex-end',
+      fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
+    },
+    win: (open: boolean) => ({
+      marginBottom: 12, width: 372,
+      height: 590, maxHeight: 'calc(100vh - 110px)',
+      background: '#fff', borderRadius: 22,
+      boxShadow: '0 12px 50px rgba(20,40,120,0.17), 0 2px 8px rgba(0,0,0,0.07)',
+      display: 'flex', flexDirection: 'column' as const, overflow: 'hidden',
+      transformOrigin: 'bottom right',
+      transition: 'transform 0.32s cubic-bezier(0.34,1.4,0.64,1), opacity 0.22s ease',
+      transform: open ? 'scale(1) translateY(0)' : 'scale(0.82) translateY(16px)',
+      opacity: open ? 1 : 0,
+      pointerEvents: (open ? 'auto' : 'none') as any,
+      border: '1px solid rgba(0,0,0,0.06)',
+      position: 'relative' as const,
+    }),
+  };
 
   return (
-    <>
+    <div style={S.host}>
       <style>{`
-        /* ── Widget Shell ── */
-        #dzdWidget {
-          position: fixed;
-          right: 20px;
-          bottom: 20px;
-          z-index: 9999;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-        }
-
-        /* ── Chat Window ── */
-        #dzdWindow {
-          margin-bottom: 12px;
-          width: 380px;
-          height: 580px;
-          max-height: calc(100vh - 120px);
-          background: #ffffff;
-          border-radius: 20px;
-          box-shadow: 0 8px 40px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.08);
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          transform-origin: bottom right;
-          transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.25s ease;
-          border: 1px solid rgba(0,0,0,0.07);
-        }
-        #dzdWindow.closed {
-          transform: scale(0.85) translateY(12px);
-          opacity: 0;
-          pointer-events: none;
-        }
-
-        /* ── Header ── */
-        #dzdHeader {
-          background: linear-gradient(135deg, #1a73e8 0%, #6c47ff 100%);
-          padding: 16px 18px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-shrink: 0;
-        }
-        .dzd-avatar {
-          width: 40px;
-          height: 40px;
-          border-radius: 50%;
-          background: rgba(255,255,255,0.22);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          position: relative;
-        }
-        .dzd-online-dot {
-          position: absolute;
-          bottom: 1px;
-          right: 1px;
-          width: 10px;
-          height: 10px;
-          background: #2ecc71;
-          border-radius: 50%;
-          border: 2px solid #fff;
-        }
-        .dzd-header-info { margin-left: 12px; flex: 1; }
-        .dzd-header-name {
-          color: #fff;
-          font-size: 14px;
-          font-weight: 600;
-          line-height: 1.3;
-          letter-spacing: 0.01em;
-        }
-        .dzd-header-sub {
-          color: rgba(255,255,255,0.78);
-          font-size: 11px;
-          margin-top: 1px;
-        }
-        .dzd-close-btn {
-          background: rgba(255,255,255,0.15);
-          border: none;
-          border-radius: 50%;
-          width: 30px;
-          height: 30px;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
-          transition: background 0.15s;
-          flex-shrink: 0;
-        }
-        .dzd-close-btn:hover { background: rgba(255,255,255,0.28); }
-
-        /* ── Messages ── */
-        #dzdMessages {
-          flex: 1;
-          overflow-y: auto;
-          padding: 18px 14px;
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-          background: #f7f8fc;
-          scroll-behavior: smooth;
-        }
-        #dzdMessages::-webkit-scrollbar { width: 4px; }
-        #dzdMessages::-webkit-scrollbar-track { background: transparent; }
-        #dzdMessages::-webkit-scrollbar-thumb { background: #dde0ec; border-radius: 4px; }
-
-        /* ── Message Row ── */
-        .dzd-row {
-          display: flex;
-          flex-direction: column;
-          animation: msgIn 0.22s ease forwards;
-        }
-        .dzd-row.user { align-items: flex-end; }
-        .dzd-row.assistant { align-items: flex-start; }
-
-        @keyframes msgIn {
-          from { opacity: 0; transform: translateY(6px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-
-        /* ── Sender Label ── */
-        .dzd-sender {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          margin-bottom: 4px;
-        }
-        .dzd-sender-icon {
-          width: 20px;
-          height: 20px;
-          border-radius: 50%;
-          background: linear-gradient(135deg, #1a73e8, #6c47ff);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
-          flex-shrink: 0;
-        }
-        .dzd-sender-name {
-          font-size: 11px;
-          color: #8b93a8;
-          font-weight: 500;
-          letter-spacing: 0.02em;
-        }
-
-        /* ── Bubble ── */
-        .dzd-bubble {
-          max-width: 82%;
-          padding: 10px 14px;
-          border-radius: 18px;
-          font-size: 13.5px;
-          line-height: 1.55;
-          word-break: break-word;
-        }
-        .dzd-row.user .dzd-bubble {
-          background: linear-gradient(135deg, #1a73e8, #4f5bf7);
-          color: #ffffff;
-          border-bottom-right-radius: 5px;
-        }
-        .dzd-row.assistant .dzd-bubble {
-          background: #ffffff;
-          color: #1e2235;
-          border-top-left-radius: 5px;
-          border: 1px solid #e8eaf4;
-          box-shadow: 0 1px 4px rgba(0,0,0,0.05);
-        }
-
-        /* ── Markdown inside bubble ── */
-        .dzd-bubble p { margin: 0 0 6px 0; }
-        .dzd-bubble p:last-child { margin-bottom: 0; }
-        .dzd-bubble ul, .dzd-bubble ol {
-          margin: 6px 0;
-          padding-left: 1.3em;
-        }
-        .dzd-bubble li { margin: 2px 0; }
-        .dzd-bubble strong { font-weight: 600; }
-        .dzd-bubble a {
-          color: #1a73e8;
-          text-decoration: underline;
-          text-underline-offset: 2px;
-          display: inline-flex;
-          align-items: center;
-          gap: 3px;
-        }
-        .dzd-row.user .dzd-bubble a { color: #c8d9ff; }
-
-        /* ── Tables ── */
-        .dzd-bubble table {
-          width: 100%;
-          border-collapse: collapse;
-          font-size: 12.5px;
-          margin: 8px 0;
-          table-layout: fixed;
-        }
-        .dzd-bubble th {
-          background: #f0f3ff;
-          color: #3a4260;
-          font-weight: 600;
-          padding: 7px 10px;
-          text-align: left;
-          border-bottom: 2px solid #dde2f5;
-          font-size: 11.5px;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-        }
-        .dzd-bubble td {
-          padding: 7px 10px;
-          border-bottom: 1px solid #edf0f9;
-          color: #2d3452;
-          vertical-align: top;
-        }
-        .dzd-bubble tr:last-child td { border-bottom: none; }
-        .dzd-bubble tr:nth-child(even) td { background: #f8f9fe; }
-
-        /* ── Quick Replies ── */
-        .dzd-quickreplies {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 7px;
-          margin-top: 10px;
-          width: 100%;
-        }
-        .dzd-qr-btn {
-          background: #ffffff;
-          border: 1.5px solid #dde2f5;
-          border-radius: 12px;
-          padding: 8px 10px;
-          font-size: 12px;
-          font-weight: 500;
-          color: #3a5af5;
-          cursor: pointer;
-          text-align: left;
-          line-height: 1.3;
-          transition: all 0.15s ease;
-        }
-        .dzd-qr-btn:hover {
-          background: #3a5af5;
-          color: #ffffff;
-          border-color: #3a5af5;
-          transform: translateY(-1px);
-          box-shadow: 0 3px 10px rgba(58,90,245,0.28);
-        }
-
-        /* ── Typing Indicator ── */
-        .dzd-typing-bubble {
-          background: #ffffff;
-          border: 1px solid #e8eaf4;
-          border-radius: 18px;
-          border-top-left-radius: 5px;
-          padding: 12px 16px;
-          display: flex;
-          gap: 5px;
-          align-items: center;
-          box-shadow: 0 1px 4px rgba(0,0,0,0.05);
-        }
-        .dzd-typing-dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          animation: typingBounce 1.2s ease infinite;
-        }
-        .dzd-typing-dot:nth-child(1) { background: #1a73e8; animation-delay: 0s; }
-        .dzd-typing-dot:nth-child(2) { background: #7c63f5; animation-delay: 0.18s; }
-        .dzd-typing-dot:nth-child(3) { background: #6c47ff; animation-delay: 0.36s; }
-        @keyframes typingBounce {
-          0%, 60%, 100% { transform: translateY(0); opacity: 0.6; }
-          30% { transform: translateY(-5px); opacity: 1; }
-        }
-
-        /* ── Input Footer ── */
-        #dzdFooter {
-          padding: 12px 14px 14px;
-          background: #ffffff;
-          border-top: 1px solid #eef0f8;
-          flex-shrink: 0;
-        }
-        .dzd-input-row {
-          display: flex;
-          align-items: flex-end;
-          gap: 8px;
-          background: #f3f5fb;
-          border-radius: 14px;
-          padding: 8px 10px;
-          transition: box-shadow 0.15s;
-        }
-        .dzd-input-row:focus-within {
-          box-shadow: 0 0 0 2.5px rgba(58,90,245,0.22);
-        }
-        .dzd-emoji-btn {
-          background: none;
-          border: none;
-          cursor: pointer;
-          color: #8b93a8;
-          padding: 2px;
-          display: flex;
-          align-items: center;
-          flex-shrink: 0;
-          transition: color 0.15s;
-        }
-        .dzd-emoji-btn:hover { color: #3a5af5; }
-        .dzd-textarea {
-          flex: 1;
-          background: transparent;
-          border: none;
-          outline: none;
-          resize: none;
-          font-size: 13.5px;
-          line-height: 1.5;
-          color: #1e2235;
-          font-family: inherit;
-          min-height: 22px;
-          max-height: 90px;
-          overflow-y: auto;
-          padding: 0;
-        }
-        .dzd-textarea::placeholder { color: #aab0c4; }
-        .dzd-textarea::-webkit-scrollbar { width: 0; }
-        .dzd-send-btn {
-          width: 34px;
-          height: 34px;
-          border-radius: 10px;
-          background: linear-gradient(135deg, #1a73e8, #6c47ff);
-          border: none;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
-          flex-shrink: 0;
-          transition: transform 0.12s, opacity 0.15s;
-          align-self: flex-end;
-        }
-        .dzd-send-btn:hover:not(:disabled) { transform: scale(1.07); }
-        .dzd-send-btn:active:not(:disabled) { transform: scale(0.94); }
-        .dzd-send-btn:disabled { opacity: 0.35; cursor: default; }
-        .dzd-powered {
-          text-align: center;
-          font-size: 10px;
-          color: #b0b7cc;
-          margin-top: 8px;
-          letter-spacing: 0.02em;
-        }
-
-        /* ── Emoji Picker ── */
-        .dzd-emoji-picker {
-          position: absolute;
-          bottom: 100%;
-          left: 0;
-          margin-bottom: 8px;
-          background: #fff;
-          border: 1px solid #e8eaf4;
-          border-radius: 14px;
-          padding: 10px;
-          display: flex;
-          gap: 6px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.1);
-          z-index: 10;
-        }
-        .dzd-emoji-item {
-          font-size: 20px;
-          cursor: pointer;
-          transition: transform 0.12s;
-          line-height: 1;
-          padding: 2px;
-        }
-        .dzd-emoji-item:hover { transform: scale(1.3); }
-
-        /* ── Toggle Button ── */
-        #dzdToggle {
-          width: 58px;
-          height: 58px;
-          border-radius: 16px;
-          background: linear-gradient(135deg, #1a73e8 0%, #6c47ff 100%);
-          border: none;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
-          box-shadow: 0 4px 20px rgba(58,90,245,0.42), 0 2px 8px rgba(0,0,0,0.1);
-          transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.2s;
-          position: relative;
-        }
-        #dzdToggle:hover {
-          transform: scale(1.08);
-          box-shadow: 0 6px 28px rgba(58,90,245,0.52);
-        }
-        #dzdToggle.open { background: #3c4261; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
-        .dzd-toggle-icon { transition: transform 0.3s cubic-bezier(0.34,1.2,0.64,1); }
-        #dzdToggle.open .dzd-toggle-icon { transform: rotate(90deg); }
-
-        /* ── Unread Badge ── */
-        .dzd-badge {
-          position: absolute;
-          top: -5px;
-          right: -5px;
-          width: 20px;
-          height: 20px;
-          background: #ff4757;
-          color: white;
-          font-size: 10px;
-          font-weight: 700;
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: 2px solid #fff;
-          animation: badgePop 0.3s cubic-bezier(0.34,1.4,0.64,1);
-        }
-        @keyframes badgePop {
-          from { transform: scale(0); }
-          to   { transform: scale(1); }
-        }
-
-        /* ── Responsive ── */
-        @media (max-width: 450px) {
-          #dzdWidget { right: 12px; bottom: 12px; }
-          #dzdWindow {
-            width: calc(100vw - 24px);
-            height: calc(100vh - 90px);
-            max-height: calc(100vh - 90px);
-          }
+        @keyframes mIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes tb  { 0%,60%,100%{transform:translateY(0);opacity:.5} 30%{transform:translateY(-5px);opacity:1} }
+        @keyframes bpop{ from{transform:scale(0)} to{transform:scale(1)} }
+        .drow { display:flex; flex-direction:column; animation:mIn .2s ease forwards; }
+        .drow.u { align-items:flex-end; }
+        .drow.a { align-items:flex-start; }
+        .ddot { width:7px;height:7px;border-radius:50%;animation:tb 1.2s ease infinite; }
+        .ddot:nth-child(1){background:#1a73e8;animation-delay:0s}
+        .ddot:nth-child(2){background:#7c63f5;animation-delay:.18s}
+        .ddot:nth-child(3){background:#7c3aed;animation-delay:.36s}
+        .dqr:hover { background:#3a5af5!important; color:#fff!important; border-color:#3a5af5!important; transform:translateY(-1px); box-shadow:0 4px 12px rgba(58,90,245,.25); }
+        .dsend:hover:not(:disabled){ transform:scale(1.07); }
+        .dsend:active:not(:disabled){ transform:scale(.93); }
+        .dhbtn:hover{ background:rgba(255,255,255,.28)!important; }
+        .dhbtn.dd:hover{ background:rgba(255,80,80,.35)!important; }
+        .dtog:hover{ transform:scale(1.08); box-shadow:0 8px 30px rgba(58,90,245,.52)!important; }
+        .dico-spin { transition:transform .28s cubic-bezier(.34,1.2,.64,1); }
+        .dtog.open .dico-spin { transform:rotate(90deg); }
+        @media(max-width:430px){
+          .dzd-winr { width:calc(100vw - 20px)!important; height:calc(100vh - 80px)!important; max-height:none!important; }
         }
       `}</style>
 
-      <div id="dzdWidget">
-        {/* Chat Window */}
-        <div id="dzdWindow" className={isOpen ? '' : 'closed'}>
+      {/* ── Window ── */}
+      <div style={S.win(isOpen)} className="dzd-winr">
 
-          {/* Header */}
-          <div id="dzdHeader">
-            <div className="dzd-avatar">
-              <IconBot />
-              <span className="dzd-online-dot" />
+        {/* ── HEADER ── */}
+        <div style={{
+          background: 'linear-gradient(135deg, #1565c0 0%, #1a73e8 50%, #7c3aed 100%)',
+          flexShrink: 0, position: 'relative', overflow: 'hidden',
+        }}>
+          {/* decorative circles */}
+          <div style={{ position:'absolute', top:-35, right:-25, width:120, height:120, background:'rgba(255,255,255,0.07)', borderRadius:'50%' }} />
+          <div style={{ position:'absolute', bottom:-25, left:15, width:90, height:90, background:'rgba(255,255,255,0.05)', borderRadius:'50%' }} />
+
+          {/* Main header row */}
+          <div style={{ display:'flex', alignItems:'center', padding:'15px 15px 11px', position:'relative', zIndex:1 }}>
+            {/* Avatar */}
+            <div style={{
+              width:44, height:44, borderRadius:13,
+              background:'rgba(255,255,255,0.18)',
+              display:'flex', alignItems:'center', justifyContent:'center',
+              flexShrink:0, color:'white', position:'relative',
+              border:'1.5px solid rgba(255,255,255,0.28)',
+            }}>
+              <Ico.bot />
+              <span style={{
+                position:'absolute', bottom:-2, right:-2,
+                width:11, height:11, background:'#2ecc71', borderRadius:'50%',
+                boxShadow:'0 0 0 2px rgba(255,255,255,0.9)',
+              }} />
             </div>
-            <div className="dzd-header-info">
-              <div className="dzd-header-name">DzD AI Support ✦</div>
-              <div className="dzd-header-sub">AI-powered · Multilingual · 24/7</div>
+            {/* Info */}
+            <div style={{ marginLeft:11, flex:1 }}>
+              <div style={{ color:'#fff', fontSize:15, fontWeight:700, letterSpacing:'0.01em' }}>DzD AI Support</div>
+              <div style={{ color:'rgba(255,255,255,0.78)', fontSize:11, marginTop:2, display:'flex', alignItems:'center', gap:5 }}>
+                <span style={{ width:5, height:5, borderRadius:'50%', background:'#2ecc71', flexShrink:0 }} />
+                Online · Multilingual · 24/7
+              </div>
             </div>
-            <button className="dzd-close-btn" onClick={() => setIsOpen(false)}>
-              <IconX />
-            </button>
+            {/* Buttons */}
+            <div style={{ display:'flex', gap:6 }}>
+              {[
+                { icon: <Ico.zap />, title: 'Quick actions', cls:'dhbtn', onClick: () => setShowActions(s => !s) },
+                { icon: <Ico.trash />, title: 'Clear chat', cls:'dhbtn dd', onClick: clearChat },
+                { icon: <Ico.down />, title: 'Close', cls:'dhbtn', onClick: () => setIsOpen(false) },
+              ].map((b, i) => (
+                <button key={i} title={b.title} onClick={b.onClick} className={b.cls} style={{
+                  background:'rgba(255,255,255,0.14)', border:'1.5px solid rgba(255,255,255,0.22)',
+                  borderRadius:9, width:32, height:32, cursor:'pointer',
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  color:'white', transition:'background .15s', flexShrink:0,
+                }}>{b.icon}</button>
+              ))}
+            </div>
           </div>
 
-          {/* Messages */}
-          <div id="dzdMessages" ref={chatMessagesRef}>
-            {messages.map((msg, i) => (
-              <div key={i} className={`dzd-row ${msg.role}`}>
-                {msg.role === 'assistant' && (
-                  <div className="dzd-sender">
-                    <div className="dzd-sender-icon"><IconBot /></div>
-                    <span className="dzd-sender-name">AI Assistant</span>
-                  </div>
-                )}
-                <div className="dzd-bubble">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    rehypePlugins={[rehypeRaw]}
-                    components={{
-                      a: ({ ...props }) => (
-                        <a target="_blank" rel="noopener noreferrer" {...props}>
-                          {props.children}<IconLink />
-                        </a>
-                      ),
-                    }}
-                  >
-                    {msg.content}
-                  </ReactMarkdown>
-                </div>
-
-                {/* Quick Replies on first message */}
-                {msg.type === 'initial' && i === 0 && (
-                  <div className="dzd-quickreplies">
-                    {quickReplies.map(btn => (
-                      <button key={btn} className="dzd-qr-btn" onClick={() => sendMessage(btn)}>
-                        {btn}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {/* Typing Indicator */}
-            {isTyping && (
-              <div className="dzd-row assistant">
-                <div className="dzd-sender">
-                  <div className="dzd-sender-icon"><IconBot /></div>
-                  <span className="dzd-sender-name">AI is typing…</span>
-                </div>
-                <div className="dzd-typing-bubble">
-                  <div className="dzd-typing-dot" />
-                  <div className="dzd-typing-dot" />
-                  <div className="dzd-typing-dot" />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Input Footer */}
-          <div id="dzdFooter">
-            <div className="dzd-input-row" style={{ position: 'relative' }}>
-              <button className="dzd-emoji-btn" onClick={() => setShowEmojis(e => !e)}>
-                <IconSmile />
-              </button>
-
-              {showEmojis && (
-                <div className="dzd-emoji-picker">
-                  {emojis.map(e => (
-                    <span key={e} className="dzd-emoji-item"
-                      onClick={() => { setInputValue(v => v + e); setShowEmojis(false); }}>
-                      {e}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <textarea
-                ref={chatInputRef}
-                className="dzd-textarea"
-                value={inputValue}
-                rows={1}
-                placeholder="Ask anything in any language…"
-                disabled={isTyping}
-                onChange={e => setInputValue(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(inputValue); }
-                }}
-                onInput={e => {
-                  const t = e.target as HTMLTextAreaElement;
-                  t.style.height = 'auto';
-                  t.style.height = Math.min(t.scrollHeight, 90) + 'px';
-                }}
-              />
-
-              <button
-                className="dzd-send-btn"
-                onClick={() => sendMessage(inputValue)}
-                disabled={!inputValue.trim() || isTyping}
-              >
-                <IconSend />
-              </button>
-            </div>
-            <div className="dzd-powered">🤖 Powered by DzD · AI-powered · Responds in your language</div>
+          {/* Sub-banner */}
+          <div style={{
+            background:'rgba(0,0,0,0.1)', padding:'7px 16px',
+            display:'flex', alignItems:'center', gap:6,
+            position:'relative', zIndex:1, borderTop:'1px solid rgba(255,255,255,0.1)',
+          }}>
+            <span style={{ color:'#fbbf24', display:'flex' }}><Ico.sparkle /></span>
+            <span style={{ color:'rgba(255,255,255,0.88)', fontSize:11.5 }}>AI-powered · Responds in your language · Instant answers</span>
           </div>
         </div>
 
-        {/* Toggle Button */}
-        <button id="dzdToggle" className={isOpen ? 'open' : ''} onClick={() => setIsOpen(o => !o)}>
-          {unreadCount > 0 && !isOpen && (
-            <span className="dzd-badge">{unreadCount}</span>
+        {/* ── MESSAGES ── */}
+        <div ref={chatMessagesRef} style={{
+          flex:1, overflowY:'auto', padding:'16px 13px',
+          display:'flex', flexDirection:'column', gap:10,
+          background:'#f5f7fb', minHeight:0,
+        }}>
+          {messages.map((msg, i) => (
+            <div key={i} className={`drow ${msg.role === 'user' ? 'u' : 'a'}`}>
+              {msg.role === 'assistant' && (
+                <div style={{ display:'flex', alignItems:'center', gap:5, marginBottom:4 }}>
+                  <div style={{
+                    width:18, height:18, borderRadius:6,
+                    background:'linear-gradient(135deg,#1a73e8,#7c3aed)',
+                    display:'flex', alignItems:'center', justifyContent:'center', color:'#fff',
+                  }}><Ico.bot /></div>
+                  <span style={{ fontSize:10.5, color:'#8b93a8', fontWeight:700, letterSpacing:'0.04em', textTransform:'uppercase' as const }}>AI Assistant</span>
+                </div>
+              )}
+
+              <div style={{
+                maxWidth: msg.role === 'assistant' ? '92%' : '84%',
+                padding:'10px 13px', borderRadius:18, fontSize:13.5,
+                lineHeight:1.55, wordBreak:'break-word' as const,
+                ...(msg.role === 'user' ? {
+                  background:'linear-gradient(135deg,#1a73e8,#5c6bf5)',
+                  color:'#fff', borderBottomRightRadius:5,
+                } : {
+                  background:'#fff', color:'#1e2235',
+                  borderTopLeftRadius:5,
+                  border:'1px solid #e4e8f5',
+                  boxShadow:'0 1px 6px rgba(0,0,0,0.06)',
+                }),
+              }}>
+                <BubbleContent content={msg.content} isUser={msg.role === 'user'} />
+              </div>
+
+              {msg.type === 'initial' && i === 0 && (
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6, marginTop:8, width:'92%' }}>
+                  {quickReplies.map(btn => (
+                    <button key={btn} className="dqr" onClick={() => sendMessage(btn)} style={{
+                      background:'#fff', border:'1.5px solid #dde2f5', borderRadius:11,
+                      padding:'8px 10px', fontSize:12, fontWeight:500, color:'#3a5af5',
+                      cursor:'pointer', textAlign:'left', lineHeight:1.35, transition:'all .15s ease',
+                    }}>{btn}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {isTyping && (
+            <div className="drow a">
+              <div style={{ display:'flex', alignItems:'center', gap:5, marginBottom:4 }}>
+                <div style={{ width:18, height:18, borderRadius:6, background:'linear-gradient(135deg,#1a73e8,#7c3aed)', display:'flex', alignItems:'center', justifyContent:'center', color:'#fff' }}><Ico.bot /></div>
+                <span style={{ fontSize:10.5, color:'#8b93a8', fontWeight:700, letterSpacing:'0.04em', textTransform:'uppercase' as const }}>Typing…</span>
+              </div>
+              <div style={{ background:'#fff', border:'1px solid #e4e8f5', borderRadius:18, borderTopLeftRadius:5, padding:'12px 16px', display:'flex', gap:5, alignItems:'center', boxShadow:'0 1px 6px rgba(0,0,0,0.06)' }}>
+                <div className="ddot"/><div className="ddot"/><div className="ddot"/>
+              </div>
+            </div>
           )}
-          <span className="dzd-toggle-icon">
-            {isOpen ? <IconX /> : <IconChat />}
-          </span>
-        </button>
+        </div>
+
+        {/* ── QUICK ACTIONS OVERLAY ── */}
+        {showActions && (
+          <QuickActionsPanel onAction={sendMessage} onClose={() => setShowActions(false)} />
+        )}
+
+        {/* ── FOOTER ── */}
+        <div style={{ padding:'10px 12px 13px', background:'#fff', borderTop:'1px solid #eef0f8', flexShrink:0 }}>
+          <div style={{
+            display:'flex', alignItems:'flex-end', gap:7,
+            background:'#f3f5fb', borderRadius:14, padding:'8px 10px',
+            position:'relative',
+          }}>
+            <button className="dico" onClick={() => setShowEmojis(e => !e)} style={{
+              background:'none', border:'none', cursor:'pointer',
+              color:'#8b93a8', display:'flex', alignItems:'center', flexShrink:0, padding:2,
+            }}><Ico.smile /></button>
+
+            {showEmojis && (
+              <div style={{
+                position:'absolute', bottom:'100%', left:0, marginBottom:6,
+                background:'#fff', border:'1px solid #e4e8f5', borderRadius:13,
+                padding:9, display:'flex', gap:5, boxShadow:'0 4px 20px rgba(0,0,0,.1)', zIndex:20,
+              }}>
+                {emojis.map(e => (
+                  <span key={e} style={{ fontSize:19, cursor:'pointer', lineHeight:1, padding:2, transition:'transform .12s' }}
+                    onClick={() => { setInputValue(v => v + e); setShowEmojis(false); }}
+                    onMouseEnter={ev => (ev.currentTarget as HTMLSpanElement).style.transform='scale(1.3)'}
+                    onMouseLeave={ev => (ev.currentTarget as HTMLSpanElement).style.transform='none'}
+                  >{e}</span>
+                ))}
+              </div>
+            )}
+
+            <textarea ref={chatInputRef} value={inputValue} rows={1}
+              placeholder="Ask anything in any language…" disabled={isTyping}
+              onChange={e => setInputValue(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(inputValue); } }}
+              onInput={e => { const t = e.target as HTMLTextAreaElement; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,88)+'px'; }}
+              style={{
+                flex:1, background:'transparent', border:'none', outline:'none',
+                resize:'none', fontSize:13.5, lineHeight:1.5, color:'#1e2235',
+                fontFamily:'inherit', minHeight:22, maxHeight:88, overflowY:'auto', padding:0,
+              }}
+            />
+
+            <button className="dsend" onClick={() => sendMessage(inputValue)} disabled={!inputValue.trim() || isTyping} style={{
+              width:34, height:34, borderRadius:10,
+              background:'linear-gradient(135deg,#1a73e8,#6c47ff)',
+              border:'none', cursor:'pointer',
+              display:'flex', alignItems:'center', justifyContent:'center',
+              color:'#fff', flexShrink:0, alignSelf:'flex-end',
+              transition:'transform .12s, opacity .15s',
+            }}>
+              <Ico.send />
+            </button>
+          </div>
+          <div style={{ textAlign:'center', fontSize:10, color:'#b0b7cc', marginTop:7, letterSpacing:'0.02em' }}>
+            🤖 Powered by DzD SMM Panel · AI-powered support
+          </div>
+        </div>
       </div>
-    </>
+
+      {/* ── TOGGLE BUTTON ── */}
+      <button className={`dtog ${isOpen ? 'open' : ''}`} onClick={() => setIsOpen(o => !o)} style={{
+        width:58, height:58, borderRadius:17,
+        background: isOpen ? '#2d3561' : 'linear-gradient(135deg,#1565c0,#1a73e8 50%,#7c3aed)',
+        border:'none', cursor:'pointer',
+        display:'flex', alignItems:'center', justifyContent:'center',
+        color:'#fff', position:'relative',
+        boxShadow: isOpen ? '0 4px 16px rgba(0,0,0,.2)' : '0 5px 24px rgba(58,90,245,.44)',
+        transition:'transform .25s cubic-bezier(.34,1.4,.64,1), box-shadow .2s',
+      }}>
+        {unreadCount > 0 && !isOpen && (
+          <span style={{
+            position:'absolute', top:-5, right:-5, width:20, height:20,
+            background:'#ff4757', color:'#fff', fontSize:10, fontWeight:800,
+            borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center',
+            border:'2px solid #fff', animation:'bpop .3s cubic-bezier(.34,1.4,.64,1)',
+          }}>{unreadCount}</span>
+        )}
+        <span className="dico-spin">{isOpen ? <Ico.x /> : <Ico.chat />}</span>
+      </button>
+    </div>
   );
 }
