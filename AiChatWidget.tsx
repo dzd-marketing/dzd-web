@@ -354,7 +354,7 @@ export default function AIChatWidget() {
   };
 
   return (
-    <div style={S.host}>
+    <div style={S.host} className="dzd-host-mobile">
       <style>{`
         @keyframes mIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
         @keyframes tb  { 0%,60%,100%{transform:translateY(0);opacity:.5} 30%{transform:translateY(-5px);opacity:1} }
@@ -377,24 +377,31 @@ export default function AIChatWidget() {
         
         /* ✨ MOBILE OPTIMIZATIONS */
         @media(max-width:430px){
-          .dzd-winr { 
-            width:calc(100vw - 16px)!important; 
-            height:calc(100vh - 70px)!important; 
-            max-height:none!important;
-            border-radius:18px!important;
-            margin-bottom:8px!important;
-          }
           .dzd-host-mobile {
-            right:8px!important;
-            bottom:8px!important;
+            left:0!important;
+            right:0!important;
+            bottom:0!important;
+            align-items:center!important;
+            justify-content:center!important;
+          }
+          .dzd-winr { 
+            width:100vw!important; 
+            height:100vh!important; 
+            max-height:100vh!important;
+            border-radius:0!important;
+            margin-bottom:0!important;
+            margin-right:0!important;
           }
           .dtog-mobile {
-            width:54px!important;
-            height:54px!important;
-            border-radius:15px!important;
+            width:56px!important;
+            height:56px!important;
+            border-radius:16px!important;
+            position:fixed!important;
+            bottom:20px!important;
+            right:20px!important;
           }
           .dzd-header-mobile {
-            padding:12px 12px 8px!important;
+            padding:14px 14px 10px!important;
           }
           .dzd-header-btn-mobile {
             width:30px!important;
