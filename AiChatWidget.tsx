@@ -170,6 +170,7 @@ function QuickActionsPanel({ onAction, onClose }: { onAction: (t: string) => voi
       padding: '14px 13px', zIndex: 10,
       boxShadow: '0 -6px 24px rgba(0,0,0,0.08)',
       animation: 'qaUp 0.22s ease',
+      pointerEvents: 'auto',
     }}>
       <style>{`@keyframes qaUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }`}</style>
       {/* Header */}
@@ -321,21 +322,32 @@ export default function AIChatWidget() {
   // ── Styles ────────────────────────────────────────────────────
   const S = {
     host: {
-      position: 'fixed' as const, right: 20, bottom: 20, zIndex: 9999,
-      display: 'flex', flexDirection: 'column' as const, alignItems: 'flex-end',
+      position: 'fixed' as const, 
+      right: 20, 
+      bottom: 20, 
+      zIndex: 9999,
+      display: 'flex', 
+      flexDirection: 'column' as const, 
+      alignItems: 'flex-end',
       fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
+      pointerEvents: 'none' as const, // ✨ CRITICAL: Container doesn't block clicks
     },
     win: (open: boolean) => ({
-      marginBottom: 12, width: 372,
-      height: 590, maxHeight: 'calc(100vh - 110px)',
-      background: '#fff', borderRadius: 22,
+      marginBottom: 12, 
+      width: 372,
+      height: 590, 
+      maxHeight: 'calc(100vh - 110px)',
+      background: '#fff', 
+      borderRadius: 22,
       boxShadow: '0 12px 50px rgba(20,40,120,0.17), 0 2px 8px rgba(0,0,0,0.07)',
-      display: 'flex', flexDirection: 'column' as const, overflow: 'hidden',
+      display: 'flex', 
+      flexDirection: 'column' as const, 
+      overflow: 'hidden',
       transformOrigin: 'bottom right',
       transition: 'transform 0.32s cubic-bezier(0.34,1.4,0.64,1), opacity 0.22s ease',
       transform: open ? 'scale(1) translateY(0)' : 'scale(0.82) translateY(16px)',
       opacity: open ? 1 : 0,
-      pointerEvents: (open ? 'auto' : 'none') as any,
+      pointerEvents: (open ? 'auto' : 'none') as any, // ✨ Window is clickable only when open
       border: '1px solid rgba(0,0,0,0.06)',
       position: 'relative' as const,
     }),
@@ -362,8 +374,41 @@ export default function AIChatWidget() {
         .dtog:hover{ transform:scale(1.08); box-shadow:0 8px 30px rgba(58,90,245,.52)!important; }
         .dico-spin { transition:transform .28s cubic-bezier(.34,1.2,.64,1); }
         .dtog.open .dico-spin { transform:rotate(90deg); }
+        
+        /* ✨ MOBILE OPTIMIZATIONS */
         @media(max-width:430px){
-          .dzd-winr { width:calc(100vw - 20px)!important; height:calc(100vh - 80px)!important; max-height:none!important; }
+          .dzd-winr { 
+            width:calc(100vw - 16px)!important; 
+            height:calc(100vh - 70px)!important; 
+            max-height:none!important;
+            border-radius:18px!important;
+            margin-bottom:8px!important;
+          }
+          .dzd-host-mobile {
+            right:8px!important;
+            bottom:8px!important;
+          }
+          .dtog-mobile {
+            width:54px!important;
+            height:54px!important;
+            border-radius:15px!important;
+          }
+          .dzd-header-mobile {
+            padding:12px 12px 8px!important;
+          }
+          .dzd-header-btn-mobile {
+            width:30px!important;
+            height:30px!important;
+          }
+        }
+        
+        /* Prevent body scroll when chat is open on mobile */
+        @media(max-width:430px){
+          body.chat-open {
+            overflow:hidden!important;
+            position:fixed!important;
+            width:100%!important;
+          }
         }
       `}</style>
 
@@ -380,7 +425,7 @@ export default function AIChatWidget() {
           <div style={{ position:'absolute', bottom:-25, left:15, width:90, height:90, background:'rgba(255,255,255,0.05)', borderRadius:'50%' }} />
 
           {/* Main header row */}
-          <div style={{ display:'flex', alignItems:'center', padding:'15px 15px 11px', position:'relative', zIndex:1 }}>
+          <div className="dzd-header-mobile" style={{ display:'flex', alignItems:'center', padding:'15px 15px 11px', position:'relative', zIndex:1 }}>
             {/* Avatar */}
             <div style={{
               width:44, height:44, borderRadius:13,
@@ -411,7 +456,7 @@ export default function AIChatWidget() {
                 { icon: <Ico.trash />, title: 'Clear chat', cls:'dhbtn dd', onClick: clearChat },
                 { icon: <Ico.down />, title: 'Close', cls:'dhbtn', onClick: () => setIsOpen(false) },
               ].map((b, i) => (
-                <button key={i} title={b.title} onClick={b.onClick} className={b.cls} style={{
+                <button key={i} title={b.title} onClick={b.onClick} className={`${b.cls} dzd-header-btn-mobile`} style={{
                   background:'rgba(255,255,255,0.14)', border:'1.5px solid rgba(255,255,255,0.22)',
                   borderRadius:9, width:32, height:32, cursor:'pointer',
                   display:'flex', alignItems:'center', justifyContent:'center',
@@ -437,6 +482,7 @@ export default function AIChatWidget() {
           flex:1, overflowY:'auto', padding:'16px 13px',
           display:'flex', flexDirection:'column', gap:10,
           background:'#f5f7fb', minHeight:0,
+          WebkitOverflowScrolling: 'touch', // ✨ Smooth scrolling on iOS
         }}>
           {messages.map((msg, i) => (
             <div key={i} className={`drow ${msg.role === 'user' ? 'u' : 'a'}`}>
@@ -517,6 +563,7 @@ export default function AIChatWidget() {
                 position:'absolute', bottom:'100%', left:0, marginBottom:6,
                 background:'#fff', border:'1px solid #e4e8f5', borderRadius:13,
                 padding:9, display:'flex', gap:5, boxShadow:'0 4px 20px rgba(0,0,0,.1)', zIndex:20,
+                pointerEvents:'auto',
               }}>
                 {emojis.map(e => (
                   <span key={e} style={{ fontSize:19, cursor:'pointer', lineHeight:1, padding:2, transition:'transform .12s' }}
@@ -558,7 +605,17 @@ export default function AIChatWidget() {
       </div>
 
       {/* ── TOGGLE BUTTON ── */}
-      <button className={`dtog ${isOpen ? 'open' : ''}`} onClick={() => setIsOpen(o => !o)} style={{
+      <button className={`dtog dtog-mobile ${isOpen ? 'open' : ''}`} onClick={() => {
+        setIsOpen(o => !o);
+        // ✨ Prevent body scroll on mobile when chat is open
+        if (typeof window !== 'undefined') {
+          if (!isOpen) {
+            document.body.classList.add('chat-open');
+          } else {
+            document.body.classList.remove('chat-open');
+          }
+        }
+      }} style={{
         width:58, height:58, borderRadius:17,
         background: isOpen ? '#2d3561' : 'linear-gradient(135deg,#1565c0,#1a73e8 50%,#7c3aed)',
         border:'none', cursor:'pointer',
@@ -566,6 +623,7 @@ export default function AIChatWidget() {
         color:'#fff', position:'relative',
         boxShadow: isOpen ? '0 4px 16px rgba(0,0,0,.2)' : '0 5px 24px rgba(58,90,245,.44)',
         transition:'transform .25s cubic-bezier(.34,1.4,.64,1), box-shadow .2s',
+        pointerEvents:'auto', // ✨ CRITICAL: Button is always clickable
       }}>
         {unreadCount > 0 && !isOpen && (
           <span style={{
