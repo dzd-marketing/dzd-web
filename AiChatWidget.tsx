@@ -36,7 +36,6 @@ const Ico = {
 };
 
 // ─── Table → Card Transformer ─────────────────────────────────
-// Replaces wide markdown tables with responsive stacked cards
 function TableToCards({ raw }: { raw: string }) {
   const lines = raw.trim().split('\n').filter(l => l.trim() && !/^\|[-\s|]+\|$/.test(l.trim()));
   if (lines.length < 2) return <span style={{ fontSize: 13, color: '#555' }}>{raw}</span>;
@@ -49,7 +48,6 @@ function TableToCards({ raw }: { raw: string }) {
 
   if (rows.length === 0) return null;
 
-  // 2-col or 1-row → key-value layout
   if (headers.length <= 2 || rows.length === 1) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
@@ -74,7 +72,6 @@ function TableToCards({ raw }: { raw: string }) {
     );
   }
 
-  // Multi-row: one card per row
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
       {rows.map((row, ri) => (
@@ -82,7 +79,6 @@ function TableToCards({ raw }: { raw: string }) {
           background: '#f6f8ff', border: '1px solid #e2e6f5',
           borderRadius: 12, overflow: 'hidden',
         }}>
-          {/* Card number badge */}
           <div style={{
             background: 'linear-gradient(135deg, #1a73e8, #7c3aed)',
             padding: '5px 12px',
@@ -112,7 +108,6 @@ function BubbleContent({ content, isUser }: { content: string; isUser: boolean }
   if (isUser) {
     return <span style={{ whiteSpace: 'pre-wrap' }}>{content}</span>;
   }
-  // Split out markdown tables and render them as cards
   const TABLE_RE = /((?:\|[^\n]+\|\n)+(?:\|[-:\s|]+\|\n?)(?:\|[^\n]+\|\n?)*)/g;
   const parts: React.ReactNode[] = [];
   let last = 0, match: RegExpExecArray | null;
@@ -173,12 +168,10 @@ function QuickActionsPanel({ onAction, onClose }: { onAction: (t: string) => voi
       pointerEvents: 'auto',
     }}>
       <style>{`@keyframes qaUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }`}</style>
-      {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 11 }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Quick Actions</span>
         <button onClick={onClose} style={{ background: '#f3f5fb', border: 'none', borderRadius: 7, width: 26, height: 26, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b93a8' }}><Ico.x /></button>
       </div>
-      {/* Action Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginBottom: 14 }}>
         {actions.map((a, i) => (
           <button key={i} onClick={() => { onAction(a.prompt); onClose(); }} style={{
@@ -194,7 +187,6 @@ function QuickActionsPanel({ onAction, onClose }: { onAction: (t: string) => voi
           </button>
         ))}
       </div>
-      {/* Contact */}
       <div style={{ borderTop: '1px solid #eef0f8', paddingTop: 12 }}>
         <div style={{ fontSize: 10.5, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>Contact Admin</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -319,7 +311,6 @@ export default function AIChatWidget() {
 
   const quickReplies = ["Deposit funds 💳", "Instagram Likes 📸", "API access 🔧", "Place an order 🛒"];
 
-  // ── Styles ────────────────────────────────────────────────────
   const S = {
     host: {
       position: 'fixed' as const, 
@@ -330,7 +321,7 @@ export default function AIChatWidget() {
       flexDirection: 'column' as const, 
       alignItems: 'flex-end',
       fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
-      pointerEvents: 'none' as const, // ✨ CRITICAL: Container doesn't block clicks
+      pointerEvents: 'none' as const,
     },
     win: (open: boolean) => ({
       marginBottom: 12, 
@@ -347,7 +338,7 @@ export default function AIChatWidget() {
       transition: 'transform 0.32s cubic-bezier(0.34,1.4,0.64,1), opacity 0.22s ease',
       transform: open ? 'scale(1) translateY(0)' : 'scale(0.82) translateY(16px)',
       opacity: open ? 1 : 0,
-      pointerEvents: (open ? 'auto' : 'none') as any, // ✨ Window is clickable only when open
+      pointerEvents: (open ? 'auto' : 'none') as any,
       border: '1px solid rgba(0,0,0,0.06)',
       position: 'relative' as const,
     }),
@@ -375,49 +366,75 @@ export default function AIChatWidget() {
         .dico-spin { transition:transform .28s cubic-bezier(.34,1.2,.64,1); }
         .dtog.open .dico-spin { transform:rotate(90deg); }
         
-/* ✨ MOBILE OPTIMIZATIONS */
-@media(max-width:430px){
-  .dzd-host-mobile {
-    left:0!important;
-    right:0!important;
-    bottom:0!important;
-    align-items:center!important;
-    justify-content:center!important;
-  }
-  .dzd-winr { 
-    width:100vw!important; 
-    height:100vh!important; 
-    max-height:100vh!important;
-    border-radius:0!important;
-    margin-bottom:0!important;
-    margin-right:0!important;
-  }
-  .dtog-mobile {
-    width:56px!important;
-    height:56px!important;
-    border-radius:16px!important;
-    position:fixed!important;
-    bottom:20px!important;
-    right:20px!important;
-  }
-  .dzd-header-mobile {
-    padding:12px 12px 8px!important;
-  }
-  .dzd-header-btn-mobile {
-    width:28px!important;
-    height:28px!important;
-  }
-  
-  /* FIX: Adjust close button and header buttons spacing */
-  .dzd-header-mobile .dhbtn {
-    margin-left: 4px !important;
-  }
-  
-  /* FIX: Ensure footer/send area has enough padding */
-  .dzd-winr > div:last-child {
-    padding-bottom: 20px !important;
-  }
-}
+        /* ✨ MOBILE OPTIMIZATIONS - FIXED */
+        @media(max-width:430px){
+          .dzd-host-mobile {
+            left:0!important;
+            right:0!important;
+            bottom:0!important;
+            align-items:center!important;
+            justify-content:center!important;
+          }
+          .dzd-winr { 
+            width:100vw!important; 
+            height:100vh!important; 
+            max-height:100vh!important;
+            border-radius:0!important;
+            margin-bottom:0!important;
+            margin-right:0!important;
+            position:fixed!important;
+            top:0!important;
+            left:0!important;
+            right:0!important;
+            bottom:0!important;
+            display:flex!important;
+            flex-direction:column!important;
+          }
+          .dtog-mobile {
+            width:56px!important;
+            height:56px!important;
+            border-radius:16px!important;
+            position:fixed!important;
+            bottom:20px!important;
+            right:20px!important;
+            z-index:10000!important;
+          }
+          .dzd-header-mobile {
+            padding:12px 12px 8px!important;
+          }
+          .dzd-header-btn-mobile {
+            width:28px!important;
+            height:28px!important;
+          }
+          
+          /* 🔥 CRITICAL FIX - Ensures footer is at bottom and send button is accessible */
+          .dzd-winr > div:last-child {
+            margin-top: auto !important;
+            position: sticky !important;
+            bottom: 0 !important;
+            background: white !important;
+            z-index: 20 !important;
+            padding-bottom: env(safe-area-inset-bottom, 20px) !important;
+          }
+          
+          /* Ensure messages area scrolls properly */
+          .dzd-winr [style*="overflowY"] {
+            flex: 1 !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+          }
+          
+          /* Send button stays clickable */
+          .dsend {
+            position: relative !important;
+            z-index: 30 !important;
+          }
+          
+          /* Fix textarea visibility */
+          textarea {
+            font-size: 16px !important;
+          }
+        }
         
         /* Prevent body scroll when chat is open on mobile */
         @media(max-width:430px){
@@ -437,13 +454,10 @@ export default function AIChatWidget() {
           background: 'linear-gradient(135deg, #1565c0 0%, #1a73e8 50%, #7c3aed 100%)',
           flexShrink: 0, position: 'relative', overflow: 'hidden',
         }}>
-          {/* decorative circles */}
           <div style={{ position:'absolute', top:-35, right:-25, width:120, height:120, background:'rgba(255,255,255,0.07)', borderRadius:'50%' }} />
           <div style={{ position:'absolute', bottom:-25, left:15, width:90, height:90, background:'rgba(255,255,255,0.05)', borderRadius:'50%' }} />
 
-          {/* Main header row */}
           <div className="dzd-header-mobile" style={{ display:'flex', alignItems:'center', padding:'15px 15px 11px', position:'relative', zIndex:1 }}>
-            {/* Avatar */}
             <div style={{
               width:44, height:44, borderRadius:13,
               background:'rgba(255,255,255,0.18)',
@@ -458,7 +472,6 @@ export default function AIChatWidget() {
                 boxShadow:'0 0 0 2px rgba(255,255,255,0.9)',
               }} />
             </div>
-            {/* Info */}
             <div style={{ marginLeft:11, flex:1 }}>
               <div style={{ color:'#fff', fontSize:15, fontWeight:700, letterSpacing:'0.01em' }}>DzD AI Support</div>
               <div style={{ color:'rgba(255,255,255,0.78)', fontSize:11, marginTop:2, display:'flex', alignItems:'center', gap:5 }}>
@@ -466,7 +479,6 @@ export default function AIChatWidget() {
                 Online · Multilingual · 24/7
               </div>
             </div>
-            {/* Buttons */}
             <div style={{ display:'flex', gap:6 }}>
               {[
                 { icon: <Ico.zap />, title: 'Quick actions', cls:'dhbtn', onClick: () => setShowActions(s => !s) },
@@ -483,7 +495,6 @@ export default function AIChatWidget() {
             </div>
           </div>
 
-          {/* Sub-banner */}
           <div style={{
             background:'rgba(0,0,0,0.1)', padding:'7px 16px',
             display:'flex', alignItems:'center', gap:6,
@@ -499,7 +510,7 @@ export default function AIChatWidget() {
           flex:1, overflowY:'auto', padding:'16px 13px',
           display:'flex', flexDirection:'column', gap:10,
           background:'#f5f7fb', minHeight:0,
-          WebkitOverflowScrolling: 'touch', // ✨ Smooth scrolling on iOS
+          WebkitOverflowScrolling: 'touch',
         }}>
           {messages.map((msg, i) => (
             <div key={i} className={`drow ${msg.role === 'user' ? 'u' : 'a'}`}>
@@ -564,7 +575,14 @@ export default function AIChatWidget() {
         )}
 
         {/* ── FOOTER ── */}
-        <div style={{ padding:'10px 12px 13px', background:'#fff', borderTop:'1px solid #eef0f8', flexShrink:0 }}>
+        <div style={{ 
+          padding:'10px 12px 13px', 
+          background:'#fff', 
+          borderTop:'1px solid #eef0f8', 
+          flexShrink:0,
+          position: 'relative',
+          zIndex: 20,
+        }}>
           <div style={{
             display:'flex', alignItems:'flex-end', gap:7,
             background:'#f3f5fb', borderRadius:14, padding:'8px 10px',
@@ -611,6 +629,8 @@ export default function AIChatWidget() {
               display:'flex', alignItems:'center', justifyContent:'center',
               color:'#fff', flexShrink:0, alignSelf:'flex-end',
               transition:'transform .12s, opacity .15s',
+              position: 'relative',
+              zIndex: 30,
             }}>
               <Ico.send />
             </button>
@@ -624,7 +644,6 @@ export default function AIChatWidget() {
       {/* ── TOGGLE BUTTON ── */}
       <button className={`dtog dtog-mobile ${isOpen ? 'open' : ''}`} onClick={() => {
         setIsOpen(o => !o);
-        // ✨ Prevent body scroll on mobile when chat is open
         if (typeof window !== 'undefined') {
           if (!isOpen) {
             document.body.classList.add('chat-open');
@@ -640,7 +659,7 @@ export default function AIChatWidget() {
         color:'#fff', position:'relative',
         boxShadow: isOpen ? '0 4px 16px rgba(0,0,0,.2)' : '0 5px 24px rgba(58,90,245,.44)',
         transition:'transform .25s cubic-bezier(.34,1.4,.64,1), box-shadow .2s',
-        pointerEvents:'auto', // ✨ CRITICAL: Button is always clickable
+        pointerEvents:'auto',
       }}>
         {unreadCount > 0 && !isOpen && (
           <span style={{
