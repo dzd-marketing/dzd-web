@@ -366,7 +366,7 @@ export default function AIChatWidget() {
         .dico-spin { transition:transform .28s cubic-bezier(.34,1.2,.64,1); }
         .dtog.open .dico-spin { transform:rotate(90deg); }
         
-        /* ✨ MOBILE OPTIMIZATIONS - FIXED */
+        /* ✨ MOBILE OPTIMIZATIONS - HIDE CLOSE BUTTON ON MOBILE */
         @media(max-width:430px){
           .dzd-host-mobile {
             left:0!important;
@@ -382,13 +382,6 @@ export default function AIChatWidget() {
             border-radius:0!important;
             margin-bottom:0!important;
             margin-right:0!important;
-            position:fixed!important;
-            top:0!important;
-            left:0!important;
-            right:0!important;
-            bottom:0!important;
-            display:flex!important;
-            flex-direction:column!important;
           }
           .dtog-mobile {
             width:56px!important;
@@ -397,42 +390,23 @@ export default function AIChatWidget() {
             position:fixed!important;
             bottom:20px!important;
             right:20px!important;
-            z-index:10000!important;
           }
           .dzd-header-mobile {
-            padding:12px 12px 8px!important;
+            padding:14px 14px 10px!important;
           }
           .dzd-header-btn-mobile {
-            width:28px!important;
-            height:28px!important;
+            width:30px!important;
+            height:30px!important;
           }
           
-          /* 🔥 CRITICAL FIX - Ensures footer is at bottom and send button is accessible */
-          .dzd-winr > div:last-child {
-            margin-top: auto !important;
-            position: sticky !important;
-            bottom: 0 !important;
-            background: white !important;
-            z-index: 20 !important;
-            padding-bottom: env(safe-area-inset-bottom, 20px) !important;
+          /* 🔥 HIDE THE CLOSE BUTTON ON MOBILE - THIS IS THE FIX */
+          .dzd-header-mobile button:last-child {
+            display: none !important;
           }
           
-          /* Ensure messages area scrolls properly */
-          .dzd-winr [style*="overflowY"] {
-            flex: 1 !important;
-            overflow-y: auto !important;
-            -webkit-overflow-scrolling: touch !important;
-          }
-          
-          /* Send button stays clickable */
-          .dsend {
-            position: relative !important;
-            z-index: 30 !important;
-          }
-          
-          /* Fix textarea visibility */
-          textarea {
-            font-size: 16px !important;
+          /* Also hide the down/close icon button specifically */
+          button[title="Close"] {
+            display: none !important;
           }
         }
         
