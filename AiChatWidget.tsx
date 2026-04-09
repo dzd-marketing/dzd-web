@@ -6,7 +6,7 @@ import rehypeRaw from 'rehype-raw';
 // ============================================================
 // 🔧 CONFIG
 // ============================================================
-const CHAT_WORKER_URL  = 'https://chat-widget-ten-omega.vercel.app';
+const CHAT_WORKER_URL  = 'https://chat-worker.sitewasd2026.workers.dev';
 const HISTORY_API_BASE = 'https://chat-widget-api.sitewasd2026.workers.dev';
 
 interface Message {
