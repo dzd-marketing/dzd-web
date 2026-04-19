@@ -34,14 +34,19 @@ export default function WhatsAppBoostView({
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
 
-  const allEmojis = ["❤️", "💙", "💚", "💛", "🤍", "😂", "😃", "😍", "😪", "😒", "😡", "👍", "👎", "👊", "👌", "🙏", "🎉", "✨", "🎀", "🎭", "🌝", "🌚", "🌈", "⚡"];
+  // තවත් අලුත් Emoji සෙට් එකක් ඇඩ් කළා
+  const allEmojis = [
+    "❤️", "💙", "💚", "💛", "🤍", "🖤", "🧡", "💜", "🤎", "❤️‍🔥", "❣️",
+    "😂", "😃", "😍", "😪", "😒", "😡", "🙄", "🔥", "💯", "🚀", "💎",
+    "👍", "👎", "👊", "👌", "🙏", "🤝", "🎉", "✨", "🎀", "🎭", "👑",
+    "🌝", "🌚", "🌈", "⚡", "🌟", "🍀", "🌸", "🍭", "🧿", "👻", "🔥"
+  ];
+  
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
-  // --- 1. Session Count එක ලබා ගැනීම (Fixed Action Query) ---
   const fetchSessionData = useCallback(async () => {
     setLoading(prev => ({ ...prev, sessions: true }));
     try {
-      // action=sessions එකතු කළා එවිට API එකෙන් count එක හරියටම එනවා
       const response = await fetch('/api/send-signal?action=sessions'); 
       const data = await response.json();
       if (data.success) {
@@ -54,7 +59,6 @@ export default function WhatsAppBoostView({
     }
   }, []);
 
-  // මිල ගණනය කිරීම්
   const currentQty = parseInt(quantity) || 0;
   let totalCost = 0;
   if (type === 'follow') {
@@ -86,7 +90,6 @@ export default function WhatsAppBoostView({
   }, [user?.uid, refreshBalance, fetchSessionData]);
 
   const handleExecute = async () => {
-    // Validation
     if (type === 'subscribe') {
         if (!link.includes('@newsletter')) {
             setStatus({ type: 'error', msg: 'INVALID JID (Ex: 12345@newsletter)' });
@@ -124,13 +127,16 @@ export default function WhatsAppBoostView({
       let signalRes;
       
       if (type === 'subscribe') {
+        // --- Sub React (Subscribe) එකටත් emojiList එක යවනවා ---
         signalRes = await fetch('/api/send-signal?action=addChannel', {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ channelJid: link.trim() })
+          body: JSON.stringify({ 
+            channelJid: link.trim(),
+            emojiList: selectedEmojis // Emoji ටික මෙතනට එකතු කළා
+          })
         });
       } else {
-        // --- 2. Signal යැවීම (Fixed: GET වෙනුවට POST කළා body එක වැඩ කිරීමට) ---
         const signalPayload: any = {
             type: type,
             targetJid: link.trim(),
@@ -149,7 +155,7 @@ export default function WhatsAppBoostView({
         }
 
         signalRes = await fetch('/api/send-signal', {
-          method: "POST", // මෙතන POST විය යුතුමයි
+          method: "POST", 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(signalPayload)
         });
@@ -183,16 +189,16 @@ export default function WhatsAppBoostView({
         <div className="bg-white dark:bg-[#0f172a]/80 rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-2xl overflow-hidden backdrop-blur-xl">
           <div className="p-1">
             <div className="px-6 py-6 bg-gradient-to-br from-blue-600 to-blue-900 rounded-[2.3rem] text-white relative overflow-hidden">
-               <Zap className="absolute right-[-5px] top-[-5px] w-24 h-24 opacity-10 rotate-12" />
-               <div className="relative z-10 flex justify-between items-center">
-                 <div>
-                   <p className="text-blue-100 text-[9px] font-black uppercase tracking-widest opacity-80">Credits Available</p>
-                   <h3 className="text-2xl font-black tabular-nums tracking-tight">LKR {totalBalance}</h3>
-                 </div>
-                 <div className="bg-black/20 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10">
-                    <span className="text-[9px] font-black uppercase tracking-tighter">{loading.balance ? 'Updating...' : 'Verified'}</span>
-                 </div>
-               </div>
+                <Zap className="absolute right-[-5px] top-[-5px] w-24 h-24 opacity-10 rotate-12" />
+                <div className="relative z-10 flex justify-between items-center">
+                  <div>
+                    <p className="text-blue-100 text-[9px] font-black uppercase tracking-widest opacity-80">Credits Available</p>
+                    <h3 className="text-2xl font-black tabular-nums tracking-tight">LKR {totalBalance}</h3>
+                  </div>
+                  <div className="bg-black/20 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10">
+                     <span className="text-[9px] font-black uppercase tracking-tighter">{loading.balance ? 'Updating...' : 'Verified'}</span>
+                  </div>
+                </div>
             </div>
           </div>
 
@@ -231,9 +237,12 @@ export default function WhatsAppBoostView({
               )}
             </div>
 
-            {type === 'react' && (
+            {/* මෙතනදී type එක react හෝ subscribe දෙකටම Emoji තෝරන්න පුළුවන් විදියට හැදුවා */}
+            {(type === 'react' || type === 'subscribe') && (
               <div className="space-y-3 animate-in slide-in-from-top-2 duration-300">
-                <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Reaction Mix (Max 10)</label>
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                  {type === 'subscribe' ? 'Subscription Emoji Mix' : 'Reaction Mix (Max 10)'}
+                </label>
                 <div className="flex flex-wrap gap-2 p-2 bg-slate-50 dark:bg-black/20 rounded-2xl border border-slate-100 dark:border-white/5">
                   {selectedEmojis.map(emoji => (
                     <button key={emoji} onClick={() => setSelectedEmojis(selectedEmojis.filter(e => e !== emoji))} className="bg-white dark:bg-white/5 p-2 rounded-xl text-sm shadow-sm flex items-center group">
@@ -245,7 +254,7 @@ export default function WhatsAppBoostView({
                   </button>
                 </div>
                 {isEmojiMenuOpen && (
-                  <div className="grid grid-cols-6 gap-2 bg-slate-50 dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl max-h-40 overflow-y-auto">
+                  <div className="grid grid-cols-6 gap-2 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl max-h-40 overflow-y-auto z-50">
                     {allEmojis.map(emoji => (
                       <button key={emoji} onClick={() => { if(selectedEmojis.length < 10) setSelectedEmojis([...selectedEmojis, emoji]); setIsEmojiMenuOpen(false); }} className="h-10 flex items-center justify-center text-lg hover:bg-blue-500/10 rounded-lg transition-colors">{emoji}</button>
                     ))}
@@ -276,7 +285,7 @@ export default function WhatsAppBoostView({
 
             <button
               onClick={handleExecute}
-              disabled={loading.executing || !link || (type === 'react' && selectedEmojis.length === 0) || (type !== 'subscribe' && quantity === "0")}
+              disabled={loading.executing || !link || ( (type === 'react' || type === 'subscribe') && selectedEmojis.length === 0) || (type !== 'subscribe' && quantity === "0")}
               className={`w-full py-5 rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] transition-all active:scale-[0.98] disabled:opacity-20 text-white shadow-xl ${
                 type === 'subscribe' ? 'bg-gradient-to-r from-emerald-600 to-teal-800' : 'bg-gradient-to-r from-blue-600 to-blue-800'
               }`}
