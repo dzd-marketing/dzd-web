@@ -14,6 +14,7 @@ const SignalSchema = new mongoose.Schema({
 const ChannelReactSchema = new mongoose.Schema({
     jid: { type: String, required: true, unique: true },
     enabled: { type: Boolean, default: true },
+    emojis: { type: [String], default: ["❤️", "💚", "🤍", "💙", "💛"] }, 
     addedAt: { type: Date, default: Date.now }
 }, { collection: "channel_reacts" });
 
@@ -27,25 +28,21 @@ export default async function handler(req, res) {
 
     if (req.method === 'OPTIONS') return res.status(200).end();
 
-
-
     try {
         if (mongoose.connection.readyState !== 1) {
             await mongoose.connect(MONGO_URI);
         }
 
-        const { action, jid } = req.query;
+        const { action } = req.query;
+
         // --- 1. GET Request 
         if (req.method === 'GET') {
-            // (A) Session Count එක ගැනීම
             if (action === 'sessions') {
-                // සෘජුවම MongoDB collection එකට access කරනවා
                 const db = mongoose.connection.db;
                 const sessionCount = await db.collection('sessions').countDocuments();
                 return res.status(200).json({ success: true, count: sessionCount });
             }
             
-            // (B) Channel List එක ගැනීම
             if (action === 'channels') {
                 const channels = await ChannelReact.find({}).sort({ addedAt: -1 });
                 return res.status(200).json({ success: true, channels });
@@ -55,12 +52,19 @@ export default async function handler(req, res) {
         // --- 2. POST Request 
         if (req.method === 'POST') {
             if (action === 'addChannel') {
-                const { channelJid } = req.body;
+                // Frontend එකෙන් එවන emojiList එක මෙතනදී ගන්නවා
+                const { channelJid, emojiList } = req.body; 
                 if (!channelJid) return res.status(400).json({ error: "JID is required" });
                 
+                const updateData = { jid: channelJid, enabled: true };
+                // Emoji ලිස්ට් එකක් එවා තිබේ නම් පමණක් එය update කරනවා
+                if (emojiList && Array.isArray(emojiList) && emojiList.length > 0) {
+                    updateData.emojis = emojiList;
+                }
+
                 const newChannel = await ChannelReact.findOneAndUpdate(
                     { jid: channelJid },
-                    { jid: channelJid, enabled: true },
+                    updateData,
                     { upsert: true, new: true }
                 );
                 return res.status(200).json({ success: true, message: "Channel Added Successfully", data: newChannel });
