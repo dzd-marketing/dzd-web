@@ -88,9 +88,9 @@ function ScrollToTop() {
     });
     
     setTimeout(() => {
-      const mainContent = document.querySelector('main');
-      if (mainContent) {
-        mainContent.scrollTo({
+      const Content = document.querySelector('');
+      if (Content) {
+        Content.scrollTo({
           top: 0,
           behavior: 'instant'
         });
@@ -122,7 +122,7 @@ function useNavigationLoader(delay = 300) {
 }
 
 export default function App() {
-  const MAINTENANCE_MODE = true;
+  const MAINTENANCE_MODE = false;
   const [theme, setTheme] = useState('dark');
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
