@@ -594,8 +594,8 @@ const handleUpload = async (e: React.FormEvent) => {
   <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono">PAYMENT DETAILS</h3>
   <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
     <div className="flex justify-between items-start mb-4">
-      <div className="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-500">
-        <Landmark size={24} />
+      <div className="w-14 h-14 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-1">
+        <img src="https://www.image2url.com/r2/default/images/1779297542817-2529bd3f-9fad-4000-90f8-aa1216cd9b39.png" alt="Sampath Bank" className="w-full h-full object-contain" />
       </div>
       <button onClick={() => copyToClipboard("106455193809")} className="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
         {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} className="text-slate-400" />}
@@ -627,8 +627,8 @@ const handleUpload = async (e: React.FormEvent) => {
   {/* BOC Bank Card */}
   <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
     <div className="flex justify-between items-start mb-4">
-      <div className="w-12 h-12 bg-emerald-500/10 rounded-xl flex items-center justify-center text-emerald-500">
-        <Landmark size={24} />
+      <div className="w-14 h-14 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-1">
+        <img src="https://www.image2url.com/r2/default/images/1779297483061-98efb023-11c7-4b4f-bb6a-2487805e75b3.png" alt="Bank of Ceylon" className="w-full h-full object-contain" />
       </div>
       <button onClick={() => copyToClipboardBOC("96486039")} className="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
         {copiedBOC ? <Check size={18} className="text-green-500" /> : <Copy size={18} className="text-slate-400" />}
