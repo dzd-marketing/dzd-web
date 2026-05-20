@@ -16,8 +16,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // ── Determine which provider this request is for ──────────────────────────
-  // Frontend sends: { provider: 'premium', action: 'add', ... }
-  // If provider is missing or 'default', routes to the default SMM panel.
   const provider = req.body?.provider || 'default';
 
   // Remove 'provider' from the params we forward upstream — it's internal only
@@ -32,8 +30,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: 'Premium API configuration missing on server' });
     }
 
-    // Allowlist — only safe order actions exposed through this proxy
-    const allowedActions = ['add', 'status', 'services'];
+    // Allowlist — ✅ ADD 'balance' TO THE LIST
+    const allowedActions = ['add', 'status', 'services', 'balance'];
     if (!allowedActions.includes(forwardParams.action)) {
       return res.status(403).json({ error: 'Action not allowed for premium provider' });
     }
