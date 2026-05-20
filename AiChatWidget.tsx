@@ -18,35 +18,24 @@ export default function AIChatWidget() {
     // Add CSS to hide specific elements
     const style = document.createElement('style');
     style.textContent = `
-      /* Hide the floating promo/verification badge */
-      #mhvmsd123vns1779313209711 {
+      /* Hide the "powered by Tawk.to" section - targets any div with the pattern */
+      div[id^="eh8j8pth2j1o"] {
+        display: none !important;
+      }
+      
+      /* Hide any element that contains the Tawk.to logo/svg */
+      div:has(> a > span > svg[viewBox="0 0 107 15"]) {
         display: none !important;
       }
       
       /* Hide the toolbar menu */
       .tawk-toolbar-menu,
-      .tawk-dropdown-menu,
-      .tawk-dropdown-menu-right {
+      .tawk-dropdown-menu {
         display: none !important;
       }
       
-      /* Hide any menu buttons */
+      /* Hide menu button */
       .tawk-header-text {
-        display: none !important;
-      }
-      
-      /* Hide menu icon */
-      .tawk-icon-menu {
-        display: none !important;
-      }
-      
-      /* Additional hiding for any dropdowns */
-      .tawk-dropdown {
-        display: none !important;
-      }
-      
-      /* Hide any promotional elements */
-      .tawk-toolbar-menu button[role="button"] {
         display: none !important;
       }
     `;
