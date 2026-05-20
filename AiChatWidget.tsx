@@ -5,7 +5,7 @@ export default function AIChatWidget() {
     // Load Tawk.to script
     const script = document.createElement('script');
     script.async = true;
-    script.src = 'https://embed.tawk.to/69c96fc742ccda1c37ccbb51/1jp3hcfj1';
+    script.src = 'https://embed.tawk.to/69c96fc742ccda1c37ccbb51/1jktdp9gc';
     script.charset = 'UTF-8';
     script.setAttribute('crossorigin', '*');
     
@@ -15,10 +15,50 @@ export default function AIChatWidget() {
     
     document.head.appendChild(script);
 
+    // Add CSS to hide specific elements
+    const style = document.createElement('style');
+    style.textContent = `
+      /* Hide the floating promo/verification badge */
+      #eh8j8pth2j1o1779312072739 {
+        display: none !important;
+      }
+      
+      /* Hide the toolbar menu */
+      .tawk-toolbar-menu,
+      .tawk-dropdown-menu,
+      .tawk-dropdown-menu-right {
+        display: none !important;
+      }
+      
+      /* Hide any menu buttons */
+      .tawk-header-text {
+        display: none !important;
+      }
+      
+      /* Hide menu icon */
+      .tawk-icon-menu {
+        display: none !important;
+      }
+      
+      /* Additional hiding for any dropdowns */
+      .tawk-dropdown {
+        display: none !important;
+      }
+      
+      /* Hide any promotional elements */
+      .tawk-toolbar-menu button[role="button"] {
+        display: none !important;
+      }
+    `;
+    document.head.appendChild(style);
+
     // Cleanup on unmount
     return () => {
       if (document.head.contains(script)) {
         document.head.removeChild(script);
+      }
+      if (document.head.contains(style)) {
+        document.head.removeChild(style);
       }
       // Optional: Hide Tawk.to widget when component unmounts
       if ((window as any).Tawk_API) {
