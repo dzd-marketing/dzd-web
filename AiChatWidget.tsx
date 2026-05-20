@@ -15,39 +15,10 @@ export default function AIChatWidget() {
     
     document.head.appendChild(script);
 
-    // Add CSS to hide specific elements
-    const style = document.createElement('style');
-    style.textContent = `
-      /* Hide the "powered by Tawk.to" section - targets any div with the pattern */
-      div[id^="eh8j8pth2j1o"] {
-        display: none !important;
-      }
-      
-      /* Hide any element that contains the Tawk.to logo/svg */
-      div:has(> a > span > svg[viewBox="0 0 107 15"]) {
-        display: none !important;
-      }
-      
-      /* Hide the toolbar menu */
-      .tawk-toolbar-menu,
-      .tawk-dropdown-menu {
-        display: none !important;
-      }
-      
-      /* Hide menu button */
-      .tawk-header-text {
-        display: none !important;
-      }
-    `;
-    document.head.appendChild(style);
-
     // Cleanup on unmount
     return () => {
       if (document.head.contains(script)) {
         document.head.removeChild(script);
-      }
-      if (document.head.contains(style)) {
-        document.head.removeChild(style);
       }
       // Optional: Hide Tawk.to widget when component unmounts
       if ((window as any).Tawk_API) {
