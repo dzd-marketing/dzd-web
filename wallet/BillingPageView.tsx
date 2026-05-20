@@ -594,11 +594,11 @@ const handleUpload = async (e: React.FormEvent) => {
   <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono">PAYMENT DETAILS</h3>
   <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
     <div className="flex justify-between items-start mb-4">
-      <div className="w-14 h-14 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-1">
+      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2">
         <img src="https://www.image2url.com/r2/default/images/1779297542817-2529bd3f-9fad-4000-90f8-aa1216cd9b39.png" alt="Sampath Bank" className="w-full h-full object-contain" />
       </div>
-      <button onClick={() => copyToClipboard("106455193809")} className="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
-        {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} className="text-slate-400" />}
+      <button onClick={() => copyToClipboard(`Bank: Sampath Bank\nAccount Name: M.D.C Dissanayaka\nAccount Number: 106455193809\nBranch: Kegalle`)} className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-all">
+        {copied ? <><Check size={16} className="text-green-500" /><span className="text-[9px] font-black text-green-500 uppercase">Copied!</span></> : <><Copy size={16} className="text-slate-400" /><span className="text-[9px] font-black text-slate-400 uppercase">Copy</span></>}
       </button>
     </div>
     
@@ -627,11 +627,11 @@ const handleUpload = async (e: React.FormEvent) => {
   {/* BOC Bank Card */}
   <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
     <div className="flex justify-between items-start mb-4">
-      <div className="w-14 h-14 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-1">
+      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2">
         <img src="https://www.image2url.com/r2/default/images/1779297483061-98efb023-11c7-4b4f-bb6a-2487805e75b3.png" alt="Bank of Ceylon" className="w-full h-full object-contain" />
       </div>
-      <button onClick={() => copyToClipboardBOC("96486039")} className="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
-        {copiedBOC ? <Check size={18} className="text-green-500" /> : <Copy size={18} className="text-slate-400" />}
+      <button onClick={() => copyToClipboardBOC(`Bank: Bank of Ceylon (BOC)\nAccount Name: M A S M Aadil\nAccount Number: 96486039\nBranch: Paragahadeniya`)} className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-all">
+        {copiedBOC ? <><Check size={16} className="text-green-500" /><span className="text-[9px] font-black text-green-500 uppercase">Copied!</span></> : <><Copy size={16} className="text-slate-400" /><span className="text-[9px] font-black text-slate-400 uppercase">Copy</span></>}
       </button>
     </div>
 
