@@ -19,7 +19,7 @@ export default function AIChatWidget() {
     const style = document.createElement('style');
     style.textContent = `
       /* Hide the floating promo/verification badge */
-      #eh8j8pth2j1o1779312072739 {
+      #mfr9ro9j86as1779312845089 {
         display: none !important;
       }
       
