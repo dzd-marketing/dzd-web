@@ -35,6 +35,7 @@ export default function BillingPageView({ user: propUser }: any) {
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedBOC, setCopiedBOC] = useState(false);
   const [userBalance, setUserBalance] = useState({ total_balance: "0.00", pending_balance: "0.00" });
   
   const [history, setHistory] = useState<any[]>([]);
@@ -138,6 +139,12 @@ export default function BillingPageView({ user: propUser }: any) {
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const copyToClipboardBOC = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedBOC(true);
+    setTimeout(() => setCopiedBOC(false), 2000);
   };
 
   const clearAll = () => {
@@ -613,6 +620,39 @@ const handleUpload = async (e: React.FormEvent) => {
       <div className="space-y-1">
         <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
         <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Kegalle</p>
+      </div>
+    </div>
+  </div>
+
+  {/* BOC Bank Card */}
+  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
+    <div className="flex justify-between items-start mb-4">
+      <div className="w-12 h-12 bg-emerald-500/10 rounded-xl flex items-center justify-center text-emerald-500">
+        <Landmark size={24} />
+      </div>
+      <button onClick={() => copyToClipboardBOC("96486039")} className="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg">
+        {copiedBOC ? <Check size={18} className="text-green-500" /> : <Copy size={18} className="text-slate-400" />}
+      </button>
+    </div>
+
+    <div className="space-y-1 mb-4">
+      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
+      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Bank of Ceylon (BOC)</p>
+    </div>
+
+    <div className="space-y-1 mb-4">
+      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
+      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">M A S M Aadil</p>
+    </div>
+
+    <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-1">
+        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
+        <h4 className="text-lg font-mono font-black text-emerald-500 tracking-wider">9648 6039</h4>
+      </div>
+      <div className="space-y-1">
+        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
+        <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Paragahadeniya</p>
       </div>
     </div>
   </div>
