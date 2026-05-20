@@ -657,13 +657,6 @@ const handleUpload = async (e: React.FormEvent) => {
     </div>
   </div>
 
-  <div className="bg-white dark:bg-[#0f172a]/40 rounded-2xl p-6 border border-slate-200 dark:border-white/5 flex items-center gap-4">
-    <div className="w-11 h-11 bg-orange-500/10 rounded-xl flex items-center justify-center text-orange-500 font-black italic text-sm">ez</div>
-    <div>
-      <p className="text-[10px] font-black text-slate-400 uppercase">Mobile Wallet (eZ Cash)</p>
-      <p className="text-lg font-mono font-black text-slate-900 dark:text-white">0766247995</p>
-    </div>
-  </div>
 </div>
 
             {/* DEPOSIT FORM */}
