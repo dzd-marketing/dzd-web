@@ -1049,6 +1049,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
       </div>
     </div>
 
+    
     {/* Phone 5 */}
     <div className="phone-card" data-pos="right2" data-index="4">
       <div className="phone-shell">
