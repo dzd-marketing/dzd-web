@@ -1002,7 +1002,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
       <div className="phone-shell">
         <div className="phone-screen">
           <img 
-            src="/screen1.png" 
+            src="https://res.cloudinary.com/dbn1nlna6/image/upload/v1779380554/screen1_wnevqt.png" 
             alt="App screen 1"
             style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}}
           />
@@ -1015,7 +1015,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
       <div className="phone-shell">
         <div className="phone-screen">
           <img 
-            src="/screen2.png" 
+            src="https://res.cloudinary.com/dbn1nlna6/image/upload/v1779380554/screen3_fn7j0g.png" 
             alt="App screen 2"
             style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}}
           />
@@ -1028,7 +1028,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
       <div className="phone-shell">
         <div className="phone-screen">
           <img 
-            src="/screen3.png" 
+            src="https://res.cloudinary.com/dbn1nlna6/image/upload/v1779380555/screen2_wlqzn0.png" 
             alt="App screen 3"
             style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}}
           />
