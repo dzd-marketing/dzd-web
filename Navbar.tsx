@@ -13,7 +13,8 @@ export const ThemeToggle = ({ theme, toggleTheme }: { theme: string, toggleTheme
   return (
     <button 
       onClick={toggleTheme}
-      className="p-2 rounded-lg bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:bg-blue-100 dark:hover:bg-blue-900/20 hover:text-blue-600 transition-colors"
+      className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E5E5E5] dark:border-white/10 bg-[#F0F0F0] dark:bg-white/5 text-[#666666] dark:text-slate-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
+      aria-label="Toggle theme"
     >
       {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
     </button>
@@ -52,7 +53,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
       return () => clearInterval(interval);
     }
   }, [user]);
-  // -------------------------
 
   useEffect(() => {
     setMounted(true);
@@ -97,86 +97,84 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
 
   return (
     <nav className="fixed top-0 left-0 w-full z-[100]">
-      {/* Header Bar */}
-      <div className="relative z-[110] bg-white/90 dark:bg-[#020617]/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/5">
+      {/* Header Bar - Catalyst Template Style */}
+      <div className="relative z-[110] bg-[rgba(250,250,250,0.8)] dark:bg-[rgba(2,6,23,0.8)] backdrop-blur-xl border-b border-[#E5E5E5] dark:border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+          <div className="flex items-center justify-between h-16 lg:h-20">
+            {/* Logo - Catalyst Style */}
             <Link to="/" className="flex items-center gap-2" onClick={closeMobileMenu}>
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white">
-                <Zap size={18} fill="white" />
+              <div className="w-8 h-8 lg:w-9 lg:h-9 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+                <Zap size={18} className="lg:w-5 lg:h-5" fill="white" />
               </div>
-              <span className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tighter">
+              <span className="text-lg lg:text-xl font-extrabold text-[#111111] dark:text-white uppercase tracking-tighter">
                 DzD <span className="text-blue-600">Marketing</span>
               </span>
             </Link>
             
-            {/* Desktop Navigation */}
-            <div className="hidden md:flex items-center space-x-8 font-bold uppercase tracking-widest text-[10px]">
-              <Link to="/" className="text-slate-500 dark:text-slate-400 hover:text-blue-600 transition-colors">Home</Link>
-              <a href="/about-us" className="text-slate-500 dark:text-slate-400 hover:text-blue-600 transition-colors">About Us</a>
-              <a href="/terms-of-service" className="text-slate-500 dark:text-slate-400 hover:text-blue-600 transition-colors">Terms Of Service</a>
-              <a href="/guaid" className="text-slate-500 dark:text-slate-400 hover:text-blue-600 transition-colors">How To Use</a>
-              <Link to="/Contact" className="text-slate-500 dark:text-slate-400 hover:text-blue-600">Contact Us</Link>
-              <Link to="/Support" className="text-slate-500 dark:text-slate-400 hover:text-blue-600">Support</Link>
+            {/* Desktop Navigation - Catalyst Style with Blue Hover + Underline */}
+            <div className="hidden md:flex items-center space-x-8 font-medium text-[14px]">
+              <NavLink href="/" label="Home" />
+              <NavLink href="/about-us" label="About Us" />
+              <NavLink href="/guaid" label="How To Use" />
+              <NavLink href="/contact" label="Contact" />
             </div>
 
-            {/* Desktop Right Section */}
+            {/* Desktop Right Section - Catalyst Style */}
             <div className="hidden md:flex items-center gap-4">
               <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
               {user ? (
                 <div className="relative" ref={dropdownRef}>
                   <button 
                     onClick={() => setProfileOpen(!profileOpen)}
-                    className="flex items-center gap-3 bg-slate-100 dark:bg-white/5 p-1.5 pr-3 rounded-xl border border-slate-200 dark:border-white/10 hover:border-blue-500 transition-colors"
+                    className="flex items-center gap-3 bg-[#F0F0F0] dark:bg-white/5 p-1.5 pr-4 rounded-[10px] border border-[#E5E5E5] dark:border-white/10 hover:border-blue-500 transition-all hover:shadow-[inset_0_1px_0_#FFFFFF]"
                   >
-                    <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white font-black text-xs">
+                    <div className="w-8 h-8 rounded-[8px] bg-blue-600 flex items-center justify-center text-white font-bold text-xs">
                       {(user.fullName?.[0] || user.name?.[0] || user.email?.[0] || 'U').toUpperCase()}
                     </div>
                     <div className="flex flex-col items-start hidden lg:flex">
-                        <span className="text-[10px] font-black text-slate-900 dark:text-white leading-none mb-1">
-                          {user.fullName || user.name || 'Account'}
-                        </span>
-                        <span className="text-[9px] font-bold text-blue-600 leading-none">
-                          LKR {navBalance}
-                        </span>
+                      <span className="text-[11px] font-semibold text-[#111111] dark:text-white leading-none mb-1">
+                        {user.fullName || user.name || 'Account'}
+                      </span>
+                      <span className="text-[10px] font-medium text-blue-600 leading-none">
+                        LKR {navBalance}
+                      </span>
                     </div>
-                    <ChevronDown size={12} className={`text-slate-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown size={14} className={`text-[#999999] transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
                   </button>
                   
                   {profileOpen && (
-                    <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#0a0f1c] rounded-xl shadow-lg border border-slate-200 dark:border-white/10 py-2">
-                      <div className="px-4 py-3 border-b border-slate-100 dark:border-white/5">
-                        <p className="text-xs font-medium text-slate-900 dark:text-white truncate">{user.email}</p>
+                    <div className="absolute right-0 mt-2 w-64 bg-[#FFFFFF] dark:bg-[#0a0f1c] rounded-[16px] shadow-[0_2px_12px_rgba(0,0,0,0.06)] border border-[#E5E5E5] dark:border-white/10 py-2">
+                      <div className="px-4 py-3 border-b border-[#E5E5E5] dark:border-white/5">
+                        <p className="text-[13px] font-medium text-[#111111] dark:text-white truncate">{user.email}</p>
                         <div className="flex flex-col gap-2 mt-2">
-                          <p className="text-[10px] font-bold text-blue-600">Balance: LKR {navBalance}</p>
-                          {/* Desktop View Wallet Button */}
+                          <p className="text-[11px] font-semibold text-blue-600">Balance: LKR {navBalance}</p>
                           <button 
                             onClick={() => handleNavigation('/dashboard/wallet')}
-                            className="flex items-center justify-center gap-1.5 w-full py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-[9px] font-bold uppercase tracking-wider rounded-lg border border-blue-100 dark:border-blue-900/30 hover:bg-blue-600 hover:text-white transition-all"
+                            className="flex items-center justify-center gap-1.5 w-full py-1.5 bg-[#F0F0F0] dark:bg-white/5 text-[#111111] dark:text-white text-[10px] font-semibold rounded-[8px] border border-[#E5E5E5] dark:border-white/10 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all"
                           >
-                            <Wallet size={10} /> View Wallet
+                            <Wallet size={12} /> View Wallet
                           </button>
                         </div>
                       </div>
                       <div className="py-1">
-                        <Link to="/dashboard/home" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5">
+                        <Link to="/dashboard/home" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <LayoutGrid size={16} /> Dashboard
                         </Link>
-                        <Link to="/dashboard/services" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5">
+                        <Link to="/dashboard/services" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <List size={16} /> Services
                         </Link>
-                        <Link to="/dashboard/orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5">
+                        <Link to="/dashboard/orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <History size={16} /> Orders
                         </Link>
-                        <Link to="/dashboard/wallet" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5">
+                        <Link to="/dashboard/wallet" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <Wallet size={16} /> Wallet
                         </Link>
-                         <Link to="/dashboard/tickets" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5">
+                        <Link to="/dashboard/tickets" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <Ticket size={16} /> Tickets
                         </Link>
                       </div>
-                      <div className="border-t border-slate-100 dark:border-white/5 mt-1 pt-1">
-                        <button onClick={handleSignOut} className="flex items-center gap-3 px-4 py-2.5 text-xs font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 w-full text-left">
+                      <div className="border-t border-[#E5E5E5] dark:border-white/5 mt-1 pt-1">
+                        <button onClick={handleSignOut} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 w-full text-left transition-colors">
                           <LogOut size={16} /> Sign Out
                         </button>
                       </div>
@@ -185,18 +183,20 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                 </div>
               ) : (
                 <>
-                  <button onClick={onLoginClick} className="text-[11px] font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-blue-600 px-3">Login</button>
-                  <button onClick={onSignupClick} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] uppercase tracking-widest px-6 py-2.5 rounded-lg shadow-md">Join</button>
+                  <button onClick={onLoginClick} className="text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Log in</button>
+                  <button onClick={onSignupClick} className="inline-flex items-center justify-center px-5 py-2 bg-blue-600 text-white font-semibold text-[14px] rounded-[10px] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1e40af] active:translate-y-0 active:shadow-[1px_1px_0px_#1e40af]">
+                    Join
+                  </button>
                 </>
               )}
             </div>
 
-            {/* Mobile Menu Button */}
+            {/* Mobile Menu Button - Catalyst Style */}
             <div className="md:hidden flex items-center gap-2">
               <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
               <button 
                 onClick={() => setIsOpen(!isOpen)} 
-                className="p-2 rounded-lg bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-[#F0F0F0] dark:bg-white/5 border border-[#E5E5E5] dark:border-white/10 text-[#111111] dark:text-white hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
               >
                 {isOpen ? <X size={20} /> : <Menu size={20} />}
               </button>
@@ -219,22 +219,22 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
           {/* Sidebar Drawer */}
           <div 
             ref={sidebarRef}
-            className={`fixed top-0 right-0 h-full w-[280px] bg-white dark:bg-[#0a0f1c] z-[160] md:hidden shadow-xl transition-transform duration-300 ease-out flex flex-col ${
+            className={`fixed top-0 right-0 h-full w-[280px] bg-[#FAFAFA] dark:bg-[#020617] z-[160] md:hidden shadow-xl transition-transform duration-300 ease-out flex flex-col ${
               isOpen ? 'translate-x-0' : 'translate-x-full'
             }`}
           >
             {/* Header - Fixed at top */}
-            <div className="px-5 py-6 border-b border-slate-100 dark:border-white/5">
+            <div className="px-5 py-6 border-b border-[#E5E5E5] dark:border-white/5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white">
                     <Zap size={16} fill="white" />
                   </div>
-                  <span className="text-base font-black text-slate-900 dark:text-white uppercase">DZD Marketing </span>
+                  <span className="text-base font-extrabold text-[#111111] dark:text-white uppercase">DZD Marketing</span>
                 </div>
                 <button 
                   onClick={closeMobileMenu}
-                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-500"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] bg-[#F0F0F0] dark:bg-white/5 text-[#666666] dark:text-slate-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
                 >
                   <X size={16} />
                 </button>
@@ -244,12 +244,12 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
             {/* Scrollable Navigation Area */}
             <div className="flex-1 overflow-y-auto px-3 py-4">
               <div className="mb-6">
-                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">General</p>
+                <p className="text-[11px] font-semibold text-[#999999] uppercase tracking-[0.06em] px-3 mb-2">General</p>
                 <div className="space-y-0.5">
                   <NavItem icon={<Home size={16} />} label="Home" onClick={() => handleNavigation('/')} />
                   <NavItem icon={<Info size={16} />} label="About Us" onClick={() => handleNavigation('/about-us')} />
-                  <NavItem icon={<FileText size={16} />} label="Terms of Service" onClick={() => handleNavigation('/terms-of-service')} />
-                  <NavItem icon={<Mail size={16} />} label="Contact Us" onClick={() => handleNavigation('/contact')} />
+                  <NavItem icon={<FileText size={16} />} label="Terms" onClick={() => handleNavigation('/terms-of-service')} />
+                  <NavItem icon={<Mail size={16} />} label="Contact" onClick={() => handleNavigation('/contact')} />
                   <NavItem icon={<Book size={16} />} label="How To Use" onClick={() => handleNavigation('/guaid')} />
                   <NavItem icon={<HelpCircle size={16} />} label="Support" onClick={() => handleNavigation('/support')} />
                 </div>
@@ -257,7 +257,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
               
               {user && (
                 <div className="mb-6">
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">Dashboard</p>
+                  <p className="text-[11px] font-semibold text-[#999999] uppercase tracking-[0.06em] px-3 mb-2">Dashboard</p>
                   <div className="space-y-0.5">
                     <NavItem icon={<LayoutGrid size={16} />} label="Dashboard" onClick={() => handleNavigation('/dashboard/home')} />
                     <NavItem icon={<List size={16} />} label="Services" onClick={() => handleNavigation('/dashboard/services')} />
@@ -269,67 +269,64 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
               )}
             </div>
             
-{/* ACCOUNT SECTION */}
-<div className="border-t border-slate-100 dark:border-white/5 bg-white dark:bg-[#0a0f1c]">
-  {user ? (
-    <div className="p-4">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="w-10 h-10 rounded-lg bg-blue-600 flex-shrink-0 flex items-center justify-center text-white font-black text-sm">
-          {(user.fullName?.[0] || user.name?.[0] || user.email?.[0] || 'U').toUpperCase()}
-        </div>
-        <div className="flex-1">
-          <p className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
-            {user.fullName || user.name || 'User'}
-          </p>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-            {user.email}
-          </p>
-        </div>
-      </div>
-      
-      {/* --- WALLET BOX WITH GRADIENT & STROKE --- */}
-      <div className="relative p-[1px] rounded-xl overflow-hidden mb-4 bg-gradient-to-br from-blue-400/20 via-transparent to-blue-400/20">
-        <div className="bg-gradient-to-br from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-900/10 p-3 rounded-[11px]">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <Wallet size={14} className="text-blue-600" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Balance</span>
+            {/* ACCOUNT SECTION */}
+            <div className="border-t border-[#E5E5E5] dark:border-white/5 bg-[#F0F0F0] dark:bg-[#0a0f1c]">
+              {user ? (
+                <div className="p-4">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-[10px] bg-blue-600 flex-shrink-0 flex items-center justify-center text-white font-bold text-sm">
+                      {(user.fullName?.[0] || user.name?.[0] || user.email?.[0] || 'U').toUpperCase()}
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-[14px] font-semibold text-[#111111] dark:text-white leading-tight">
+                        {user.fullName || user.name || 'User'}
+                      </p>
+                      <p className="text-[11px] text-[#666666] dark:text-slate-400 truncate mt-0.5">
+                        {user.email}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="relative p-[1px] rounded-[16px] overflow-hidden mb-4 bg-gradient-to-br from-blue-400/20 via-transparent to-blue-400/20">
+                    <div className="bg-gradient-to-br from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-900/10 p-3 rounded-[15px]">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <Wallet size={14} className="text-blue-600" />
+                          <span className="text-[10px] font-semibold text-[#666666] uppercase tracking-tight">Balance</span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[8px] font-bold text-green-600 bg-green-100 dark:bg-green-950/30 px-1.5 py-0.5 rounded-full">
+                          <div className="w-1 h-1 bg-green-500 rounded-full animate-pulse" />
+                          LIVE
+                        </div>
+                      </div>
+                      <p className="text-lg font-extrabold text-[#111111] dark:text-white mb-3">LKR {navBalance}</p>
+                      
+                      <button 
+                        onClick={() => handleNavigation('/dashboard/wallet')}
+                        className="w-full py-2 bg-blue-600 text-white rounded-[10px] text-[10px] font-semibold uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all"
+                      >
+                        View Wallet <ArrowRight size={10} />
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <button
+                    onClick={handleSignOut}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-[14px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-[10px] transition-colors"
+                  >
+                    <LogOut size={16} className="flex-shrink-0" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="p-4">
+                  <div className="space-y-2">
+                    <button onClick={() => { onLoginClick(); closeMobileMenu(); }} className="w-full px-4 py-2.5 text-[14px] font-semibold text-blue-600 bg-blue-50 dark:bg-blue-950/30 rounded-[10px] hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors">Log in</button>
+                    <button onClick={() => { onSignupClick(); closeMobileMenu(); }} className="w-full px-4 py-2.5 text-[14px] font-semibold text-white bg-blue-600 rounded-[10px] hover:bg-blue-700 transition-colors">Create Account</button>
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1 text-[8px] font-bold text-green-600 bg-green-100 dark:bg-green-950/30 px-1.5 py-0.5 rounded-full">
-              <div className="w-1 h-1 bg-green-500 rounded-full animate-pulse" />
-              LIVE
-            </div>
-          </div>
-          <p className="text-lg font-black text-slate-900 dark:text-white mb-3">LKR {navBalance}</p>
-          
-          <button 
-            onClick={() => handleNavigation('/dashboard/wallet')}
-            className="w-full py-2 bg-blue-600 text-white rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all"
-          >
-            View Wallet <ArrowRight size={10} />
-          </button>
-        </div>
-      </div>
-      {/* ----------------------------- */}
-      
-      {/* Only Sign Out button - minimal */}
-      <button
-        onClick={handleSignOut}
-        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
-      >
-        <LogOut size={16} className="flex-shrink-0" />
-        <span>Sign Out</span>
-      </button>
-    </div>
-  ) : (
-    <div className="p-4">
-      <div className="space-y-2">
-        <button onClick={() => { onLoginClick(); closeMobileMenu(); }} className="w-full px-4 py-2.5 text-xs font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/30 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors">Login</button>
-        <button onClick={() => { onSignupClick(); closeMobileMenu(); }} className="w-full px-4 py-2.5 text-xs font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors">Create Account</button>
-      </div>
-    </div>
-  )}
-</div>
           </div>
         </>
       )}
@@ -337,12 +334,34 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
   );
 }
 
+// Desktop Nav Link Component with Underline Effect
+const NavLink = ({ href, label }: { href: string, label: string }) => {
+  const navigate = useNavigate();
+  const [isHovered, setIsHovered] = useState(false);
+  
+  return (
+    <Link 
+      to={href}
+      className="relative text-[#666666] dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors py-1"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      {label}
+      <span 
+        className={`absolute bottom-0 left-0 h-[2px] bg-blue-600 dark:bg-blue-400 transition-all duration-300 ${
+          isHovered ? 'w-full' : 'w-0'
+        }`}
+      />
+    </Link>
+  );
+};
+
 const NavItem = ({ icon, label, onClick, badge }: any) => (
-  <button onClick={onClick} className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-colors">
+  <button onClick={onClick} className="w-full flex items-center justify-between px-3 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-[10px] transition-colors">
     <span className="flex items-center gap-3">
-      <span className="text-slate-500 dark:text-slate-400 flex-shrink-0">{icon}</span>
+      <span className="text-[#999999] dark:text-slate-500 flex-shrink-0">{icon}</span>
       <span className="text-left">{label}</span>
     </span>
-    {badge && <span className="text-[8px] font-bold bg-slate-200 dark:bg-white/10 px-1.5 py-0.5 rounded-full flex-shrink-0">{badge}</span>}
+    {badge && <span className="text-[8px] font-bold bg-[#E5E5E5] dark:bg-white/10 px-1.5 py-0.5 rounded-full flex-shrink-0">{badge}</span>}
   </button>
 );
