@@ -254,6 +254,18 @@ export default function PrivacyPolicyPage() {
                         before and after accessing the Site.
                       </p>
                     </div>
+                    
+                    <div className="bg-blue-50 dark:bg-blue-950/30 p-4 rounded-xl mt-4">
+                      <h4 className="font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+                        <Zap size={16} className="text-blue-600" /> 
+                        Order Information (SMM Specific)
+                      </h4>
+                      <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        When you place an order for our SMM services, we collect target links (such as social media post URLs or profile usernames). 
+                        <strong className="text-slate-900 dark:text-white"> We NEVER ask for, collect, or store your passwords for any social media platform. </strong> 
+                        All services are performed strictly on public profiles.
+                      </p>
+                    </div>
                   </div>
                 </section>
                 
@@ -288,7 +300,7 @@ export default function PrivacyPolicyPage() {
                     We may share information we have collected about you in certain situations. Your information may be disclosed as follows:
                   </p>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
                     <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl">
                       <div className="flex items-center gap-2 mb-2">
                         <Database size={16} className="text-blue-600" />
@@ -297,6 +309,16 @@ export default function PrivacyPolicyPage() {
                       <p className="text-sm text-slate-600 dark:text-slate-400">
                         We may share your information with third parties that perform services for us or on our behalf, 
                         including payment processing, data analysis, email delivery, and hosting services.
+                      </p>
+                    </div>
+                    
+                    <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Users size={16} className="text-blue-600" />
+                        <h4 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">SMM API Partners</h4>
+                      </div>
+                      <p className="text-sm text-slate-600 dark:text-slate-400">
+                        To deliver the social media engagement services you purchase, we securely share necessary order details (such as target URLs or usernames) with our third-party SMM API providers.
                       </p>
                     </div>
                     
@@ -410,7 +432,7 @@ export default function PrivacyPolicyPage() {
                       </div>
                       <div>
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Email</p>
-                        <p className="text-sm font-black text-slate-900 dark:text-white">privacy@dzdmarketing.com</p>
+                        <p className="text-sm font-black text-slate-900 dark:text-white">support@dzd-marketing.site</p>
                       </div>
                     </div>
                     
@@ -420,7 +442,7 @@ export default function PrivacyPolicyPage() {
                       </div>
                       <div>
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Phone</p>
-                        <p className="text-sm font-black text-slate-900 dark:text-white">+1 (800) 123-4567</p>
+                        <p className="text-sm font-black text-slate-900 dark:text-white">+94 77 612 1326</p>
                       </div>
                     </div>
                     
@@ -430,7 +452,7 @@ export default function PrivacyPolicyPage() {
                       </div>
                       <div>
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Address</p>
-                        <p className="text-sm font-black text-slate-900 dark:text-white">123 SMM Street, Digital City, DC 12345</p>
+                        <p className="text-sm font-black text-slate-900 dark:text-white">Sri Lanka</p>
                       </div>
                     </div>
                   </div>
