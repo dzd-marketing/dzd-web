@@ -1,321 +1,322 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import emailjs from '@emailjs/browser';
-import {
-  Zap,
-  Mail,
-  Phone,
-  MapPin,
-  ShieldCheck,
-  DollarSign,
-  Facebook,
-  Instagram,
-  Youtube,
-  MessageCircle
-} from 'lucide-react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from './firebase';
+import Navbar from './Navbar';
+import LandingPage from './LandingPage';
+import LoginPage from './LoginPage';
+import SignupPage from './SignupPage';
+import DashboardPage from './DashboardPage';
+import OnboardingPage from './OnboardingPage';
+import ForgotPasswordPage from './ForgotPasswordPage';
+import SupportView from './Support';
+import HowToUseView from './HowToUseView';
+import ArticleView from './ArticleView';
+import CategoryView from './CategoryView';
+import WalletPage from './wallet/BillingPageView';
+import ContactPage from './Contact';
+import TermsofServicePage from './TermsofService';
+import AboutUsPage from './AboutUs';
+import PrivacyPolicyPage from './PrivacyPolicy';
+import AIChatWidget from './AiChatWidget';
+import PricingPage from './PricingPage';
+import Footer from './Footer';
+import WaBoost from './waboost/WhatsAppBoostView';
+import Maintain from './Maintenance.tsx' 
+import WhatsAppPopup from './WhatsAppPopup';
+import CheckoutPage from './CheckoutPage';
+import CookieBanner from './CookieBanner';
+import HowToUseView from './HowToUse';
+import WhatsAppCollectPopup from './Whatsappcollectpopup';
 
-// Social Icons
-const FacebookIcon = Facebook;
-const WhatsAppIcon = MessageCircle;
-const InstagramIcon = Instagram;
-const YoutubeIcon = Youtube;
 
-export default function Footer({ user, onSignupClick }: any) {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [subscriptionStatus, setSubscriptionStatus] = useState<{
-    type: 'success' | 'error' | null;
-    message: string;
-  }>({ type: null, message: '' });
 
-  // Initialize EmailJS with your public key
-  useEffect(() => {
-    emailjs.init('fCbvtnusxYhjxJUge'); // Replace with npyour Public Key
-  }, []);
-
-  const handleNavigation = (path: string) => {
-    navigate(path);
-  };
-
-  const handleServicesPage = () => {
-    if (user) {
-      navigate('/dashboard/services');
-    } else {
-      onSignupClick?.();
-    }
-  };
-
-  const handleDashboardHome = () => {
-    if (user) {
-      navigate('/dashboard/home');
-    } else {
-      onSignupClick?.();
-    }
-  };
-
-  const handleTicketsPage = () => {
-    if (user) {
-      navigate('/dashboard/tickets');
-    } else {
-      onSignupClick?.();
-    }
-  };
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-
-    setLoading(true);
-    setSubscriptionStatus({ type: null, message: '' });
-
-    try {
-      // Template parameters must match your EmailJS template variables
-      const templateParams = {
-        user_email: email,
-      };
-
-      await emailjs.send(
-        'service_fv08c4s',   // Replace with your Service ID
-        'template_n1soo2o',  // Replace with your Template ID
-        templateParams
-      );
-
-      setSubscriptionStatus({
-        type: 'success',
-        message: 'Thanks for subscribing! Check your inbox for updates.'
-      });
-      setEmail('');
-    } catch (error) {
-      console.error('Subscription error:', error);
-      setSubscriptionStatus({
-        type: 'error',
-        message: 'Something went wrong. Please try again later.'
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
+const LoadingSpinner = () => {
   return (
-    <footer className="bg-white dark:bg-[#050b1a] border-t border-slate-200 dark:border-white/5 pt-12 lg:pt-16 pb-8 relative overflow-hidden">
-      {/* Background decorative elements */}
-      <div className="absolute top-0 left-0 w-full h-40 bg-gradient-to-b from-blue-50/50 to-transparent dark:from-blue-950/10 dark:to-transparent"></div>
-      <div className="absolute -top-20 -right-20 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl"></div>
-      <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-purple-500/5 rounded-full blur-3xl"></div>
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Main Footer Content */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-12 mb-12 lg:mb-16">
-          
-          {/* Brand Column */}
-          <div className="lg:col-span-4">
-            <div 
-              className="flex items-center gap-2 mb-4 lg:mb-5 cursor-pointer" 
-              onClick={() => handleNavigation('/')}
-            >
-              <div className="w-10 h-10 lg:w-12 lg:h-12 bg-blue-600 rounded-xl lg:rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-600/30">
-                <Zap size={20} className="lg:w-6 lg:h-6" fill="white" />
-              </div>
-              <span className="text-xl lg:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">
-                DzD <span className="text-blue-600">Marketing</span>
-              </span>
-            </div>
-            <p className="text-slate-500 dark:text-slate-400 text-sm lg:text-base mb-4 lg:mb-6 leading-relaxed max-w-md">
-              The world's fastest and most reliable SMM panel. Trusted by 50,000+ resellers and agencies worldwide.
-            </p>
-            
-            {/* Social Links */}
-            <div className="flex items-center gap-3">
-              <a 
-                href="https://www.facebook.com/share/18cBXTmeXN/?mibextid=wwXIfr" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-blue-600 hover:text-white transition-all"
-              >
-                <FacebookIcon size={16} className="lg:w-[18px] lg:h-[18px]" />
-              </a>
-              <a 
-                href="https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-blue-600 hover:text-white transition-all"
-              >
-                <WhatsAppIcon size={16} className="lg:w-[18px] lg:h-[18px]" />
-              </a>
-              <a 
-                href="https://www.instagram.com/a4.diil" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-blue-600 hover:text-white transition-all"
-              >
-                <InstagramIcon size={16} className="lg:w-[18px] lg:h-[18px]" />
-              </a>
-              <a 
-                href="https://www.youtube.com/@quizontal" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-blue-600 hover:text-white transition-all"
-              >
-                <YoutubeIcon size={16} className="lg:w-[18px] lg:h-[18px]" />
-              </a>
-            </div>
-            
-            {/* Trust Badge */}
-            <div className="mt-6 lg:mt-8 inline-flex items-center gap-2 bg-blue-50 dark:bg-blue-950/30 px-4 py-2 rounded-xl">
-              <ShieldCheck size={16} className="text-blue-600" />
-              <span className="text-[10px] lg:text-xs font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider">SSL Secure & Verified</span>
-            </div>
-          </div>
-          
-          {/* Quick Links */}
-          <div className="lg:col-span-2">
-            <h3 className="text-sm lg:text-base font-black text-slate-900 dark:text-white uppercase tracking-wider mb-4 lg:mb-5">Quick Links</h3>
-            <ul className="space-y-2 lg:space-y-3">
-              <li>
-                <button 
-                  onClick={() => handleNavigation('/')} 
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Home
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={handleServicesPage}
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Services
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={handleTicketsPage}  
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Tickets
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={handleDashboardHome} 
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Dashboard
-                </button>
-              </li>
-            </ul>
-          </div>
-          
-          {/* Support */}
-          <div className="lg:col-span-2">
-            <h3 className="text-sm lg:text-base font-black text-slate-900 dark:text-white uppercase tracking-wider mb-4 lg:mb-5">Support</h3>
-            <ul className="space-y-2 lg:space-y-3">
-              <li>
-                <button 
-                  onClick={() => handleNavigation('/support')} 
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Help Center
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => handleNavigation('/contact')} 
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Contact Us
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => handleNavigation('/terms-of-service')} 
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Terms of Service
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => handleNavigation('/privacy-policy')} 
-                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
-                >
-                  Privacy Policy
-                </button>
-              </li>
-            </ul>
-          </div>
-          
-          {/* Contact & Newsletter */}
-          <div className="lg:col-span-4">
-            <h3 className="text-sm lg:text-base font-black text-slate-900 dark:text-white uppercase tracking-wider mb-4 lg:mb-5">Stay Updated</h3>
-            <p className="text-slate-500 dark:text-slate-400 text-sm lg:text-base mb-4 leading-relaxed">
-              Subscribe to our newsletter for exclusive offers and service updates.
-            </p>
-            
-            {/* Newsletter Form */}
-            <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-3 mb-3">
-              <div className="flex-1 relative">
-                <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input 
-                  type="email" 
-                  name="user_email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Your email address" 
-                  required
-                  className="w-full h-11 lg:h-12 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl pl-9 pr-4 text-slate-900 dark:text-white text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all"
-                />
-              </div>
-              <button 
-                type="submit"
-                disabled={loading}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6 h-11 lg:h-12 rounded-xl font-black text-xs uppercase tracking-widest transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Subscribing...' : 'Subscribe'}
-              </button>
-            </form>
+    <>
+      <style>{`
+        @keyframes spin-slow {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+          animation: spin-slow 2s linear infinite;
+        }
+        .animation-delay-150 {
+          animation-delay: 150ms;
+        }
+        .animation-delay-300 {
+          animation-delay: 300ms;
+        }
+        @keyframes pulse-premium {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        .animate-pulse-premium {
+          animation: pulse-premium 2s ease-in-out infinite;
+        }
+      `}</style>
 
-            {/* Subscription status message */}
-            {subscriptionStatus.type && (
-              <div className={`text-sm mb-4 ${subscriptionStatus.type === 'success' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                {subscriptionStatus.message}
-              </div>
-            )}
-            
-            {/* Contact Info */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
-                <Mail size={16} className="flex-shrink-0" />
-                <span className="text-sm lg:text-base">support@dzd-marketing.site</span>
-              </div>
-              <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
-                <Phone size={16} className="flex-shrink-0" />
-                <span className="text-sm lg:text-base">+94 77 612 1326</span>
-              </div>
-              <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
-                <MapPin size={16} className="flex-shrink-0" />
-                <span className="text-sm lg:text-base">24/7 Global Support</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        {/* Bottom Bar */}
-        <div className="pt-6 lg:pt-8 mt-6 lg:mt-8 border-t border-slate-200 dark:border-white/5 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-[10px] lg:text-xs text-slate-500 dark:text-slate-400 order-2 md:order-1">
-            © 2026 DzD Marketing. All rights reserved. | Designed for scale
-          </p>
-          <div className="flex items-center gap-4 order-1 md:order-2">
-            <span className="text-[10px] lg:text-xs font-black text-slate-400 uppercase tracking-wider">v2.0.0</span>
-            <span className="text-[10px] lg:text-xs text-slate-400">|</span>
-            <div className="flex items-center gap-1">
-              <DollarSign size={12} className="text-slate-400" />
-              <span className="text-[10px] lg:text-xs font-black text-slate-400">USD</span>
-            </div>
+      <div className="fixed inset-0 bg-[#0a0a0a] z-[9999] flex items-center justify-center">
+        <div className="relative">
+          {/* Outer ring */}
+          <div className="w-32 h-32 rounded-full border-2 border-transparent border-t-blue-500 border-r-purple-500 animate-spin-slow"></div>
+          
+          {/* Middle ring */}
+          <div className="absolute inset-2 w-28 h-28 rounded-full border-2 border-transparent border-b-purple-500 border-l-pink-500 animate-spin-slow animation-delay-150"></div>
+          
+          {/* Inner ring */}
+          <div className="absolute inset-4 w-24 h-24 rounded-full border-2 border-transparent border-t-pink-500 border-r-blue-500 animate-spin-slow animation-delay-300"></div>
+          
+          {/* Center dot */}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="w-3 h-3 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full animate-pulse-premium"></div>
           </div>
         </div>
       </div>
-    </footer>
+    </>
+  );
+};
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: 'instant'
+    });
+    
+    setTimeout(() => {
+      const Content = document.querySelector('');
+      if (Content) {
+        Content.scrollTo({
+          top: 0,
+          behavior: 'instant'
+        });
+      }
+      
+      document.querySelectorAll('.overflow-y-auto, .no-scrollbar').forEach(el => {
+        el.scrollTo({
+          top: 0,
+          behavior: 'instant'
+        });
+      });
+    }, 50);
+  }, [pathname]);
+
+  return null;
+}
+
+function useNavigationLoader(delay = 300) {
+  const location = useLocation();
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    const timer = setTimeout(() => setLoading(false), delay);
+    return () => clearTimeout(timer);
+  }, [location.pathname, delay]);
+
+  return loading;
+}
+
+export default function App() {
+  const MAINTENANCE_MODE = false;
+  const [theme, setTheme] = useState('dark');
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+    if (MAINTENANCE_MODE) {
+    return <Maintain />;
+  }
+  const [showLogin, setShowLogin] = useState(false);
+  const [showSignup, setShowSignup] = useState(false);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    setTheme(savedTheme);
+    document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+    
+    const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
+      if (firebaseUser) {
+        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+        if (userDoc.exists()) {
+          setUser({ uid: firebaseUser.uid, email: firebaseUser.email, ...userDoc.data() });
+        } else {
+          setUser({ uid: firebaseUser.uid, email: firebaseUser.email, name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] });
+        }
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (showLogin || showSignup) {
+      document.body.classList.add('overflow-hidden');
+    } else {
+      document.body.classList.remove('overflow-hidden');
+    }
+  }, [showLogin, showSignup]);
+
+// //----------------------start dev block----------------------
+// useEffect(() => {
+//   const handleContextMenu = (e: MouseEvent) => e.preventDefault();
+//   const handleKeyDown = (e: KeyboardEvent) => {
+//     if (
+//       e.key === 'F12' ||
+//       (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+//       (e.ctrlKey && e.key === 'U')
+//     ) {
+//       e.preventDefault();
+//     }
+//   };
+
+//   const showBlockedImage = () => {
+//     if (document.body.id !== 'blocked-screen') {
+//       document.body.id = 'blocked-screen';
+//       document.body.innerHTML = `
+//         <div style="background:#000; height:100vh; width:100vw; display:flex; align-items:center; justify-content:center; position:fixed; top:0; left:0; z-index:9999999;">
+//           <img src="https://raw.githubusercontent.com/Akashkavindu/MINI-BOT-SOURCE/refs/heads/main/middle-finger.jpg" style="width:100%; height:100%; object-fit:contain;" />
+//         </div>
+//       `;
+//     }
+//   };
+
+//   const checkDevTools = () => {
+//     const startTime = performance.now();
+//     debugger; 
+    
+//     const endTime = performance.now();
+    
+//     if (endTime - startTime > 100) {
+//       showBlockedImage();
+//     }
+//   };
+
+//   const interval = setInterval(checkDevTools, 1000);
+
+//   document.addEventListener('contextmenu', handleContextMenu);
+//   document.addEventListener('keydown', handleKeyDown);
+
+//   return () => {
+//     document.removeEventListener('contextmenu', handleContextMenu);
+//     document.removeEventListener('keydown', handleKeyDown);
+//     clearInterval(interval);
+//   };
+// }, []);
+//   //----------------------end dev block----------------------
+
+ 
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+    document.documentElement.classList.toggle('dark', newTheme === 'dark');
+  };
+
+  const handleAuth = (u: any) => {
+    setUser(u);
+    setShowLogin(false);
+    setShowSignup(false);
+  };
+
+  const handleLogout = async () => {
+    await auth.signOut();
+    setUser(null);
+  };
+
+  const handleOnboardingComplete = (data: any) => {
+    const updatedUser = { ...user, ...data, onboarded: true };
+    setUser(updatedUser);
+  };
+
+  const openLogin = () => { setShowLogin(true); setShowSignup(false); };
+  const openSignup = () => { setShowSignup(true); setShowLogin(false); };
+  const closeModals = () => { setShowLogin(false); setShowSignup(false); };
+
+  // Initial load spinner
+  if (loading) {
+    return <LoadingSpinner />;
+  }
+
+  const AppContent = () => {
+    const navigationLoading = useNavigationLoader(500);
+    const location = useLocation();
+    
+    // Hide footer on all dashboard routes
+    const hideFooter = location.pathname.startsWith('/dashboard');
+    const whatsappChannelLink = "https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w";
+
+    return (
+      <>
+        <ScrollToTop />
+        {/* Navigation spinner */}
+        {navigationLoading && <LoadingSpinner />}
+        
+        <div className={`min-h-screen transition-colors duration-200 ${theme === 'dark' ? 'dark bg-dark' : 'bg-slate-50'}`}>
+          <Navbar
+            theme={theme}
+            toggleTheme={toggleTheme}
+            user={user}
+            onLogout={handleLogout}
+            onLoginClick={openLogin}
+            onSignupClick={openSignup}
+          />
+
+          <main className={`selection-blue transition-all duration-300 ${(showLogin || showSignup) ? 'blur-[8px] scale-[0.99] opacity-50 pointer-events-none' : ''}`}>
+            <Routes>
+              <Route path="/" element={<LandingPage onSignupClick={openSignup} onLoginClick={openLogin} />} />
+              <Route path="/onboarding" element={<OnboardingPage user={user} onComplete={handleOnboardingComplete} />} />
+              <Route path="/dashboard/*" element={<DashboardPage user={user} />} />
+              <Route path="/forgot" element={<ForgotPasswordPage onSignupClick={openSignup} />} />
+              <Route path="/support" element={<SupportView />} />
+              <Route path="/support/how-to-use" element={<HowToUseView />} />
+              <Route path="/support/article/:slug" element={<ArticleView />} />
+              <Route path="/support/category/:categorySlug" element={<CategoryView />} />
+              <Route path="/wallet" element={<WalletPage user={user} />} />
+              <Route path="/guaid" element={<HowToUseView user={user} />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/terms-of-service" element={<TermsofServicePage />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+              <Route path="/about-us" element={<AboutUsPage onSignupClick={openSignup} />} />
+              <Route path="/wa-boost" element={<WaBoost user={user} fetchBalance={() => {}} />} />
+              <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
+              <Route path="*" element={<Navigate to="/" />} />
+              <Route path="/maintain" element={<Maintain />} />
+              <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
+              <Route path="/login" element={<LoginPage onLogin={handleAuth} onClose={() => {}} onSwitchToSignup={openSignup} />} />
+            </Routes>
+          </main>
+
+          <AIChatWidget />
+          
+          <WhatsAppPopup whatsappLink="https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w" />
+          <CookieBanner/>
+          
+          {/* Footer is hidden on dashboard pages */}
+          {!hideFooter && <Footer user={user} onSignupClick={openSignup} />}
+
+          {showLogin && (
+            <LoginPage onLogin={handleAuth} onClose={closeModals} onSwitchToSignup={openSignup} />
+          )}
+          {showSignup && (
+            <SignupPage onSignup={handleAuth} onClose={closeModals} onSwitchToLogin={openLogin} />
+          )}
+          <WhatsAppCollectPopup user={user} />
+        </div>
+      </>
+    );
+  };
+
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }
