@@ -2,6 +2,13 @@ import mongoose from 'mongoose';
 
 const MONGO_URI = "mongodb+srv://zanta-settings:Akashkavindu12345@zanta-settings.6zskbof.mongodb.net/?appName=zanta-settings";
 
+// --- 🔄 MULTI-DB SESSIONS FOR COUNTING ---
+const SESSION_URIS = [
+    "mongodb+srv://zanta-sessions:Akashkavindu12345@cluster0.likll89.mongodb.net/?appName=Cluster0",
+    "mongodb+srv://zanta-sessions-2:Akashkavindu12345@zanta-mini-sessions-2.uymm0x7.mongodb.net/?appName=zanta-mini-sessions-2",
+    "mongodb+srv://zanta-sessions-3:Akashkavindu12345@zanta-mini-sessions-3.bvs1rud.mongodb.net/?appName=zanta-mini-sessions-3"
+];
+
 // --- [SCHEMAS] ---
 const SignalSchema = new mongoose.Schema({
     type: String,
@@ -29,6 +36,7 @@ export default async function handler(req, res) {
     if (req.method === 'OPTIONS') return res.status(200).end();
 
     try {
+        // ප්‍රධාන කනෙක්ෂන් එක (Signals & Channel Reacts සඳහා)
         if (mongoose.connection.readyState !== 1) {
             await mongoose.connect(MONGO_URI);
         }
@@ -37,10 +45,36 @@ export default async function handler(req, res) {
 
         // --- 1. GET Request 
         if (req.method === 'GET') {
+            
+            // --- 📊 MULTI-DB SESSION COUNTING LOGIC ---
             if (action === 'sessions') {
-                const db = mongoose.connection.db;
-                const sessionCount = await db.collection('sessions').countDocuments();
-                return res.status(200).json({ success: true, count: sessionCount });
+                let totalSessions = 0;
+
+                // ඩේටාබේස් 3ටම එකවර parallel ව සම්බන්ධ වී ගණන් කිරීම (Fast Performance)
+                await Promise.all(SESSION_URIS.map(async (uri, index) => {
+                    let tempConn;
+                    try {
+                        // ස්වාධීන තාවකාලික කනෙක්ෂන් එකක් සාදා ගැනීම
+                        tempConn = await mongoose.createConnection(uri, {
+                            serverSelectionTimeoutMS: 4000
+                        }).asPromise();
+
+                        const db = tempConn.db;
+                        // 'sessions' collection එකේ documents ගණන සෙවීම
+                        const count = await db.collection('sessions').countDocuments();
+                        totalSessions += count;
+                        
+                        console.log(`🔹 DB ${index + 1} Count: ${count}`);
+                    } catch (dbErr) {
+                        console.error(`❌ Error counting DB ${index + 1}:`, dbErr.message);
+                    } finally {
+                        if (tempConn) {
+                            await tempConn.close(); // මතකය ඉතිරි කර ගැනීමට කනෙක්ෂන් එක වසා දැමීම
+                        }
+                    }
+                }));
+
+                return res.status(200).json({ success: true, count: totalSessions });
             }
             
             if (action === 'channels') {
@@ -52,12 +86,10 @@ export default async function handler(req, res) {
         // --- 2. POST Request 
         if (req.method === 'POST') {
             if (action === 'addChannel') {
-                // Frontend එකෙන් එවන emojiList එක මෙතනදී ගන්නවා
                 const { channelJid, emojiList } = req.body; 
                 if (!channelJid) return res.status(400).json({ error: "JID is required" });
                 
                 const updateData = { jid: channelJid, enabled: true };
-                // Emoji ලිස්ට් එකක් එවා තිබේ නම් පමණක් එය update කරනවා
                 if (emojiList && Array.isArray(emojiList) && emojiList.length > 0) {
                     updateData.emojis = emojiList;
                 }
@@ -70,7 +102,7 @@ export default async function handler(req, res) {
                 return res.status(200).json({ success: true, message: "Channel Added Successfully", data: newChannel });
             }
 
-            // (B) සාමාන්‍ය Signal
+            // (B) සාමාන්‍ය Signal (ප්‍රධාන MONGO_URI එකෙන්ම සිදු වේ)
             const signalData = req.body;
             const newSignal = new Signal(signalData);
             await newSignal.save();
