@@ -235,6 +235,14 @@ export default function Footer({ user, onSignupClick }: any) {
                   Terms of Service
                 </button>
               </li>
+              <li>
+                <button 
+                  onClick={() => handleNavigation('/privacy-policy')} 
+                  className="text-slate-500 dark:text-slate-400 text-sm lg:text-base hover:text-blue-600 transition-colors"
+                >
+                  Privacy Policy
+                </button>
+              </li>
             </ul>
           </div>
           
