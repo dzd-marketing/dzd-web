@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-const MONGO_URI = "mongodb+srv://zanta-mini:Akashkavindu12345@zanta-mini.x1s0cjc.mongodb.net/?appName=zanta-mini";
+const MONGO_URI = "mongodb+srv://zanta-settings:Akashkavindu12345@zanta-settings.6zskbof.mongodb.net/?appName=zanta-settings";
 
 // --- [SCHEMAS] ---
 const SignalSchema = new mongoose.Schema({
