@@ -7,7 +7,8 @@ import {
   CheckCircle, 
   Copy,
   Sparkles,
-  Link as LinkIcon
+  Link as LinkIcon,
+  Activity
 } from 'lucide-react';
 
 const RevealSection: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = "" }) => {
