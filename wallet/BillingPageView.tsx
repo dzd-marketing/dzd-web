@@ -18,6 +18,7 @@ interface EmailResponse {
 }
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
+const LKR_TO_USD_RATE = 310; // 1 USD ≈ 310 LKR (update as needed)
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
@@ -757,33 +758,43 @@ const handleUpload = async (e: React.FormEvent) => {
 
                     {/* Glass Pay ID Block */}
                     <div style={{
-                      background: 'linear-gradient(135deg, rgba(240,185,11,0.08) 0%, rgba(15,23,42,0.7) 100%)',
-                      border: '1px solid rgba(240,185,11,0.25)',
+                      background: 'linear-gradient(135deg, rgba(240,185,11,0.12) 0%, rgba(15,23,42,0.85) 100%)',
+                      border: '1px solid rgba(240,185,11,0.4)',
                       borderRadius: '1.5rem',
-                      padding: '1.25rem 1.5rem',
-                      backdropFilter: 'blur(12px)',
-                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 4px 20px rgba(0,0,0,0.3)'
+                      padding: '1.5rem 1.75rem',
+                      backdropFilter: 'blur(16px)',
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07), 0 0 30px rgba(240,185,11,0.15), 0 8px 32px rgba(0,0,0,0.4)'
                     }}>
-                      <p style={{ fontSize: '8px', fontWeight: 900, color: 'rgba(240,185,11,0.7)', textTransform: 'uppercase', letterSpacing: '0.2em', marginBottom: '8px' }}>Binance Pay ID</p>
-                      <div className="flex items-center justify-between gap-3">
-                        <p style={{ fontFamily: 'monospace', fontSize: '18px', fontWeight: 900, color: '#F0B90B', letterSpacing: '0.05em' }}>1239104509</p>
+                      <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(240,185,11,0.6)', textTransform: 'uppercase', letterSpacing: '0.25em', marginBottom: '10px' }}>Binance Pay ID</p>
+                      <div className="flex items-center justify-between gap-3" style={{ flexWrap: 'wrap' }}>
+                        <p style={{
+                          fontFamily: 'monospace',
+                          fontSize: '38px',
+                          fontWeight: 900,
+                          color: '#F0B90B',
+                          letterSpacing: '0.08em',
+                          lineHeight: 1,
+                          textShadow: '0 0 20px rgba(240,185,11,0.5), 0 0 40px rgba(240,185,11,0.25)'
+                        }}>1239104509</p>
                         <button
                           type="button"
                           onClick={() => copyPayId('1239104509')}
                           style={{
                             display: 'flex', alignItems: 'center', gap: '6px',
-                            padding: '6px 14px', borderRadius: '10px', border: 'none', cursor: 'pointer',
-                            background: copiedPayId ? 'rgba(16,185,129,0.15)' : 'rgba(240,185,11,0.12)',
+                            padding: '8px 18px', borderRadius: '10px', border: 'none', cursor: 'pointer',
+                            background: copiedPayId ? 'rgba(16,185,129,0.2)' : 'rgba(240,185,11,0.15)',
                             color: copiedPayId ? '#10B981' : '#F0B90B',
                             fontSize: '9px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em',
-                            transition: 'all 0.2s'
+                            transition: 'all 0.2s',
+                            border: copiedPayId ? '1px solid rgba(16,185,129,0.35)' : '1px solid rgba(240,185,11,0.3)',
+                            flexShrink: 0
                           }}
                         >
-                          {copiedPayId ? <Check size={13} /> : <Copy size={13} />}
-                          {copiedPayId ? 'Copied!' : 'Copy'}
+                          {copiedPayId ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedPayId ? 'Copied!' : 'Copy ID'}
                         </button>
                       </div>
-                      <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', marginTop: '6px', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Enter manually in Binance → Pay</p>
+                      <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.35)', marginTop: '10px', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Open Binance → Pay → Enter ID manually</p>
                     </div>
                   </div>
                 </div>
@@ -961,9 +972,37 @@ const handleUpload = async (e: React.FormEvent) => {
                       />
                       <span className="absolute left-5 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[10px] border-r border-slate-200 dark:border-white/10 pr-3">LKR</span>
                     </div>
-                    <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginLeft: '4px' }}>
+                    {/* USD Conversion Badge — visible only for Binance */}
+                    {paymentMethod === 'binance' && amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 && (
+                      <div style={{
+                        display: 'flex', alignItems: 'center', gap: '10px',
+                        marginTop: '10px',
+                        background: 'linear-gradient(135deg, rgba(240,185,11,0.08) 0%, rgba(240,185,11,0.04) 100%)',
+                        border: '1px solid rgba(240,185,11,0.25)',
+                        borderRadius: '12px',
+                        padding: '10px 16px'
+                      }}>
+                        <div style={{
+                          width: '28px', height: '28px', borderRadius: '8px', flexShrink: 0,
+                          background: 'linear-gradient(135deg, #F0B90B, #FCD535)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center'
+                        }}>
+                          <span style={{ fontSize: '13px', fontWeight: 900, color: '#000' }}>B</span>
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <p style={{ fontSize: '8px', fontWeight: 900, color: 'rgba(240,185,11,0.6)', textTransform: 'uppercase', letterSpacing: '0.15em' }}>Send this amount in Binance Pay</p>
+                          <p style={{ fontSize: '22px', fontWeight: 900, fontFamily: 'monospace', color: '#F0B90B', lineHeight: 1.2, textShadow: '0 0 12px rgba(240,185,11,0.4)' }}>
+                            {(parseFloat(amount) / LKR_TO_USD_RATE).toFixed(2)} <span style={{ fontSize: '13px', fontWeight: 700, color: 'rgba(240,185,11,0.7)' }}>USDT</span>
+                          </p>
+                          <p style={{ fontSize: '7px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', marginTop: '2px' }}>
+                            Based on 1 USD ≈ {LKR_TO_USD_RATE} LKR · Rate may vary slightly
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginLeft: '4px', marginTop: '6px' }}>
                       {paymentMethod === 'binance' 
-                        ? 'Enter LKR equivalent of sent USDT. Admin will match it against current market value.' 
+                        ? 'Enter the LKR amount you want to credit — USDT equivalent shown above.' 
                         : 'Enter the exact LKR amount specified on your bank transfer slip.'}
                     </p>
                   </div>
