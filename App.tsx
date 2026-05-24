@@ -28,6 +28,7 @@ import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
 import HowToUseView from './HowToUse';
 import WhatsAppCollectPopup from './Whatsappcollectpopup';
+import ApiPage from './ApiPage';
 
 
 
@@ -287,6 +288,7 @@ export default function App() {
               <Route path="/about-us" element={<AboutUsPage onSignupClick={openSignup} />} />
               <Route path="/wa-boost" element={<WaBoost user={user} fetchBalance={() => {}} />} />
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
+              <Route path="/api" element={<ApiPage />} />
               <Route path="*" element={<Navigate to="/" />} />
               <Route path="/maintain" element={<Maintain />} />
               <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
