@@ -18,7 +18,7 @@ interface EmailResponse {
 }
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
-const LKR_TO_USD_RATE = 310; // 1 USD ≈ 310 LKR (update as needed)
+
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
@@ -54,6 +54,8 @@ export default function BillingPageView({ user: propUser }: any) {
   const [crmStatus, setCrmStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [showHeader, setShowHeader] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
+  const [lkrRate, setLkrRate] = useState<number>(310); // LKR per 1 USD, auto-fetched
+  const [rateLoading, setRateLoading] = useState(true);
 
   // Auth & User logic
   useEffect(() => {
@@ -93,6 +95,25 @@ export default function BillingPageView({ user: propUser }: any) {
       addUserToCRM();
     }
   }, [currentUser, clearedNotifications]);
+
+  // Live LKR/USD exchange rate fetch
+  useEffect(() => {
+    const fetchRate = async () => {
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        if (!res.ok) throw new Error('Rate fetch failed');
+        const data = await res.json();
+        if (data?.rates?.LKR) {
+          setLkrRate(Math.round(data.rates.LKR * 100) / 100);
+        }
+      } catch {
+        // silently keep default fallback rate of 310
+      } finally {
+        setRateLoading(false);
+      }
+    };
+    fetchRate();
+  }, []);
 
   // UI Scroll Logic
   useEffect(() => {
@@ -773,8 +794,7 @@ const handleUpload = async (e: React.FormEvent) => {
                           fontWeight: 900,
                           color: '#F0B90B',
                           letterSpacing: '0.08em',
-                          lineHeight: 1,
-                          textShadow: '0 0 20px rgba(240,185,11,0.5), 0 0 40px rgba(240,185,11,0.25)'
+                          lineHeight: 1
                         }}>1239104509</p>
                         <button
                           type="button"
@@ -992,10 +1012,10 @@ const handleUpload = async (e: React.FormEvent) => {
                         <div style={{ flex: 1 }}>
                           <p style={{ fontSize: '8px', fontWeight: 900, color: 'rgba(240,185,11,0.6)', textTransform: 'uppercase', letterSpacing: '0.15em' }}>Send this amount in Binance Pay</p>
                           <p style={{ fontSize: '22px', fontWeight: 900, fontFamily: 'monospace', color: '#F0B90B', lineHeight: 1.2, textShadow: '0 0 12px rgba(240,185,11,0.4)' }}>
-                            {(parseFloat(amount) / LKR_TO_USD_RATE).toFixed(2)} <span style={{ fontSize: '13px', fontWeight: 700, color: 'rgba(240,185,11,0.7)' }}>USDT</span>
+                            {rateLoading ? '...' : (parseFloat(amount) / lkrRate).toFixed(2)} <span style={{ fontSize: '13px', fontWeight: 700, color: 'rgba(240,185,11,0.7)' }}>USDT</span>
                           </p>
                           <p style={{ fontSize: '7px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', marginTop: '2px' }}>
-                            Based on 1 USD ≈ {LKR_TO_USD_RATE} LKR · Rate may vary slightly
+                            {rateLoading ? 'Fetching live rate…' : `Live rate: 1 USD ≈ ${lkrRate} LKR · Updated on load`}
                           </p>
                         </div>
                       </div>
