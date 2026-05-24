@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  CreditCard, Upload, Landmark, Smartphone, ShieldCheck, 
+  CreditCard, Upload, Landmark, Smartphone, ShieldCheck, FileText,
   AlertCircle, Wallet as WalletIcon, History, MessageSquare, 
   ArrowUpRight, Clock, CheckCircle2, Copy, Check, Bell, X, Trash2,
   Activity, Users
@@ -895,7 +895,7 @@ const handleUpload = async (e: React.FormEvent) => {
                         <div style={{
                           width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
                           background: 'rgba(240,185,11,0.1)', border: '1px solid rgba(240,185,11,0.25)',
-                          display: 'flex', alignItems: 'center', justifycontent: 'center', color: '#F0B90B'
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#F0B90B'
                         }}>{icon}</div>
                         {step !== '04' && <div style={{ width: '1px', flex: 1, minHeight: '10px', background: 'linear-gradient(180deg, rgba(240,185,11,0.25), transparent)', marginTop: '4px' }} />}
                       </div>
@@ -925,7 +925,7 @@ const handleUpload = async (e: React.FormEvent) => {
                         <div style={{
                           width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
                           background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)',
-                          display: 'flex', alignItems: 'center', justifycontent: 'center', color: '#3B82F6'
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#3B82F6'
                         }}>{icon}</div>
                         {step !== '03' && <div style={{ width: '1px', flex: 1, minHeight: '10px', background: 'linear-gradient(180deg, rgba(59,130,246,0.25), transparent)', marginTop: '4px' }} />}
                       </div>
