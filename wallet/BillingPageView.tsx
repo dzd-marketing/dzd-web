@@ -36,6 +36,8 @@ export default function BillingPageView({ user: propUser }: any) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedBOC, setCopiedBOC] = useState(false);
+  const [copiedPayId, setCopiedPayId] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'binance' | 'bank'>('binance');
   const [userBalance, setUserBalance] = useState({ total_balance: "0.00", pending_balance: "0.00" });
   
   const [history, setHistory] = useState<any[]>([]);
@@ -145,6 +147,12 @@ export default function BillingPageView({ user: propUser }: any) {
     navigator.clipboard.writeText(text);
     setCopiedBOC(true);
     setTimeout(() => setCopiedBOC(false), 2000);
+  };
+
+  const copyPayId = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedPayId(true);
+    setTimeout(() => setCopiedPayId(false), 2000);
   };
 
   const clearAll = () => {
@@ -588,87 +596,360 @@ const handleUpload = async (e: React.FormEvent) => {
             </div>
           </div>
 
+          {/* PAYMENT METHOD CHOOSE SELECTOR */}
+          <div className="flex justify-center my-4">
+            <div className="inline-flex p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-md w-full">
+              <button 
+                type="button"
+                onClick={() => setPaymentMethod('binance')}
+                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                  paymentMethod === 'binance' 
+                    ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/20' 
+                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold'
+                }`}
+              >
+                <Smartphone size={14} /> Binance Pay
+              </button>
+              <button 
+                type="button"
+                onClick={() => setPaymentMethod('bank')}
+                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                  paymentMethod === 'bank' 
+                    ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-600/20' 
+                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold'
+                }`}
+              >
+                <Landmark size={14} /> Bank Transfer
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-{/* BANK DETAILS */}
-<div className="lg:col-span-5 space-y-6">
-  <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono">PAYMENT DETAILS</h3>
-  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
-    <div className="flex justify-between items-start mb-4">
-      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2">
-        <img src="https://www.image2url.com/r2/default/images/1779297542817-2529bd3f-9fad-4000-90f8-aa1216cd9b39.png" alt="Sampath Bank" className="w-full h-full object-contain" />
-      </div>
-      <button onClick={() => copyToClipboard(`Bank: Sampath Bank\nAccount Name: M.D.C Dissanayaka\nAccount Number: 106455193809\nBranch: Kegalle`)} className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-all">
-        {copied ? <><Check size={16} className="text-green-500" /><span className="text-[9px] font-black text-green-500 uppercase">Copied!</span></> : <><Copy size={16} className="text-slate-400" /><span className="text-[9px] font-black text-slate-400 uppercase">Copy</span></>}
-      </button>
-    </div>
-    
-    <div className="space-y-1 mb-4">
-      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
-      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Sampath Bank</p>
-    </div>
-    
-    <div className="space-y-1 mb-4">
-      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
-      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">M.D.C Dissanayaka</p>
-    </div>
-    
-    <div className="grid grid-cols-2 gap-4">
-      <div className="space-y-1">
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
-        <h4 className="text-lg font-mono font-black text-blue-500 tracking-wider">1064 5519 3809</h4>
-      </div>
-      <div className="space-y-1">
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
-        <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Kegalle</p>
-      </div>
-    </div>
-  </div>
+            
+            {/* ── LEFT SIDE: Payment details (Binance Pay / Local Banks) ── */}
+            <div className="lg:col-span-5 space-y-6">
+              
+              {paymentMethod === 'binance' ? (
+                /* Binance Pay Section */
+                <div className="relative">
+                  {/* Ambient glow orbs */}
+                  <div style={{
+                    position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', borderRadius: '2.5rem'
+                  }}>
+                    <div style={{
+                      position: 'absolute', top: '-40px', left: '10%', width: '300px', height: '300px',
+                      background: 'radial-gradient(circle, rgba(240,185,11,0.15) 0%, transparent 70%)',
+                      filter: 'blur(40px)', animation: 'cryptoOrb1 6s ease-in-out infinite alternate'
+                    }} />
+                  </div>
 
-  {/* BOC Bank Card */}
-  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
-    <div className="flex justify-between items-start mb-4">
-      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2">
-        <img src="https://www.image2url.com/r2/default/images/1779297483061-98efb023-11c7-4b4f-bb6a-2487805e75b3.png" alt="Bank of Ceylon" className="w-full h-full object-contain" />
-      </div>
-      <button onClick={() => copyToClipboardBOC(`Bank: Bank of Ceylon (BOC)\nAccount Name: M A S M Aadil\nAccount Number: 96486039\nBranch: Paragahadeniya`)} className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-all">
-        {copiedBOC ? <><Check size={16} className="text-green-500" /><span className="text-[9px] font-black text-green-500 uppercase">Copied!</span></> : <><Copy size={16} className="text-slate-400" /><span className="text-[9px] font-black text-slate-400 uppercase">Copy</span></>}
-      </button>
-    </div>
+                  <style>{`
+                    @keyframes cryptoFloat {
+                      0%   { transform: translateY(0px) rotate(0deg); }
+                      50%  { transform: translateY(-10px) rotate(0.5deg); }
+                      100% { transform: translateY(0px) rotate(0deg); }
+                    }
+                    @keyframes cryptoOrb1 {
+                      from { transform: translate(0, 0) scale(1); }
+                      to   { transform: translate(30px, 20px) scale(1.2); }
+                    }
+                    @keyframes neonPulse {
+                      0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(240,185,11,0.5), 0 0 30px rgba(240,185,11,0.2); }
+                      50%      { opacity: 0.85; box-shadow: 0 0 20px rgba(240,185,11,0.8), 0 0 50px rgba(240,185,11,0.3); }
+                    }
+                    @keyframes scanLine {
+                      0%   { top: 0%; opacity: 0.8; }
+                      100% { top: 100%; opacity: 0; }
+                    }
+                    @keyframes gridShimmer {
+                      0%   { background-position: 0% 0%; }
+                      100% { background-position: 100% 100%; }
+                    }
+                  `}</style>
 
-    <div className="space-y-1 mb-4">
-      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
-      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Bank of Ceylon (BOC)</p>
-    </div>
+                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono mb-4 flex items-center gap-2">
+                    <span style={{ color: '#F0B90B' }}>◈</span> CRYPTO PAY — BINANCE
+                  </h3>
 
-    <div className="space-y-1 mb-4">
-      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
-      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">M A S M Aadil</p>
-    </div>
+                  <div className="flex flex-col gap-5">
+                    {/* Holographic QR Panel */}
+                    <div
+                      style={{
+                        animation: 'cryptoFloat 5s ease-in-out infinite',
+                        background: 'linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(10,16,32,0.98) 100%)',
+                        border: '1px solid rgba(240,185,11,0.35)',
+                        borderRadius: '2rem',
+                        padding: '1.5rem',
+                        boxShadow: '0 0 0 1px rgba(240,185,11,0.1), 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)',
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      {/* Grid shimmer bg */}
+                      <div style={{
+                        position: 'absolute', inset: 0,
+                        backgroundImage: 'linear-gradient(rgba(240,185,11,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(240,185,11,0.04) 1px, transparent 1px)',
+                        backgroundSize: '24px 24px',
+                        animation: 'gridShimmer 20s linear infinite',
+                        pointerEvents: 'none'
+                      }} />
 
-    <div className="grid grid-cols-2 gap-4">
-      <div className="space-y-1">
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
-        <h4 className="text-lg font-mono font-black text-emerald-500 tracking-wider">9648 6039</h4>
-      </div>
-      <div className="space-y-1">
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
-        <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Paragahadeniya</p>
-      </div>
-    </div>
-  </div>
+                      {/* Corner accents */}
+                      {[['top-3 left-3 border-t border-l', 'rounded-tl-lg'], ['top-3 right-3 border-t border-r', 'rounded-tr-lg'], ['bottom-3 left-3 border-b border-l', 'rounded-bl-lg'], ['bottom-3 right-3 border-b border-r', 'rounded-br-lg']].map(([pos], i) => (
+                        <div key={i} className={`absolute ${pos} w-5 h-5`} style={{ borderColor: 'rgba(240,185,11,0.6)', borderWidth: '2px', borderStyle: 'solid', borderRadius: '3px' }} />
+                      ))}
 
-</div>
+                      <div className="relative z-10">
+                        {/* Header */}
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-2">
+                            <div style={{
+                              width: '28px', height: '28px', borderRadius: '8px',
+                              background: 'linear-gradient(135deg, #F0B90B, #FCD535)',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              boxShadow: '0 0 12px rgba(240,185,11,0.5)'
+                            }}>
+                              <span style={{ fontSize: '14px', fontWeight: 900, color: '#000' }}>B</span>
+                            </div>
+                            <div>
+                              <p style={{ fontSize: '10px', fontWeight: 900, color: '#F0B90B', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Binance Pay</p>
+                              <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Scan to Pay</p>
+                            </div>
+                          </div>
+                          <div style={{
+                            fontSize: '7px', fontWeight: 900, color: '#10B981',
+                            background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)',
+                            borderRadius: '999px', padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.1em',
+                            animation: 'neonPulse 2s ease-in-out infinite'
+                          }}>
+                            ● LIVE
+                          </div>
+                        </div>
 
-            {/* DEPOSIT FORM */}
-            <div className="lg:col-span-7">
+                        {/* QR Code */}
+                        <div style={{
+                          position: 'relative',
+                          background: '#fff',
+                          borderRadius: '1.25rem',
+                          padding: '12px',
+                          boxShadow: '0 0 30px rgba(240,185,11,0.2), 0 0 0 1px rgba(240,185,11,0.15)',
+                          overflow: 'hidden'
+                        }}>
+                          {/* Scan line animation */}
+                          <div style={{
+                            position: 'absolute', left: 0, right: 0, height: '2px',
+                            background: 'linear-gradient(90deg, transparent, rgba(240,185,11,0.8), transparent)',
+                            animation: 'scanLine 2.5s linear infinite',
+                            pointerEvents: 'none', zIndex: 10
+                          }} />
+                          <img
+                            src="/binance-qr.png"
+                            alt="Binance Pay QR Code"
+                            style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '0.75rem' }}
+                          />
+                        </div>
+
+                        <p style={{ textAlign: 'center', fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.35)', marginTop: '10px', textTransform: 'uppercase', letterSpacing: '0.15em' }}>
+                          Open Binance → Pay → Scan
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Glass Pay ID Block */}
+                    <div style={{
+                      background: 'linear-gradient(135deg, rgba(240,185,11,0.08) 0%, rgba(15,23,42,0.7) 100%)',
+                      border: '1px solid rgba(240,185,11,0.25)',
+                      borderRadius: '1.5rem',
+                      padding: '1.25rem 1.5rem',
+                      backdropFilter: 'blur(12px)',
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 4px 20px rgba(0,0,0,0.3)'
+                    }}>
+                      <p style={{ fontSize: '8px', fontWeight: 900, color: 'rgba(240,185,11,0.7)', textTransform: 'uppercase', letterSpacing: '0.2em', marginBottom: '8px' }}>Binance Pay ID</p>
+                      <div className="flex items-center justify-between gap-3">
+                        <p style={{ fontFamily: 'monospace', fontSize: '18px', fontWeight: 900, color: '#F0B90B', letterSpacing: '0.05em' }}>1239104509</p>
+                        <button
+                          type="button"
+                          onClick={() => copyPayId('1239104509')}
+                          style={{
+                            display: 'flex', alignItems: 'center', gap: '6px',
+                            padding: '6px 14px', borderRadius: '10px', border: 'none', cursor: 'pointer',
+                            background: copiedPayId ? 'rgba(16,185,129,0.15)' : 'rgba(240,185,11,0.12)',
+                            color: copiedPayId ? '#10B981' : '#F0B90B',
+                            fontSize: '9px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          {copiedPayId ? <Check size={13} /> : <Copy size={13} />}
+                          {copiedPayId ? 'Copied!' : 'Copy'}
+                        </button>
+                      </div>
+                      <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', marginTop: '6px', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Enter manually in Binance → Pay</p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* Bank Cards */
+                <>
+                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono flex items-center gap-2">
+                    <span className="text-blue-500">◈</span> BANK DETAILS
+                  </h3>
+                  
+                  {/* Sampath Bank Card */}
+                  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2">
+                        <img src="https://www.image2url.com/r2/default/images/1779297542817-2529bd3f-9fad-4000-90f8-aa1216cd9b39.png" alt="Sampath Bank" className="w-full h-full object-contain" />
+                      </div>
+                      <button 
+                        type="button"
+                        onClick={() => copyToClipboard(`Bank: Sampath Bank\nAccount Name: M.D.C Dissanayaka\nAccount Number: 106455193809\nBranch: Kegalle`)} 
+                        className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-all"
+                      >
+                        {copied ? <><Check size={16} className="text-green-500" /><span className="text-[9px] font-black text-green-500 uppercase">Copied!</span></> : <><Copy size={16} className="text-slate-400" /><span className="text-[9px] font-black text-slate-400 uppercase">Copy</span></>}
+                      </button>
+                    </div>
+                    
+                    <div className="space-y-1 mb-4">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
+                      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Sampath Bank</p>
+                    </div>
+                    
+                    <div className="space-y-1 mb-4">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
+                      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">M.D.C Dissanayaka</p>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
+                        <h4 className="text-lg font-mono font-black text-blue-500 tracking-wider">1064 5519 3809</h4>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
+                        <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Kegalle</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* BOC Bank Card */}
+                  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2">
+                        <img src="https://www.image2url.com/r2/default/images/1779297483061-98efb023-11c7-4b4f-bb6a-2487805e75b3.png" alt="Bank of Ceylon" className="w-full h-full object-contain" />
+                      </div>
+                      <button 
+                        type="button"
+                        onClick={() => copyToClipboardBOC(`Bank: Bank of Ceylon (BOC)\nAccount Name: M A S M Aadil\nAccount Number: 96486039\nBranch: Paragahadeniya`)} 
+                        className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-all"
+                      >
+                        {copiedBOC ? <><Check size={16} className="text-green-500" /><span className="text-[9px] font-black text-green-500 uppercase">Copied!</span></> : <><Copy size={16} className="text-slate-400" /><span className="text-[9px] font-black text-slate-400 uppercase">Copy</span></>}
+                      </button>
+                    </div>
+
+                    <div className="space-y-1 mb-4">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
+                      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Bank of Ceylon (BOC)</p>
+                    </div>
+
+                    <div className="space-y-1 mb-4">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
+                      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">M A S M Aadil</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
+                        <h4 className="text-lg font-mono font-black text-emerald-500 tracking-wider">9648 6039</h4>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
+                        <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Paragahadeniya</p>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* ── RIGHT SIDE: Instructions + Deposit Form ── */}
+            <div className="lg:col-span-7 space-y-6">
+              
+              {/* Contextual instruction block */}
+              {paymentMethod === 'binance' ? (
+                /* Binance Pay step-by-step instructions */
+                <div style={{
+                  background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: '1.75rem',
+                  padding: '1.5rem'
+                }}>
+                  <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.2em', marginBottom: '1rem' }}>How it works (Binance Pay)</p>
+                  {[
+                    { step: '01', icon: <Smartphone size={15} />, title: 'Open Binance App', desc: 'Launch Binance app and open Pay section' },
+                    { step: '02', icon: <CreditCard size={15} />, title: 'Scan QR or Pay ID', desc: 'Scan QR code on left or enter Pay ID: 1239104509' },
+                    { step: '03', icon: <ArrowUpRight size={15} />, title: 'Send USDT', desc: 'Send USDT equivalent of your LKR credit amount' },
+                    { step: '04', icon: <Upload size={15} />, title: 'Upload Receipt', desc: 'Enter matching LKR amount below and upload confirmation screenshot' },
+                  ].map(({ step, icon, title, desc }) => (
+                    <div key={step} className="flex gap-4" style={{ marginBottom: '0.75rem', position: 'relative' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+                        <div style={{
+                          width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
+                          background: 'rgba(240,185,11,0.1)', border: '1px solid rgba(240,185,11,0.25)',
+                          display: 'flex', alignItems: 'center', justifycontent: 'center', color: '#F0B90B'
+                        }}>{icon}</div>
+                        {step !== '04' && <div style={{ width: '1px', flex: 1, minHeight: '10px', background: 'linear-gradient(180deg, rgba(240,185,11,0.25), transparent)', marginTop: '4px' }} />}
+                      </div>
+                      <div style={{ paddingTop: '2px' }}>
+                        <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{title}</p>
+                        <p style={{ fontSize: '8px', fontWeight: 600, color: 'rgba(255,255,255,0.35)' }}>{desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                /* Bank Transfer step-by-step instructions */
+                <div style={{
+                  background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: '1.75rem',
+                  padding: '1.5rem'
+                }}>
+                  <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.2em', marginBottom: '1rem' }}>How it works (Bank Transfer)</p>
+                  {[
+                    { step: '01', icon: <Landmark size={15} />, title: 'Transfer Funds', desc: 'Transfer the LKR amount to one of our bank accounts listed on the left' },
+                    { step: '02', icon: <FileText size={15} />, title: 'Save Receipt', desc: 'Get a clear PDF or image receipt/slip of the bank transfer' },
+                    { step: '03', icon: <Upload size={15} />, title: 'Upload Here', desc: 'Enter the exact LKR amount and upload your transaction receipt below' },
+                  ].map(({ step, icon, title, desc }) => (
+                    <div key={step} className="flex gap-4" style={{ marginBottom: '0.75rem', position: 'relative' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+                        <div style={{
+                          width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
+                          background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)',
+                          display: 'flex', alignItems: 'center', justifycontent: 'center', color: '#3B82F6'
+                        }}>{icon}</div>
+                        {step !== '03' && <div style={{ width: '1px', flex: 1, minHeight: '10px', background: 'linear-gradient(180deg, rgba(59,130,246,0.25), transparent)', marginTop: '4px' }} />}
+                      </div>
+                      <div style={{ paddingTop: '2px' }}>
+                        <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{title}</p>
+                        <p style={{ fontSize: '8px', fontWeight: 600, color: 'rgba(255,255,255,0.35)' }}>{desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Deposit Form Card */}
               <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] p-6 md:p-8 border border-slate-200 dark:border-white/5 shadow-sm">
                 <h3 className="text-lg font-black text-slate-900 dark:text-white tracking-tight mb-6 flex items-center gap-2 font-mono uppercase">
-                  <ArrowUpRight size={18} className="text-blue-500" /> UPLOAD DEPOSIT
+                  <ArrowUpRight size={18} className={paymentMethod === 'binance' ? 'text-amber-500' : 'text-blue-500'} /> 
+                  UPLOAD RECEIPT ({paymentMethod === 'binance' ? 'Binance' : 'Bank'})
                 </h3>
 
                 <form onSubmit={handleUpload} className="space-y-6">
                   <div className="space-y-2">
-                    <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Amount (LKR)</label>
+                    <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">
+                      {paymentMethod === 'binance' ? 'Amount to Credit (LKR Equivalent)' : 'Amount Sent (LKR)'}
+                    </label>
                     <div className="relative">
                       <input 
                         type="number"
@@ -680,11 +961,16 @@ const handleUpload = async (e: React.FormEvent) => {
                       />
                       <span className="absolute left-5 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[10px] border-r border-slate-200 dark:border-white/10 pr-3">LKR</span>
                     </div>
+                    <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginLeft: '4px' }}>
+                      {paymentMethod === 'binance' 
+                        ? 'Enter LKR equivalent of sent USDT. Admin will match it against current market value.' 
+                        : 'Enter the exact LKR amount specified on your bank transfer slip.'}
+                    </p>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest font-mono">Upload_Slip</label>
-                    <label className="flex flex-col items-center justify-center w-full min-h-[160px] border-2 border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50 dark:bg-black/10 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 transition-all p-4 text-center">
+                    <label className="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest font-mono">Upload_Slip_Screenshot</label>
+                    <label className="flex flex-col items-center justify-center w-full min-h-[140px] border-2 border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50 dark:bg-black/10 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 transition-all p-4 text-center">
                       {selectedFile ? (
                         <div className="text-blue-500 font-black text-[9px] uppercase flex items-center gap-2">
                           <CheckCircle2 size={16} /> {selectedFile.name.substring(0, 20)}
@@ -708,13 +994,19 @@ const handleUpload = async (e: React.FormEvent) => {
 
                   <button 
                     disabled={uploading}
-                    className="w-full bg-blue-600 text-white py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.3em] shadow-lg shadow-blue-600/20 hover:bg-blue-700 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 flex items-center justify-center min-h-[56px]"
+                    className={`w-full text-white py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.3em] shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 flex items-center justify-center min-h-[56px] ${
+                      paymentMethod === 'binance' 
+                        ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20' 
+                        : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20'
+                    }`}
                   >
                     {uploading ? "SYNCING..." : "UPLOAD RECEIPT"}
                   </button>
                 </form>
               </div>
+
             </div>
+
           </div>
         </div>
       </div>
