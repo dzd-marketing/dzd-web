@@ -68,8 +68,8 @@ const CodeBlock = ({ code, language = 'json' }: { code: string; language?: strin
 );
 
 const EndpointTable = ({ rows }: { rows: { param: string; desc: string }[] }) => (
-  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
-    <table className="w-full text-left border-collapse">
+  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a] shadow-sm">
+    <table className="w-full min-w-[500px] text-left border-collapse">
       <thead>
         <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
           <th className="py-3 px-4 font-black text-sm text-slate-900 dark:text-white w-1/3">Parameters</th>
@@ -79,7 +79,7 @@ const EndpointTable = ({ rows }: { rows: { param: string; desc: string }[] }) =>
       <tbody>
         {rows.map((row, i) => (
           <tr key={i} className="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-            <td className="py-3 px-4 text-sm font-mono text-blue-600 dark:text-blue-400">{row.param}</td>
+            <td className="py-3 px-4 text-sm font-mono text-blue-600 dark:text-blue-400 align-top">{row.param}</td>
             <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-400">{row.desc}</td>
           </tr>
         ))}
@@ -191,27 +191,29 @@ export default function ApiPage() {
         <div className="max-w-5xl mx-auto">
           
           {/* API URL Info */}
-          <RevealSection className="mb-12">
-            <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="flex flex-col gap-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800">
+          <RevealSection className="mb-8 lg:mb-12">
+            <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                <div className="flex flex-col gap-2 p-3 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800">
                   <span className="text-xs font-black uppercase tracking-widest text-slate-400">HTTP Method</span>
                   <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold">
                     <span className="px-2 py-1 rounded bg-green-500/20 text-green-600 dark:text-green-400 text-xs uppercase tracking-wider">POST</span>
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800 md:col-span-2">
+                <div className="flex flex-col gap-2 p-3 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800 md:col-span-2 overflow-hidden">
                   <span className="text-xs font-black uppercase tracking-widest text-slate-400">API URL</span>
-                  <div className="flex items-center justify-between gap-2 text-slate-900 dark:text-white font-mono text-sm bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <span className="truncate flex items-center gap-2">
-                      <LinkIcon size={14} className="text-blue-500" />
-                      https://dzd-marketing.site/api/v2
-                    </span>
-                    <CopyButton text="https://dzd-marketing.site/api/v2" />
+                  <div className="flex items-center justify-between gap-2 text-slate-900 dark:text-white font-mono text-sm bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <div className="flex items-center gap-2 overflow-hidden">
+                      <LinkIcon size={14} className="text-blue-500 shrink-0" />
+                      <span className="truncate">https://dzd-marketing.site/api/v2</span>
+                    </div>
+                    <div className="shrink-0">
+                      <CopyButton text="https://dzd-marketing.site/api/v2" />
+                    </div>
                   </div>
                 </div>
               </div>
-              <div className="mt-4 flex flex-col gap-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800">
+              <div className="mt-4 flex flex-col gap-2 p-3 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800">
                   <span className="text-xs font-black uppercase tracking-widest text-slate-400">Response Format</span>
                   <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold">
                     <Code size={16} className="text-blue-500" />
@@ -225,7 +227,7 @@ export default function ApiPage() {
             
             {/* Service List */}
             <RevealSection>
-              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
+              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Service List" icon={Server} />
                 <div className="grid lg:grid-cols-2 gap-8">
                   <div>
@@ -267,7 +269,7 @@ export default function ApiPage() {
 
             {/* Add Order */}
             <RevealSection>
-              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
+              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Add Order" icon={Terminal} />
                 <div className="mb-6">
                   <label className="block text-sm font-black text-slate-900 dark:text-white mb-2 uppercase tracking-wider">Select Service Type</label>
@@ -303,7 +305,7 @@ export default function ApiPage() {
 
             {/* Order Status */}
             <RevealSection>
-              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
+              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Order Status" icon={Activity} />
                 <div className="grid lg:grid-cols-2 gap-8">
                   <div>
@@ -329,7 +331,7 @@ export default function ApiPage() {
 
             {/* Multiple Orders Status */}
             <RevealSection>
-              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
+              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Multiple Orders Status" icon={Database} />
                 <div className="grid lg:grid-cols-2 gap-8">
                   <div>
@@ -367,7 +369,7 @@ export default function ApiPage() {
 
             {/* Create Refill */}
             <RevealSection>
-              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
+              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Create Refill" icon={CheckCircle} />
                 <div className="grid lg:grid-cols-2 gap-8">
                   <div>
@@ -389,7 +391,7 @@ export default function ApiPage() {
 
             {/* Multiple Refill */}
             <RevealSection>
-              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
+              <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Create Multiple Refill" icon={Database} />
                 <div className="grid lg:grid-cols-2 gap-8">
                   <div>
