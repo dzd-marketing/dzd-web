@@ -4,7 +4,7 @@ import {
   Zap, ChevronDown, LayoutGrid, User, Settings, LogOut, Menu, X, 
   Moon, Sun, CreditCard, Home, ShoppingCart, History, HelpCircle, 
   BarChart3, Wallet, Activity, Ticket, Info, Book, FileText, Mail, List,
-  ExternalLink, ArrowRight, Shield
+  ExternalLink, ArrowRight, Shield, Code
 } from 'lucide-react';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
@@ -117,6 +117,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
               <NavLink href="/about-us" label="About Us" />
               <NavLink href="/guaid" label="How To Use" />
               <NavLink href="/privacy-policy" label="Privacy Policy" />
+              <NavLink href="/api" label="API" />
               <NavLink href="/contact" label="Contact" />
             </div>
 
@@ -253,6 +254,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                   <NavItem icon={<Shield size={16} />} label="Privacy" onClick={() => handleNavigation('/privacy-policy')} />
                   <NavItem icon={<Mail size={16} />} label="Contact" onClick={() => handleNavigation('/contact')} />
                   <NavItem icon={<Book size={16} />} label="How To Use" onClick={() => handleNavigation('/guaid')} />
+                  <NavItem icon={<Code size={16} />} label="API" onClick={() => handleNavigation('/api')} />
                   <NavItem icon={<HelpCircle size={16} />} label="Support" onClick={() => handleNavigation('/support')} />
                 </div>
               </div>
