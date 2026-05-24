@@ -205,9 +205,9 @@ export default function ApiPage() {
                   <div className="flex items-center justify-between gap-2 text-slate-900 dark:text-white font-mono text-sm bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700">
                     <span className="truncate flex items-center gap-2">
                       <LinkIcon size={14} className="text-blue-500" />
-                      https://smmcheep.com/api/v2
+                      https://dzd-marketing.site/api/v2
                     </span>
-                    <CopyButton text="https://smmcheep.com/api/v2" />
+                    <CopyButton text="https://dzd-marketing.site/api/v2" />
                   </div>
                 </div>
               </div>
