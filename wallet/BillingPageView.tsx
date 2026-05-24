@@ -779,12 +779,10 @@ const handleUpload = async (e: React.FormEvent) => {
 
                     {/* Glass Pay ID Block */}
                     <div style={{
-                      background: 'linear-gradient(135deg, rgba(240,185,11,0.12) 0%, rgba(15,23,42,0.85) 100%)',
-                      border: '1px solid rgba(240,185,11,0.4)',
-                      borderRadius: '1.5rem',
-                      padding: '1.5rem 1.75rem',
-                      backdropFilter: 'blur(16px)',
-                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07), 0 0 30px rgba(240,185,11,0.15), 0 8px 32px rgba(0,0,0,0.4)'
+                      background: 'rgba(15,23,42,0.5)',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      borderRadius: '1rem',
+                      padding: '1.25rem 1.5rem'
                     }}>
                       <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(240,185,11,0.6)', textTransform: 'uppercase', letterSpacing: '0.25em', marginBottom: '10px' }}>Binance Pay ID</p>
                       <div className="flex items-center justify-between gap-3" style={{ flexWrap: 'wrap' }}>
