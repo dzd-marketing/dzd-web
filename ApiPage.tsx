@@ -89,11 +89,11 @@ const EndpointTable = ({ rows }: { rows: { param: string; desc: string }[] }) =>
 );
 
 const SectionHeading = ({ title, icon: Icon }: { title: string; icon: any }) => (
-  <div className="flex items-center gap-3 mb-6">
-    <div className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600">
-      <Icon size={20} />
+  <div className="flex items-center gap-3 mb-4 sm:mb-6">
+    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600 shrink-0">
+      <Icon size={18} />
     </div>
-    <h3 className="text-2xl font-black text-slate-900 dark:text-white">{title}</h3>
+    <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">{title}</h3>
   </div>
 );
 
@@ -223,20 +223,20 @@ export default function ApiPage() {
             </div>
           </RevealSection>
 
-          <div className="space-y-12">
+          <div className="space-y-6 sm:space-y-10 lg:space-y-12">
             
             {/* Service List */}
             <RevealSection>
               <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Service List" icon={Server} />
-                <div className="grid lg:grid-cols-2 gap-8">
-                  <div>
+                <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
+                  <div className="min-w-0">
                     <EndpointTable rows={[
                       { param: 'key', desc: 'Your API key' },
                       { param: 'action', desc: 'services' },
                     ]} />
                   </div>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col min-w-0">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white mb-3 uppercase tracking-wider">Example Response</h4>
                     <CodeBlock code={`[
     {
@@ -289,11 +289,11 @@ export default function ApiPage() {
                     ))}
                   </div>
                 </div>
-                <div className="grid lg:grid-cols-2 gap-8">
-                  <div className="transition-all duration-300">
+                <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
+                  <div className="transition-all duration-300 min-w-0">
                     <EndpointTable rows={getAddOrderParams()} />
                   </div>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col min-w-0">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white mb-3 uppercase tracking-wider">Example Response</h4>
                     <CodeBlock code={`{
     "order": 23501
@@ -307,15 +307,15 @@ export default function ApiPage() {
             <RevealSection>
               <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Order Status" icon={Activity} />
-                <div className="grid lg:grid-cols-2 gap-8">
-                  <div>
+                <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
+                  <div className="min-w-0">
                     <EndpointTable rows={[
                       { param: 'key', desc: 'Your API key' },
                       { param: 'action', desc: 'status' },
                       { param: 'order', desc: 'Order ID' },
                     ]} />
                   </div>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col min-w-0">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white mb-3 uppercase tracking-wider">Example Response</h4>
                     <CodeBlock code={`{
     "charge": "0.27819",
@@ -333,15 +333,15 @@ export default function ApiPage() {
             <RevealSection>
               <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Multiple Orders Status" icon={Database} />
-                <div className="grid lg:grid-cols-2 gap-8">
-                  <div>
+                <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
+                  <div className="min-w-0">
                     <EndpointTable rows={[
                       { param: 'key', desc: 'Your API key' },
                       { param: 'action', desc: 'status' },
                       { param: 'orders', desc: 'Order IDs (separated by a comma, up to 100 IDs)' },
                     ]} />
                   </div>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col min-w-0">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white mb-3 uppercase tracking-wider">Example Response</h4>
                     <CodeBlock code={`{
     "1": {
@@ -371,15 +371,15 @@ export default function ApiPage() {
             <RevealSection>
               <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Create Refill" icon={CheckCircle} />
-                <div className="grid lg:grid-cols-2 gap-8">
-                  <div>
+                <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
+                  <div className="min-w-0">
                     <EndpointTable rows={[
                       { param: 'key', desc: 'Your API key' },
                       { param: 'action', desc: 'refill' },
                       { param: 'order', desc: 'Order ID' },
                     ]} />
                   </div>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col min-w-0">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white mb-3 uppercase tracking-wider">Example Response</h4>
                     <CodeBlock code={`{
     "refill": "1"
@@ -393,15 +393,15 @@ export default function ApiPage() {
             <RevealSection>
               <div className="bg-white dark:bg-[#0a0f1c] rounded-2xl lg:rounded-3xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 lg:p-8 shadow-xl shadow-slate-200/50 dark:shadow-none">
                 <SectionHeading title="Create Multiple Refill" icon={Database} />
-                <div className="grid lg:grid-cols-2 gap-8">
-                  <div>
+                <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
+                  <div className="min-w-0">
                     <EndpointTable rows={[
                       { param: 'key', desc: 'Your API key' },
                       { param: 'action', desc: 'refill' },
                       { param: 'orders', desc: 'Order IDs (separated by a comma, up to 100 IDs)' },
                     ]} />
                   </div>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col min-w-0">
                     <h4 className="text-sm font-black text-slate-900 dark:text-white mb-3 uppercase tracking-wider">Example Response</h4>
                     <CodeBlock code={`[
     {
