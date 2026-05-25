@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.dzd-marketing.site';
+const DEFAULT_AVATAR = 'https://res.cloudinary.com/dbn1nlna6/image/upload/v1779656836/man_xkxvar.png';
 
 export default function RefundHistoryPage({ user }) {
   const [refunds, setRefunds] = useState([]);
@@ -133,10 +134,16 @@ export default function RefundHistoryPage({ user }) {
             <div className="bg-white dark:bg-[#0f172a]/40 rounded-2xl border border-slate-200 dark:border-white/5 shadow-lg p-6">
               <div className="flex flex-col items-center text-center">
                 <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-0.5 mb-4">
-                  <div className="w-full h-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center">
-                    <span className="text-3xl font-black text-slate-700 dark:text-white">
-                      {user?.fullName?.[0] || user?.username?.[0] || 'U'}
-                    </span>
+                  <div className="w-full h-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <img
+                      src={DEFAULT_AVATAR}
+                      alt={user?.fullName || user?.username}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        const target = e.target;
+                        target.src = DEFAULT_AVATAR;
+                      }}
+                    />
                   </div>
                 </div>
                 <h2 className="text-xl font-black text-slate-900 dark:text-white">
