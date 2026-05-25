@@ -15,18 +15,11 @@ import {
   Info,
   Shield
 } from "lucide-react";
-import {
-  createUserWithEmailAndPassword,
-  signInWithCredential,
-  GoogleAuthProvider,
-  signOut
-} from "firebase/auth";
-import { doc, setDoc, getDoc } from "firebase/firestore";
-import { auth, db } from "./firebase";
 import { useNavigate } from "react-router-dom";
+import { api } from "./src/services/api";
 import Turnstile from 'react-turnstile';
 
-// Custom Toast Component with fixed mobile alignment
+// Toast Component
 const Toast = ({ message, type, onClose }: { 
   message: string; 
   type: 'success' | 'error' | 'info';
@@ -104,7 +97,6 @@ export default function SignupPage({
   // Get environment variables
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-  const googleClientSecret = import.meta.env.VITE_GOOGLE_CLIENT_SECRET;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -112,43 +104,12 @@ export default function SignupPage({
     return () => window.removeEventListener("keydown", handleEsc);
   }, [onClose]);
 
-  // Custom toast functions
   const showToast = (message: string, type: 'success' | 'error' | 'info') => {
     setToast({ message, type });
   };
 
   const hideToast = () => {
     setToast(null);
-  };
-
-  // Firebase error message handler
-  const getFirebaseErrorMessage = (errorCode: string) => {
-    switch (errorCode) {
-      case 'auth/email-already-in-use':
-        return 'This email is already registered. Please login or use a different email.';
-      case 'auth/invalid-email':
-        return 'Please enter a valid email address.';
-      case 'auth/weak-password':
-        return 'Password should be at least 6 characters long.';
-      case 'auth/operation-not-allowed':
-        return 'This signup method is currently disabled. Please try another method.';
-      case 'auth/popup-closed-by-user':
-        return 'Signup popup was closed. Please try again.';
-      case 'auth/popup-blocked':
-        return 'Signup popup was blocked by your browser. Please allow popups and try again.';
-      case 'auth/cancelled-popup-request':
-        return 'Signup was cancelled. Please try again.';
-      case 'auth/network-request-failed':
-        return 'Network error. Please check your internet connection and try again.';
-      case 'auth/too-many-requests':
-        return 'Too many failed attempts. Please try again later.';
-      case 'auth/user-disabled':
-        return 'This account has been disabled. Please contact support.';
-      case 'auth/account-exists-with-different-credential':
-        return 'An account already exists with the same email but different sign-in method.';
-      default:
-        return 'An error occurred during signup. Please try again.';
-    }
   };
 
   const verifyCaptcha = async (token: string) => {
@@ -169,41 +130,15 @@ export default function SignupPage({
     }
   };
 
-  const handleAuthSuccess = async () => {
-    try {
-      await signOut(auth);
-      setSuccess(true);
-      showToast('Account created successfully! Redirecting to login...', 'success');
-      setTimeout(() => {
-        onClose();
-        onSwitchToLogin();
-        setSuccess(false);
-        setLoading(false);
-      }, 2000);
-    } catch (error) {
-      console.error("Error signing out:", error);
-      setSuccess(true);
-      showToast('Account created! Redirecting to login...', 'success');
-      setTimeout(() => {
-        onClose();
-        onSwitchToLogin();
-        setSuccess(false);
-        setLoading(false);
-      }, 2000);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validate captcha first
     if (!captchaToken) {
       showToast('Please complete the security check', 'error');
       setCaptchaError(true);
       return;
     }
     
-    // Custom form validations
     if (password !== confirmPassword) {
       showToast('Passwords do not match! Please check and try again.', 'error');
       return;
@@ -227,7 +162,6 @@ export default function SignupPage({
     setLoading(true);
     
     try {
-      // Verify captcha with backend
       const isValidCaptcha = await verifyCaptcha(captchaToken);
       
       if (!isValidCaptcha) {
@@ -237,26 +171,35 @@ export default function SignupPage({
         return;
       }
 
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const userData = { 
-        fullName, 
-        username, 
-        email, 
-        onboarded: false, 
-        createdAt: new Date().toISOString() 
-      };
-      await setDoc(doc(db, 'users', userCredential.user.uid), userData);
-      await handleAuthSuccess();
-    } catch (error: any) {
-      const errorMessage = getFirebaseErrorMessage(error.code);
-      showToast(errorMessage, 'error');
+      const response = await api.signup({
+        email,
+        username,
+        fullName,
+        password
+      });
+      
+      if (response.success) {
+        localStorage.setItem('token', response.token);
+        localStorage.setItem('user', JSON.stringify(response.user));
+        setSuccess(true);
+        showToast('Account created successfully! Redirecting...', 'success');
+        setTimeout(() => {
+          onClose();
+          onSwitchToLogin();
+          setSuccess(false);
+          setLoading(false);
+        }, 2000);
+      } else {
+        showToast(response.message || 'Signup failed', 'error');
+        setLoading(false);
+      }
+    } catch (error) {
+      showToast('Network error. Please check your connection.', 'error');
       setLoading(false);
-      setCaptchaToken(null); // Reset captcha on error
     }
   };
 
   const handleGoogleSignup = async () => {
-    // Validate captcha first
     if (!captchaToken) {
       showToast('Please complete the security check', 'error');
       setCaptchaError(true);
@@ -266,7 +209,6 @@ export default function SignupPage({
     setLoading(true);
     
     try {
-      // Verify captcha with backend
       const isValidCaptcha = await verifyCaptcha(captchaToken);
       
       if (!isValidCaptcha) {
@@ -284,79 +226,45 @@ export default function SignupPage({
         callback: async (response) => {
           if (response.code) {
             try {
-              // Exchange code for tokens
-              const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: new URLSearchParams({
-                  code: response.code,
-                  client_id: googleClientId,
-                  client_secret: googleClientSecret,
-                  redirect_uri: 'postmessage',
-                  grant_type: 'authorization_code',
-                }),
+              // Send the code to your backend for processing
+              const result = await api.googleAuth({
+                code: response.code,
+                redirect_uri: 'postmessage'
               });
-
-              const tokens = await tokenResponse.json();
               
-              // Create Firebase credential with the ID token
-              const credential = GoogleAuthProvider.credential(tokens.id_token);
-              
-              // Sign in to Firebase with the credential
-              const userCredential = await signInWithCredential(auth, credential);
-              
-              // Check if user exists in Firestore
-              const userRef = doc(db, 'users', userCredential.user.uid);
-              const userDoc = await getDoc(userRef);
-              
-              const userData = {
-                fullName: userCredential.user.displayName || '',
-                username: userCredential.user.email?.split('@')[0] || '',
-                email: userCredential.user.email || '',
-                photoURL: userCredential.user.photoURL || '',
-                onboarded: false,
-                lastLogin: new Date().toISOString(),
-                provider: 'google'
-              };
-
-              if (!userDoc.exists()) {
-                await setDoc(userRef, {
-                  ...userData,
-                  createdAt: new Date().toISOString()
-                });
+              if (result.success) {
+                localStorage.setItem('token', result.token);
+                localStorage.setItem('user', JSON.stringify(result.user));
+                setSuccess(true);
+                showToast('Google signup successful! Redirecting...', 'success');
+                setTimeout(() => {
+                  onClose();
+                  onSwitchToLogin();
+                  setSuccess(false);
+                  setLoading(false);
+                }, 2000);
               } else {
-                await setDoc(userRef, userData, { merge: true });
+                showToast(result.message || 'Google signup failed', 'error');
+                setLoading(false);
               }
-              
-              showToast('Successfully signed up with Google! Redirecting...', 'success');
-              setTimeout(() => {
-                onClose();
-                navigate('/dashboard');
-              }, 1500);
-              
-            } catch (exchangeError) {
-              console.error('Token exchange failed:', exchangeError);
-              showToast('Google sign-up failed. Please try again.', 'error');
+            } catch (error) {
+              showToast('Google signup failed. Please try again.', 'error');
               setLoading(false);
             }
           }
         },
         error_callback: (error) => {
           console.error('Google OAuth error:', error);
-          showToast('Google sign-up failed. Please try again.', 'error');
+          showToast('Google signup failed. Please try again.', 'error');
           setLoading(false);
         }
       });
 
       client.requestCode();
-
-    } catch (error: any) {
-      const errorMessage = getFirebaseErrorMessage(error.code);
-      showToast(errorMessage, 'error');
+    } catch (error) {
+      console.error('Google signup error:', error);
+      showToast('Google signup failed. Please try again.', 'error');
       setLoading(false);
-      setCaptchaToken(null);
     }
   };
 
@@ -376,7 +284,6 @@ export default function SignupPage({
 
   return (
     <>
-      {/* Toast Container */}
       {toast && (
         <Toast 
           message={toast.message} 
@@ -385,7 +292,6 @@ export default function SignupPage({
         />
       )}
 
-      {/* Add animation styles */}
       <style>{`
         @keyframes slide-in {
           from {
@@ -397,22 +303,15 @@ export default function SignupPage({
             opacity: 1;
           }
         }
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-5px); }
-          75% { transform: translateX(5px); }
-        }
         .animate-slide-in {
           animation: slide-in 0.3s ease-out;
         }
       `}</style>
 
       <div className="fixed inset-0 z-[150] flex items-start lg:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-        {/* Background Overlay Click to Close */}
         <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
 
         <div className="relative w-full sm:w-auto sm:max-w-5xl bg-white sm:rounded-[2.5rem] shadow-2xl overflow-y-auto sm:overflow-hidden animate-scale-in my-0 sm:my-8">
-          {/* Desktop Close Button */}
           <button 
             onClick={onClose} 
             className="hidden sm:flex absolute top-6 right-6 z-20 w-10 h-10 rounded-full bg-slate-50 border border-slate-100 items-center justify-center text-slate-900 hover:bg-slate-100 transition-all"
@@ -420,7 +319,6 @@ export default function SignupPage({
             <X size={20} />
           </button>
 
-          {/* Mobile Close Button */}
           <button 
             onClick={onClose} 
             className="sm:hidden absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-900 hover:bg-slate-100 transition-all"
@@ -429,11 +327,7 @@ export default function SignupPage({
           </button>
 
           <div className="flex flex-col lg:flex-row h-full sm:h-auto">
-            {/* Brand Side - Desktop Only */}
             <div className="hidden lg:flex lg:w-5/12 bg-slate-50 border-r border-slate-100 flex-col p-16 relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-full h-full opacity-30 mesh-bg">
-                <div className="blob top-0 left-0 bg-blue-200"></div>
-              </div>
               <div className="relative z-10 flex flex-col h-full justify-center">
                 <div className="flex items-center gap-2 mb-12">
                   <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg">
@@ -457,10 +351,8 @@ export default function SignupPage({
               </div>
             </div>
 
-            {/* Form Side */}
             <div className="w-full lg:w-7/12 flex items-start lg:items-center justify-center p-6 sm:p-8 lg:p-16 min-h-screen lg:min-h-0 overflow-y-auto">
               <div className="w-full max-w-md mx-auto py-8 lg:py-0">
-                {/* Mobile Header Branding */}
                 <div className="lg:hidden flex items-center gap-2 mb-8 justify-center">
                   <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md">
                     <Zap size={20} fill="white" />
@@ -583,27 +475,6 @@ export default function SignupPage({
                     </div>
                   </div>
 
-                  {/* Cloudflare Turnstile CAPTCHA */}
-                  <div className="flex justify-center my-2">
-                    <div 
-                      style={captchaError ? {
-                        border: '2px solid #ef4444',
-                        borderRadius: '8px',
-                        animation: 'shake 0.5s ease-in-out'
-                      } : {}}
-                    >
-                      <Turnstile
-                        ref={turnstileRef}
-                        sitekey={siteKey}
-                        onVerify={onCaptchaVerify}
-                        onExpire={onCaptchaExpire}
-                        onError={onCaptchaError}
-                        theme="light"
-                        className="scale-90 sm:scale-100"
-                      />
-                    </div>
-                  </div>
-
                   <div className="flex items-center gap-3 py-2 cursor-pointer select-none" onClick={() => setAgreed(!agreed)}>
                     <div className={`w-5 h-5 shrink-0 rounded-md border flex items-center justify-center transition-all ${
                       agreed ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white hover:border-blue-400'
@@ -669,7 +540,7 @@ export default function SignupPage({
           </div>
         </div>
 
-        {/* Premium Success Overlay - For Form Signup Only */}
+        {/* Premium Success Overlay */}
         {success && (
           <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-xl animate-fade-in">
             <div className="absolute inset-0 bg-black/60" onClick={(e) => e.stopPropagation()} />

@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PlusCircle, Wallet, History, Mail, Zap, ListOrderedIcon, Loader } from 'lucide-react';
-import { auth, db } from './firebase';
-import { collection, query, where, getDocs, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
-import { getUserOrders } from './firebase';
+import { orderService } from './src/services/orderService';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
@@ -34,10 +32,13 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
   const fetchOrders = async (uid: string) => {
     setLoading(prev => ({ ...prev, orders: true }));
     try {
-      const userOrders = await getUserOrders(uid);
+      // Get orders from MySQL backend
+      const userOrders = await orderService.getUserOrders(uid);
+      
+      // Sort by date (newest first)
       const sortedOrders = userOrders.sort((a: any, b: any) => {
-        const dateA = a.date ? new Date(a.date).getTime() : 0;
-        const dateB = b.date ? new Date(b.date).getTime() : 0;
+        const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
         return dateB - dateA;
       });
 
@@ -204,8 +205,6 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
             <div className="space-y-3 sm:space-y-4">
               {recentOrders.map((order, i) => {
                 const statusBadge = getStatusColor(order.status);
-                // order.charge is already the final customer price (with markup) stored in Firestore
-                // Do NOT apply any multiplier — just display it directly
                 const displayCharge = parseFloat(order.charge || 0).toFixed(2);
 
                 return (
@@ -226,7 +225,7 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
                           <span className="text-[8px] sm:text-[9px] font-black text-slate-400">•</span>
                           <span className="text-[8px] sm:text-[9px] font-black text-slate-400">{order.quantity?.toLocaleString()} qty</span>
                           <span className="text-[8px] sm:text-[9px] font-black text-slate-400">•</span>
-                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">{formatDate(order.date)}</span>
+                          <span className="text-[8px] sm:text-[9px] font-black text-slate-400">{formatDate(order.created_at || order.date)}</span>
                         </div>
                       </div>
                     </div>

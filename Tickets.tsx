@@ -12,7 +12,6 @@ import {
   Loader,
   Inbox,
 } from 'lucide-react';
-import { auth } from './firebase'; 
 
 interface Ticket {
   id: string;
@@ -45,22 +44,30 @@ export default function TicketsView() {
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
   const [user, setUser] = useState<any>(null);
 
-  // Get current user from Firebase
+  // ─── Auth using localStorage ──────────────────────────────────────────────
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((currentUser) => {
-      if (currentUser) {
+    const storedUser = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    
+    if (storedUser && token) {
+      try {
+        const userData = JSON.parse(storedUser);
         setUser({
-          email: currentUser.email,
-          fullName: currentUser.displayName,
-          uid: currentUser.uid,
-          photoURL: currentUser.photoURL
+          email: userData.email,
+          fullName: userData.fullName || userData.displayName || userData.username,
+          uid: userData.uid,
+          photoURL: userData.photoURL || null
         });
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+        setUser(null);
       }
-    });
-    return () => unsubscribe();
+    } else {
+      setUser(null);
+    }
   }, []);
 
-  // Load tickets from localStorage on mount
+  // ─── Load tickets from localStorage ──────────────────────────────────────
   useEffect(() => {
     if (user?.uid) {
       const savedTickets = localStorage.getItem(`supportTickets_${user.uid}`);
@@ -70,7 +77,7 @@ export default function TicketsView() {
     }
   }, [user]);
 
-  // Close modal on Escape key
+  // ─── Close modal on Escape key ──────────────────────────────────────────
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsCreateModalOpen(false);
@@ -79,7 +86,7 @@ export default function TicketsView() {
     return () => window.removeEventListener('keydown', handleEsc);
   }, []);
 
-  // Auto-hide success message
+  // ─── Auto-hide success message ──────────────────────────────────────────
   useEffect(() => {
     if (showSuccessMessage) {
       const timer = setTimeout(() => setShowSuccessMessage(false), 5000);

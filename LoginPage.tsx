@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, Eye, EyeOff, X, Check, Loader2, Zap, Shield } from 'lucide-react';
-import { signInWithEmailAndPassword, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { api } from './src/services/api';
 import Turnstile from 'react-turnstile';
 
-export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLogin: (u: any) => void, onClose: () => void, onSwitchToSignup: () => void }) {
+export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { 
+  onLogin: (u: any) => void, 
+  onClose: () => void, 
+  onSwitchToSignup: () => void 
+}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -21,7 +23,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
   // Get environment variables
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-  const googleClientSecret = import.meta.env.VITE_GOOGLE_CLIENT_SECRET;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -80,122 +81,86 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: { onLo
         return;
       }
 
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
-      handleAuthSuccess({ 
-        uid: userCredential.user.uid, 
-        email: userCredential.user.email, 
-        ...(userDoc.exists() ? userDoc.data() : { name: email.split('@')[0] }) 
-      });
+      const response = await api.login({ email, password });
+      
+      if (response.success) {
+        localStorage.setItem('token', response.token);
+        localStorage.setItem('user', JSON.stringify(response.user));
+        handleAuthSuccess(response.user);
+      } else {
+        setError(response.message || 'Invalid email address or password. Please check and try again!');
+        setLoading(false);
+      }
     } catch (err: any) {
-      setError(err.message.includes('auth/invalid-credential') ? 'Invalid email address or password. please check and try again!' : err.message);
+      setError('Network error. Please try again.');
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (!captchaToken) {
+      setError('Please complete the security check');
+      setCaptchaError(true);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    
+    try {
+      const isValidCaptcha = await verifyCaptcha(captchaToken);
+      
+      if (!isValidCaptcha) {
+        setError('Security check failed. Please try again.');
+        setCaptchaToken(null);
+        setLoading(false);
+        return;
+      }
+
+      // Initialize Google OAuth
+      const client = google.accounts.oauth2.initCodeClient({
+        client_id: googleClientId,
+        scope: 'email profile openid',
+        ux_mode: 'popup',
+        callback: async (response) => {
+          if (response.code) {
+            try {
+              // Send the code to your backend for processing
+              const result = await api.googleAuth({
+                code: response.code,
+                redirect_uri: 'postmessage'
+              });
+              
+              if (result.success) {
+                localStorage.setItem('token', result.token);
+                localStorage.setItem('user', JSON.stringify(result.user));
+                handleAuthSuccess(result.user);
+              } else {
+                setError(result.message || 'Google sign-in failed. Please try again.');
+                setLoading(false);
+              }
+            } catch (exchangeError) {
+              console.error('Token exchange failed:', exchangeError);
+              setError('Google sign-in failed. Please try again.');
+              setLoading(false);
+            }
+          }
+        },
+        error_callback: (error) => {
+          console.error('Google OAuth error:', error);
+          setError('Google sign-in failed. Please try again.');
+          setLoading(false);
+        }
+      });
+
+      client.requestCode();
+
+    } catch (err: any) {
+      setError(err.message || 'Google sign-in failed');
       setLoading(false);
       setCaptchaToken(null);
     }
   };
-
-const handleGoogleLogin = async () => {
-  if (!captchaToken) {
-    setError('Please complete the security check');
-    setCaptchaError(true);
-    return;
-  }
-
-  setLoading(true);
-  setError('');
-  
-  try {
-    const isValidCaptcha = await verifyCaptcha(captchaToken);
-    
-    if (!isValidCaptcha) {
-      setError('Security check failed. Please try again.');
-      setCaptchaToken(null);
-      setLoading(false);
-      return;
-    }
-
-    // Initialize Google OAuth
-    const client = google.accounts.oauth2.initCodeClient({
-      client_id: googleClientId,
-      scope: 'email profile openid',
-      ux_mode: 'popup',
-      callback: async (response) => {
-        if (response.code) {
-          try {
-            // Exchange code for tokens
-            const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-              },
-              body: new URLSearchParams({
-                code: response.code,
-                client_id: googleClientId,
-                client_secret: googleClientSecret,
-                redirect_uri: 'postmessage',
-                grant_type: 'authorization_code',
-              }),
-            });
-
-            const tokens = await tokenResponse.json();
-            
-            // Create Firebase credential with the ID token
-            const credential = GoogleAuthProvider.credential(tokens.id_token);
-            
-            // Sign in to Firebase with the credential
-            const userCredential = await signInWithCredential(auth, credential);
-            
-            // Now we can safely write to Firestore because user is authenticated
-            const userRef = doc(db, 'users', userCredential.user.uid);
-            const userDoc = await getDoc(userRef);
-            
-            const userData = {
-              email: userCredential.user.email,
-              name: userCredential.user.displayName,
-              photoURL: userCredential.user.photoURL,
-              lastLogin: new Date(),
-              provider: 'google'
-            };
-
-            if (!userDoc.exists()) {
-              await setDoc(userRef, {
-                ...userData,
-                createdAt: new Date(),
-                uid: userCredential.user.uid
-              });
-            } else {
-              await setDoc(userRef, userData, { merge: true });
-            }
-
-            handleAuthSuccess({
-              uid: userCredential.user.uid,
-              email: userCredential.user.email,
-              name: userCredential.user.displayName,
-              photoURL: userCredential.user.photoURL
-            });
-
-          } catch (exchangeError) {
-            console.error('Token exchange failed:', exchangeError);
-            setError('Google sign-in failed. Please try again.');
-            setLoading(false);
-          }
-        }
-      },
-      error_callback: (error) => {
-        console.error('Google OAuth error:', error);
-        setError('Google sign-in failed. Please try again.');
-        setLoading(false);
-      }
-    });
-
-    client.requestCode();
-
-  } catch (err: any) {
-    setError(err.message || 'Google sign-in failed');
-    setLoading(false);
-    setCaptchaToken(null);
-  }
-};
 
   const handleRestoreClick = () => {
     onClose();
@@ -437,7 +402,7 @@ const handleGoogleLogin = async () => {
                   onClick={onSwitchToSignup}
                   className="text-blue-500 font-black hover:text-blue-400 hover:underline underline-offset-4 transition-colors"
                 >
-                CREATE AN ACCOUNT
+                  CREATE AN ACCOUNT
                 </button>
               </p>
             </div>

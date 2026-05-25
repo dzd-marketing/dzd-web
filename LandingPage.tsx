@@ -641,7 +641,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
         <div className="inline-flex items-center gap-2 bg-[#F0F0F0] dark:bg-white/5 border border-[#E5E5E5] dark:border-white/10 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full mb-3 sm:mb-6 shadow-[inset_0_1px_0_#FFFFFF]">
           <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-[#22C55E] rounded-full animate-pulse"></span>
           <span className="text-[10px] sm:text-[13px] text-[#666666] dark:text-slate-400 font-medium">
-            v4.2 — Now with real-time sync
+            v2.0 — Now with api controller
           </span>
         </div>
         
@@ -747,7 +747,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
                     <span>·</span>
                     <span>2.3s</span>
                     <span>·</span>
-                    <span>$0.99</span>
+                    <span>LKR 158.92</span>
                   </div>
                 </div>
                 
@@ -767,7 +767,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
                     <span>·</span>
                     <span>5.1s</span>
                     <span>·</span>
-                    <span>$1.49</span>
+                    <span>LKR 205.97</span>
                   </div>
                 </div>
                 
@@ -787,7 +787,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
                     <span>·</span>
                     <span>1.8s</span>
                     <span>·</span>
-                    <span>$2.99</span>
+                    <span>LKR 1250.00</span>
                   </div>
                 </div>
               </div>
@@ -812,7 +812,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
                     </div>
                     <div className="tabular-nums">1,240</div>
                     <div>2.3s</div>
-                    <div>$0.99</div>
+                    <div>LKR 158.92</div>
                     <div><span className="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">Active</span></div>
                   </div>
                   
@@ -826,7 +826,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
                     </div>
                     <div className="tabular-nums">3,500</div>
                     <div>5.1s</div>
-                    <div>$1.49</div>
+                    <div>LKR 205.97</div>
                     <div><span className="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF3C7] text-[#92400E]">Pending</span></div>
                   </div>
                   
@@ -840,7 +840,7 @@ export default function LandingPage({ onSignupClick }: { onSignupClick?: () => v
                     </div>
                     <div className="tabular-nums">2,100</div>
                     <div>1.8s</div>
-                    <div>$2.99</div>
+                    <div>LKR 1250.00</div>
                     <div><span className="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">Active</span></div>
                   </div>
                 </div>

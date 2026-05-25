@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from './firebase';
 import Navbar from './Navbar';
 import LandingPage from './LandingPage';
 import LoginPage from './LoginPage';
@@ -26,11 +24,22 @@ import Maintain from './Maintenance.tsx'
 import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
-import HowToUseView from './HowToUse';
+import HowToUseView2 from './HowToUse';
 import WhatsAppCollectPopup from './Whatsappcollectpopup';
 import ApiPage from './ApiPage';
+import AccountPage from './AccountPage.tsx';
+import NotFoundPage from './NotFoundPage';
 
-
+// ─── Protected Route Component ──────────────────────────────────────────────
+const ProtectedRoute = ({ children, user }: { children: React.ReactNode, user: any }) => {
+  const location = useLocation();
+  
+  if (!user) {
+    return <Navigate to="/" state={{ from: location }} replace />;
+  }
+  
+  return <>{children}</>;
+};
 
 const LoadingSpinner = () => {
   return (
@@ -60,16 +69,9 @@ const LoadingSpinner = () => {
 
       <div className="fixed inset-0 bg-[#0a0a0a] z-[9999] flex items-center justify-center">
         <div className="relative">
-          {/* Outer ring */}
           <div className="w-32 h-32 rounded-full border-2 border-transparent border-t-blue-500 border-r-purple-500 animate-spin-slow"></div>
-          
-          {/* Middle ring */}
           <div className="absolute inset-2 w-28 h-28 rounded-full border-2 border-transparent border-b-purple-500 border-l-pink-500 animate-spin-slow animation-delay-150"></div>
-          
-          {/* Inner ring */}
           <div className="absolute inset-4 w-24 h-24 rounded-full border-2 border-transparent border-t-pink-500 border-r-blue-500 animate-spin-slow animation-delay-300"></div>
-          
-          {/* Center dot */}
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="w-3 h-3 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full animate-pulse-premium"></div>
           </div>
@@ -90,14 +92,6 @@ function ScrollToTop() {
     });
     
     setTimeout(() => {
-      const Content = document.querySelector('');
-      if (Content) {
-        Content.scrollTo({
-          top: 0,
-          behavior: 'instant'
-        });
-      }
-      
       document.querySelectorAll('.overflow-y-auto, .no-scrollbar').forEach(el => {
         el.scrollTo({
           top: 0,
@@ -124,36 +118,41 @@ function useNavigationLoader(delay = 300) {
 }
 
 export default function App() {
-  const MAINTENANCE_MODE = true;
+  const MAINTENANCE_MODE = false;
   const [theme, setTheme] = useState('dark');
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-    if (MAINTENANCE_MODE) {
+  
+  if (MAINTENANCE_MODE) {
     return <Maintain />;
   }
+  
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
+
+  // ── Check auth from localStorage (MySQL auth) ────────────────────────────
+  useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    
+    if (storedUser && token) {
+      try {
+        const userData = JSON.parse(storedUser);
+        setUser(userData);
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+        setUser(null);
+      }
+    } else {
+      setUser(null);
+    }
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme') || 'light';
     setTheme(savedTheme);
     document.documentElement.classList.toggle('dark', savedTheme === 'dark');
-    
-    const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
-      if (firebaseUser) {
-        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-        if (userDoc.exists()) {
-          setUser({ uid: firebaseUser.uid, email: firebaseUser.email, ...userDoc.data() });
-        } else {
-          setUser({ uid: firebaseUser.uid, email: firebaseUser.email, name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] });
-        }
-      } else {
-        setUser(null);
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -163,56 +162,6 @@ export default function App() {
       document.body.classList.remove('overflow-hidden');
     }
   }, [showLogin, showSignup]);
-
-// //----------------------start dev block----------------------
-// useEffect(() => {
-//   const handleContextMenu = (e: MouseEvent) => e.preventDefault();
-//   const handleKeyDown = (e: KeyboardEvent) => {
-//     if (
-//       e.key === 'F12' ||
-//       (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
-//       (e.ctrlKey && e.key === 'U')
-//     ) {
-//       e.preventDefault();
-//     }
-//   };
-
-//   const showBlockedImage = () => {
-//     if (document.body.id !== 'blocked-screen') {
-//       document.body.id = 'blocked-screen';
-//       document.body.innerHTML = `
-//         <div style="background:#000; height:100vh; width:100vw; display:flex; align-items:center; justify-content:center; position:fixed; top:0; left:0; z-index:9999999;">
-//           <img src="https://raw.githubusercontent.com/Akashkavindu/MINI-BOT-SOURCE/refs/heads/main/middle-finger.jpg" style="width:100%; height:100%; object-fit:contain;" />
-//         </div>
-//       `;
-//     }
-//   };
-
-//   const checkDevTools = () => {
-//     const startTime = performance.now();
-//     debugger; 
-    
-//     const endTime = performance.now();
-    
-//     if (endTime - startTime > 100) {
-//       showBlockedImage();
-//     }
-//   };
-
-//   const interval = setInterval(checkDevTools, 1000);
-
-//   document.addEventListener('contextmenu', handleContextMenu);
-//   document.addEventListener('keydown', handleKeyDown);
-
-//   return () => {
-//     document.removeEventListener('contextmenu', handleContextMenu);
-//     document.removeEventListener('keydown', handleKeyDown);
-//     clearInterval(interval);
-//   };
-// }, []);
-//   //----------------------end dev block----------------------
-
- 
 
   const toggleTheme = () => {
     const newTheme = theme === 'dark' ? 'light' : 'dark';
@@ -228,12 +177,14 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    await auth.signOut();
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
     setUser(null);
   };
 
   const handleOnboardingComplete = (data: any) => {
     const updatedUser = { ...user, ...data, onboarded: true };
+    localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
   };
 
@@ -241,7 +192,6 @@ export default function App() {
   const openSignup = () => { setShowSignup(true); setShowLogin(false); };
   const closeModals = () => { setShowLogin(false); setShowSignup(false); };
 
-  // Initial load spinner
   if (loading) {
     return <LoadingSpinner />;
   }
@@ -250,14 +200,12 @@ export default function App() {
     const navigationLoading = useNavigationLoader(500);
     const location = useLocation();
     
-    // Hide footer on all dashboard routes
     const hideFooter = location.pathname.startsWith('/dashboard');
     const whatsappChannelLink = "https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w";
 
     return (
       <>
         <ScrollToTop />
-        {/* Navigation spinner */}
         {navigationLoading && <LoadingSpinner />}
         
         <div className={`min-h-screen transition-colors duration-200 ${theme === 'dark' ? 'dark bg-dark' : 'bg-slate-50'}`}>
@@ -274,7 +222,15 @@ export default function App() {
             <Routes>
               <Route path="/" element={<LandingPage onSignupClick={openSignup} onLoginClick={openLogin} />} />
               <Route path="/onboarding" element={<OnboardingPage user={user} onComplete={handleOnboardingComplete} />} />
-              <Route path="/dashboard/*" element={<DashboardPage user={user} />} />
+              
+              {/* Protected Dashboard Routes */}
+              <Route path="/dashboard/*" element={
+                <ProtectedRoute user={user}>
+                  <DashboardPage user={user} />
+                </ProtectedRoute>
+              } />
+              
+              
               <Route path="/forgot" element={<ForgotPasswordPage onSignupClick={openSignup} />} />
               <Route path="/support" element={<SupportView />} />
               <Route path="/support/how-to-use" element={<HowToUseView />} />
@@ -289,19 +245,17 @@ export default function App() {
               <Route path="/wa-boost" element={<WaBoost user={user} fetchBalance={() => {}} />} />
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
               <Route path="/api" element={<ApiPage />} />
-              <Route path="*" element={<Navigate to="/" />} />
               <Route path="/maintain" element={<Maintain />} />
               <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
               <Route path="/login" element={<LoginPage onLogin={handleAuth} onClose={() => {}} onSwitchToSignup={openSignup} />} />
+                <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </main>
 
           <AIChatWidget />
-          
           <WhatsAppPopup whatsappLink="https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w" />
           <CookieBanner/>
           
-          {/* Footer is hidden on dashboard pages */}
           {!hideFooter && <Footer user={user} onSignupClick={openSignup} />}
 
           {showLogin && (

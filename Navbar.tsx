@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { 
-  Zap, ChevronDown, LayoutGrid, User, Settings, LogOut, Menu, X, 
-  Moon, Sun, CreditCard, Home, ShoppingCart, History, HelpCircle, 
+import {
+  Zap, ChevronDown, LayoutGrid, User, Settings, LogOut, Menu, X,
+  Moon, Sun, CreditCard, Home, ShoppingCart, History, HelpCircle,
   BarChart3, Wallet, Activity, Ticket, Info, Book, FileText, Mail, List,
-  ExternalLink, ArrowRight, Shield, Code
+  ExternalLink, ArrowRight, Shield, Code, BookOpen
 } from 'lucide-react';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
 export const ThemeToggle = ({ theme, toggleTheme }: { theme: string, toggleTheme: () => void }) => {
   return (
-    <button 
+    <button
       onClick={toggleTheme}
       className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E5E5E5] dark:border-white/10 bg-[#F0F0F0] dark:bg-white/5 text-[#666666] dark:text-slate-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
       aria-label="Toggle theme"
@@ -25,7 +25,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
   const [isOpen, setIsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  
+
   // Live Data States
   const [navBalance, setNavBalance] = useState("0.00");
   const [activeOrdersCount, setActiveOrdersCount] = useState(0);
@@ -110,14 +110,16 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                 DzD <span className="text-blue-600">Marketing</span>
               </span>
             </Link>
-            
+
             {/* Desktop Navigation - Catalyst Style with Blue Hover + Underline */}
             <div className="hidden md:flex items-center space-x-8 font-medium text-[14px]">
               <NavLink href="/" label="Home" />
+              <NavLink href="/api" label="API" />
               <NavLink href="/about-us" label="About Us" />
               <NavLink href="/guaid" label="How To Use" />
               <NavLink href="/privacy-policy" label="Privacy Policy" />
               <NavLink href="/contact" label="Contact" />
+
             </div>
 
             {/* Desktop Right Section - Catalyst Style */}
@@ -125,7 +127,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
               <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
               {user ? (
                 <div className="relative" ref={dropdownRef}>
-                  <button 
+                  <button
                     onClick={() => setProfileOpen(!profileOpen)}
                     className="flex items-center gap-3 bg-[#F0F0F0] dark:bg-white/5 p-1.5 pr-4 rounded-[10px] border border-[#E5E5E5] dark:border-white/10 hover:border-blue-500 transition-all hover:shadow-[inset_0_1px_0_#FFFFFF]"
                   >
@@ -142,14 +144,14 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                     </div>
                     <ChevronDown size={14} className={`text-[#999999] transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
                   </button>
-                  
+
                   {profileOpen && (
                     <div className="absolute right-0 mt-2 w-64 bg-[#FFFFFF] dark:bg-[#0a0f1c] rounded-[16px] shadow-[0_2px_12px_rgba(0,0,0,0.06)] border border-[#E5E5E5] dark:border-white/10 py-2">
                       <div className="px-4 py-3 border-b border-[#E5E5E5] dark:border-white/5">
                         <p className="text-[13px] font-medium text-[#111111] dark:text-white truncate">{user.email}</p>
                         <div className="flex flex-col gap-2 mt-2">
                           <p className="text-[11px] font-semibold text-blue-600">Balance: LKR {navBalance}</p>
-                          <button 
+                          <button
                             onClick={() => handleNavigation('/dashboard/wallet')}
                             className="flex items-center justify-center gap-1.5 w-full py-1.5 bg-[#F0F0F0] dark:bg-white/5 text-[#111111] dark:text-white text-[10px] font-semibold rounded-[8px] border border-[#E5E5E5] dark:border-white/10 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all"
                           >
@@ -173,6 +175,9 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                         <Link to="/dashboard/tickets" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <Ticket size={16} /> Tickets
                         </Link>
+                        <Link to="/dashboard/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <User size={16} /> Account
+                        </Link>
                       </div>
                       <div className="border-t border-[#E5E5E5] dark:border-white/5 mt-1 pt-1">
                         <button onClick={handleSignOut} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 w-full text-left transition-colors">
@@ -195,8 +200,8 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
             {/* Mobile Menu Button - Catalyst Style */}
             <div className="md:hidden flex items-center gap-2">
               <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
-              <button 
-                onClick={() => setIsOpen(!isOpen)} 
+              <button
+                onClick={() => setIsOpen(!isOpen)}
                 className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-[#F0F0F0] dark:bg-white/5 border border-[#E5E5E5] dark:border-white/10 text-[#111111] dark:text-white hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
               >
                 {isOpen ? <X size={20} /> : <Menu size={20} />}
@@ -210,19 +215,17 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
       {mounted && (
         <>
           {/* Backdrop */}
-          <div 
-            className={`fixed inset-0 bg-black/40 z-[150] md:hidden transition-opacity duration-300 ${
-              isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-            }`}
+          <div
+            className={`fixed inset-0 bg-black/40 z-[150] md:hidden transition-opacity duration-300 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+              }`}
             onClick={closeMobileMenu}
           />
-          
+
           {/* Sidebar Drawer */}
-          <div 
+          <div
             ref={sidebarRef}
-            className={`fixed top-0 right-0 h-full w-[280px] bg-[#FAFAFA] dark:bg-[#020617] z-[160] md:hidden shadow-xl transition-transform duration-300 ease-out flex flex-col ${
-              isOpen ? 'translate-x-0' : 'translate-x-full'
-            }`}
+            className={`fixed top-0 right-0 h-full w-[280px] bg-[#FAFAFA] dark:bg-[#020617] z-[160] md:hidden shadow-xl transition-transform duration-300 ease-out flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'
+              }`}
           >
             {/* Header - Fixed at top */}
             <div className="px-5 py-6 border-b border-[#E5E5E5] dark:border-white/5">
@@ -233,7 +236,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                   </div>
                   <span className="text-base font-extrabold text-[#111111] dark:text-white uppercase">DZD Marketing</span>
                 </div>
-                <button 
+                <button
                   onClick={closeMobileMenu}
                   className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] bg-[#F0F0F0] dark:bg-white/5 text-[#666666] dark:text-slate-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
                 >
@@ -241,7 +244,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                 </button>
               </div>
             </div>
-            
+
             {/* Scrollable Navigation Area */}
             <div className="flex-1 overflow-y-auto px-3 py-4">
               <div className="mb-6">
@@ -254,9 +257,10 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                   <NavItem icon={<Mail size={16} />} label="Contact" onClick={() => handleNavigation('/contact')} />
                   <NavItem icon={<Book size={16} />} label="How To Use" onClick={() => handleNavigation('/guaid')} />
                   <NavItem icon={<HelpCircle size={16} />} label="Support" onClick={() => handleNavigation('/support')} />
+                  <NavItem icon={<BookOpen size={16} />} label="API" onClick={() => handleNavigation('/api')} />
                 </div>
               </div>
-              
+
               {user && (
                 <div className="mb-6">
                   <p className="text-[11px] font-semibold text-[#999999] uppercase tracking-[0.06em] px-3 mb-2">Dashboard</p>
@@ -266,11 +270,12 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                     <NavItem icon={<History size={16} />} label="Orders" onClick={() => handleNavigation('/dashboard/orders')} />
                     <NavItem icon={<Wallet size={16} />} label="Wallet" onClick={() => handleNavigation('/dashboard/wallet')} />
                     <NavItem icon={<Ticket size={16} />} label="Tickets" onClick={() => handleNavigation('/dashboard/tickets')} />
+                    <NavItem icon={<User size={16} />} label="Account" onClick={() => handleNavigation('/dashboard/account')} />
                   </div>
                 </div>
               )}
             </div>
-            
+
             {/* ACCOUNT SECTION */}
             <div className="border-t border-[#E5E5E5] dark:border-white/5 bg-[#F0F0F0] dark:bg-[#0a0f1c]">
               {user ? (
@@ -288,7 +293,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                       </p>
                     </div>
                   </div>
-                  
+
                   <div className="relative p-[1px] rounded-[16px] overflow-hidden mb-4 bg-gradient-to-br from-blue-400/20 via-transparent to-blue-400/20">
                     <div className="bg-gradient-to-br from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-900/10 p-3 rounded-[15px]">
                       <div className="flex items-center justify-between mb-2">
@@ -302,8 +307,8 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                         </div>
                       </div>
                       <p className="text-lg font-extrabold text-[#111111] dark:text-white mb-3">LKR {navBalance}</p>
-                      
-                      <button 
+
+                      <button
                         onClick={() => handleNavigation('/dashboard/wallet')}
                         className="w-full py-2 bg-blue-600 text-white rounded-[10px] text-[10px] font-semibold uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all"
                       >
@@ -311,7 +316,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                       </button>
                     </div>
                   </div>
-                  
+
                   <button
                     onClick={handleSignOut}
                     className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-[14px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-[10px] transition-colors"
@@ -340,19 +345,18 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
 const NavLink = ({ href, label }: { href: string, label: string }) => {
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
-  
+
   return (
-    <Link 
+    <Link
       to={href}
       className="relative text-[#666666] dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors py-1"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       {label}
-      <span 
-        className={`absolute bottom-0 left-0 h-[2px] bg-blue-600 dark:bg-blue-400 transition-all duration-300 ${
-          isHovered ? 'w-full' : 'w-0'
-        }`}
+      <span
+        className={`absolute bottom-0 left-0 h-[2px] bg-blue-600 dark:bg-blue-400 transition-all duration-300 ${isHovered ? 'w-full' : 'w-0'
+          }`}
       />
     </Link>
   );

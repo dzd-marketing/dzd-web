@@ -2,22 +2,16 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search, Loader2, RefreshCw, PlusCircle, Globe, Activity, Zap,
   ArrowRight, ChevronUp, MessageCircle, Shield, Star, X, Heart,
-  ChevronRight, ChevronDown, Tag
+  ChevronRight, ChevronDown, Tag, AlertTriangle, ShoppingCart, Filter
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useFavourites } from './Usefavourites';
-import type { ProviderKey } from './Usefavourites';
 
 // ─── Worker URLs ──────────────────────────────────────────────────────────────
 const SERVICES_WORKER =
   import.meta.env.VITE_SERVICES_WORKER_URL ||
   'https://smm-services-cache.sitewasd2026.workers.dev';
 
-const fetchDefaultServices = async () => {
-  const r = await fetch(`${SERVICES_WORKER}/api/services`);
-  if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
-  return r.json();
-};
 const fetchPremiumServices = async () => {
   const r = await fetch(`${SERVICES_WORKER}/api/premium-services`);
   if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
@@ -31,10 +25,9 @@ const parseServiceRate = (rate: any): number => {
   return 0;
 };
 
-const getDisplayRate = (provider: ProviderKey, rate: any): string => {
+const getDisplayRate = (rate: any): string => {
   const r = parseServiceRate(rate);
-  if (provider === 'premium') return `LKR ${r.toFixed(2)}`;
-  return `LKR ${(r + r * 0.65).toFixed(2)}`;
+  return `LKR ${r.toFixed(2)}`;
 };
 
 const getStatusBadges = (name: string) => {
@@ -50,7 +43,11 @@ const getStatusBadges = (name: string) => {
     badges.push({ text: 'GUARANTEED', color: 'bg-violet-500/10 text-violet-600 border-violet-500/20' });
   if (lower.includes('new') || lower.includes('update'))
     badges.push({ text: 'NEW', color: 'bg-pink-500/10 text-pink-600 border-pink-500/20' });
-  return badges.slice(0, 2);
+  if (lower.includes('hot') || lower.includes('popular'))
+    badges.push({ text: 'HOT', color: 'bg-red-500/10 text-red-600 border-red-500/20' });
+  if (lower.includes('recommended') || lower.includes('best'))
+    badges.push({ text: 'RECOMMENDED', color: 'bg-violet-500/10 text-violet-600 border-violet-500/20' });
+  return badges;
 };
 
 // ── Platform detection ────────────────────────────────────────────────────────
@@ -122,7 +119,7 @@ const PlatformIcon = ({ platform, size = 18, className = '' }: { platform: strin
     ),
     'LinkedIn': (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 23.227 24 22.271V1.729C0 .774 23.2 0 22.222 0h.003z"/>
       </svg>
     ),
     'Pinterest': (
@@ -148,113 +145,59 @@ const PlatformIcon = ({ platform, size = 18, className = '' }: { platform: strin
 };
 
 // ─── Platform icon color map ──────────────────────────────────────────────────
-const PLATFORM_COLORS: Record<string, { bg: string; text: string; darkBg: string; darkText: string }> = {
-  'TikTok':      { bg: 'bg-slate-900',    text: 'text-white',         darkBg: 'dark:bg-slate-700',      darkText: 'dark:text-white' },
-  'Instagram':   { bg: 'bg-pink-500',     text: 'text-white',         darkBg: 'dark:bg-pink-600',       darkText: 'dark:text-white' },
-  'YouTube':     { bg: 'bg-red-600',      text: 'text-white',         darkBg: 'dark:bg-red-700',        darkText: 'dark:text-white' },
-  'Facebook':    { bg: 'bg-blue-600',     text: 'text-white',         darkBg: 'dark:bg-blue-700',       darkText: 'dark:text-white' },
-  'Twitter / X': { bg: 'bg-slate-900',    text: 'text-white',         darkBg: 'dark:bg-slate-700',      darkText: 'dark:text-white' },
-  'Telegram':    { bg: 'bg-sky-500',      text: 'text-white',         darkBg: 'dark:bg-sky-600',        darkText: 'dark:text-white' },
-  'Spotify':     { bg: 'bg-green-500',    text: 'text-white',         darkBg: 'dark:bg-green-600',      darkText: 'dark:text-white' },
-  'SoundCloud':  { bg: 'bg-orange-500',   text: 'text-white',         darkBg: 'dark:bg-orange-600',     darkText: 'dark:text-white' },
-  'LinkedIn':    { bg: 'bg-blue-700',     text: 'text-white',         darkBg: 'dark:bg-blue-800',       darkText: 'dark:text-white' },
-  'Pinterest':   { bg: 'bg-red-600',      text: 'text-white',         darkBg: 'dark:bg-red-700',        darkText: 'dark:text-white' },
-  'Snapchat':    { bg: 'bg-yellow-400',   text: 'text-slate-900',     darkBg: 'dark:bg-yellow-500',     darkText: 'dark:text-slate-900' },
-  'Twitch':      { bg: 'bg-purple-600',   text: 'text-white',         darkBg: 'dark:bg-purple-700',     darkText: 'dark:text-white' },
-  'Other':       { bg: 'bg-slate-500',    text: 'text-white',         darkBg: 'dark:bg-slate-600',      darkText: 'dark:text-white' },
+const PLATFORM_COLORS: Record<string, { bg: string; text: string }> = {
+  'TikTok':      { bg: 'bg-slate-900',    text: 'text-white' },
+  'Instagram':   { bg: 'bg-pink-500',     text: 'text-white' },
+  'YouTube':     { bg: 'bg-red-600',      text: 'text-white' },
+  'Facebook':    { bg: 'bg-blue-600',     text: 'text-white' },
+  'Twitter / X': { bg: 'bg-slate-900',    text: 'text-white' },
+  'Telegram':    { bg: 'bg-sky-500',      text: 'text-white' },
+  'Spotify':     { bg: 'bg-green-500',    text: 'text-white' },
+  'SoundCloud':  { bg: 'bg-orange-500',   text: 'text-white' },
+  'LinkedIn':    { bg: 'bg-blue-700',     text: 'text-white' },
+  'Pinterest':   { bg: 'bg-red-600',      text: 'text-white' },
+  'Snapchat':    { bg: 'bg-yellow-400',   text: 'text-black' },
+  'Twitch':      { bg: 'bg-purple-600',   text: 'text-white' },
+  'Other':       { bg: 'bg-slate-500',    text: 'text-white' },
 };
-
-// ─── Provider config ──────────────────────────────────────────────────────────
-const PROVIDERS = [
-  {
-    key: 'default' as ProviderKey,
-    label: 'Default',
-    icon: Globe,
-    activeClass: 'bg-blue-600 text-white shadow-lg shadow-blue-600/25 border-blue-600',
-    inactiveClass: 'bg-white dark:bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-blue-400 hover:text-blue-500',
-    accentText: 'text-blue-600',
-    accentBtn: 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20',
-    focusBorder: 'focus:border-blue-600',
-    activeCat: 'bg-blue-600 text-white',
-    hoverCat: 'hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-700 dark:hover:text-blue-300',
-  },
-  {
-    key: 'premium' as ProviderKey,
-    label: 'Premium',
-    icon: Shield,
-    activeClass: 'bg-violet-600 text-white shadow-lg shadow-violet-600/25 border-violet-600',
-    inactiveClass: 'bg-white dark:bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-violet-400 hover:text-violet-500',
-    accentText: 'text-violet-600',
-    accentBtn: 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/20',
-    focusBorder: 'focus:border-violet-600',
-    activeCat: 'bg-violet-600 text-white',
-    hoverCat: 'hover:bg-violet-50 dark:hover:bg-violet-900/20 hover:text-violet-700 dark:hover:text-violet-300',
-  },
-];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function ServicesPageView({ scrollContainerRef }: any) {
   const navigate = useNavigate();
   const { isFavourite, toggleFavourite, count: favCount } = useFavourites();
 
-  const [activeProvider, setActiveProvider] = useState<ProviderKey>('default');
-  const [defaultServices, setDefaultServices] = useState<any[]>([]);
   const [premiumServices, setPremiumServices] = useState<any[]>([]);
-  const [defaultLoading, setDefaultLoading] = useState(false);
   const [premiumLoading, setPremiumLoading] = useState(false);
-  const [defaultError, setDefaultError]     = useState('');
   const [premiumError, setPremiumError]     = useState('');
 
   const [searchTerm, setSearchTerm]         = useState('');
-  const [activeCategory, setActiveCategory] = useState('All');
+  const [activePlatform, setActivePlatform] = useState('All');
   const [visibleCount, setVisibleCount]     = useState(25);
   const [showHeader, setShowHeader]         = useState(true);
   const [lastScrollY, setLastScrollY]       = useState(0);
 
-  const [catOpen, setCatOpen]               = useState(false);
-  const [catSearch, setCatSearch]           = useState('');
-  const [openPlatforms, setOpenPlatforms]   = useState<Record<string, boolean>>({});
+  // Sort state
+  const [sortBy, setSortBy] = useState<'newest' | 'price-low' | 'price-high'>('newest');
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const sortDropdownRef = useRef<HTMLDivElement>(null);
 
   const topRef = useRef<HTMLDivElement>(null);
   const PAGE_SIZE = 40;
 
-  const services  = activeProvider === 'default' ? defaultServices : premiumServices;
-  const loading   = activeProvider === 'default' ? defaultLoading  : premiumLoading;
-  const error     = activeProvider === 'default' ? defaultError    : premiumError;
-  const isPremium = activeProvider === 'premium';
-  const p = PROVIDERS.find(x => x.key === activeProvider)!;
+  const services  = premiumServices;
+  const loading   = premiumLoading;
+  const error     = premiumError;
 
   // ── Load ────────────────────────────────────────────────────────────────────
-  const loadDefaultServices = async () => {
-    setDefaultLoading(true); setDefaultError('');
-    try { const d = await fetchDefaultServices(); setDefaultServices(Array.isArray(d) ? d : []); }
-    catch { setDefaultError('Failed to load services.'); setDefaultServices([]); }
-    finally { setDefaultLoading(false); }
-  };
   const loadPremiumServices = async () => {
     setPremiumLoading(true); setPremiumError('');
     try { const d = await fetchPremiumServices(); setPremiumServices(Array.isArray(d) ? d : []); }
     catch { setPremiumError('Failed to load premium services.'); setPremiumServices([]); }
     finally { setPremiumLoading(false); }
   };
-  const reloadCurrent = () => isPremium ? loadPremiumServices() : loadDefaultServices();
+  const reloadCurrent = () => loadPremiumServices();
 
-  useEffect(() => { loadDefaultServices(); }, []);
-  useEffect(() => {
-    if (activeProvider === 'premium' && premiumServices.length === 0 && !premiumLoading)
-      loadPremiumServices();
-  }, [activeProvider]);
-
-  const handleProviderSwitch = (key: ProviderKey) => {
-    if (key === activeProvider) return;
-    setActiveProvider(key);
-    setSearchTerm('');
-    setActiveCategory('All');
-    setVisibleCount(25);
-    setCatSearch('');
-    setCatOpen(false);
-    setOpenPlatforms({});
-  };
+  useEffect(() => { loadPremiumServices(); }, []);
 
   // ── Scroll ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -267,20 +210,26 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [lastScrollY]);
 
-  // outside-click handled by portal backdrop
+  // ── Close sort dropdown on outside click ──────────────────────────────────
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
+        setIsSortOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
-  // ── Category data ───────────────────────────────────────────────────────────
+  // ── Platform data ───────────────────────────────────────────────────────────
   const allCategories = useMemo(() =>
     Array.from(new Set(services.map(s => String(s.category)))).sort(),
     [services]
   );
 
   const platformGroups = useMemo(() => {
-    const filtered = catSearch
-      ? allCategories.filter(c => c.toLowerCase().includes(catSearch.toLowerCase()))
-      : allCategories;
     const groups: Record<string, string[]> = {};
-    filtered.forEach(cat => {
+    allCategories.forEach(cat => {
       const plat = detectPlatform(cat);
       if (!groups[plat]) groups[plat] = [];
       groups[plat].push(cat);
@@ -290,28 +239,45 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     knownOrder.forEach(name => { if (groups[name]) sorted[name] = groups[name]; });
     if (groups['Other']) sorted['Other'] = groups['Other'];
     return sorted;
-  }, [allCategories, catSearch]);
+  }, [allCategories]);
 
-  const togglePlatform = (name: string) =>
-    setOpenPlatforms(prev => ({ ...prev, [name]: !prev[name] }));
+  // ── Platform counts ─────────────────────────────────────────────────────────
+  const platformCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    Object.keys(platformGroups).forEach(platform => {
+      counts[platform] = platformGroups[platform].reduce(
+        (n, cat) => n + services.filter(s => s.category === cat).length,
+        0
+      );
+    });
+    return counts;
+  }, [platformGroups, services]);
 
-  useEffect(() => {
-    if (activeCategory === 'All') return;
-    const plat = detectPlatform(activeCategory);
-    setOpenPlatforms(prev => ({ ...prev, [plat]: true }));
-  }, [activeCategory]);
-
-  // ── Filtered services ───────────────────────────────────────────────────────
-  const filteredServices = useMemo(() =>
-    services.filter(s => {
+  // ── Filtered & Sorted services ──────────────────────────────────────────────
+  const filteredServices = useMemo(() => {
+    let result = services.filter(s => {
       const matchSearch =
         s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         s.service.toString().includes(searchTerm);
-      const matchCat = activeCategory === 'All' || s.category === activeCategory;
-      return matchSearch && matchCat;
-    }),
-    [services, searchTerm, activeCategory]
-  );
+      const matchPlatform = activePlatform === 'All' || detectPlatform(s.category) === activePlatform;
+      return matchSearch && matchPlatform;
+    });
+
+    // Apply sorting
+    switch (sortBy) {
+      case 'price-low':
+        result.sort((a, b) => parseServiceRate(a.rate) - parseServiceRate(b.rate));
+        break;
+      case 'price-high':
+        result.sort((a, b) => parseServiceRate(b.rate) - parseServiceRate(a.rate));
+        break;
+      default: // 'newest' - sort by service ID descending (assuming higher ID = newer)
+        result.sort((a, b) => b.service - a.service);
+        break;
+    }
+
+    return result;
+  }, [services, searchTerm, activePlatform, sortBy]);
   const visibleServices = useMemo(() => filteredServices.slice(0, visibleCount), [filteredServices, visibleCount]);
 
   // ── Handlers ────────────────────────────────────────────────────────────────
@@ -323,7 +289,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
   const handleAddToOrder = (service: any) => {
     navigate('/dashboard/orders', {
       state: {
-        provider: activeProvider,
+        provider: 'premium',
         selectedService: {
           id: service.service.toString(), name: service.name,
           rate: service.rate, min: service.min, max: service.max,
@@ -341,7 +307,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     e.stopPropagation();
     toggleFavourite({
       serviceId: service.service.toString(),
-      provider: activeProvider,
+      provider: 'premium',
       name: service.name,
       rate: service.rate,
       min: service.min,
@@ -350,13 +316,19 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     });
   };
 
-  const selectCategory = (cat: string) => {
-    setActiveCategory(cat); setVisibleCount(25); setCatOpen(false);
+  const selectPlatform = (platform: string) => {
+    setActivePlatform(platform); setVisibleCount(25);
+  };
+
+  const isTikTokService = (service: any) => {
+    const cat = service.category?.toLowerCase() || '';
+    const name = service.name?.toLowerCase() || '';
+    return cat.includes('tiktok') || name.includes('tiktok') || name.includes('tik tok');
   };
 
   // ── Heart button ─────────────────────────────────────────────────────────────
   const HeartButton = ({ service }: { service: any }) => {
-    const fav = isFavourite(service.service.toString(), activeProvider);
+    const fav = isFavourite(service.service.toString(), 'premium');
     return (
       <button
         onClick={(e) => handleToggleFav(service, e)}
@@ -372,199 +344,23 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     );
   };
 
-  // ── Shared inner list (used by both desktop + mobile) ────────────────────────
-  // ── Category Dropdown — simple, clean, standard ─────────────────────────────
-  // Panel is position:fixed. Coords captured on open. Closes on outside click or scroll.
-
-  // outside-click handled by portal backdrop
-
-  // ── CSS variables for dropdown panel ────────────────────────────────────────
-  useEffect(() => {
-    const id = 'cat-panel-vars';
-    if (document.getElementById(id)) return;
-    const s = document.createElement('style');
-    s.id = id;
-    s.textContent = `
-      .cat-panel { --cat-input-bg:#f1f5f9; --cat-border:#e2e8f0; --cat-text:#0f172a;
-        --cat-text-secondary:#475569; --cat-hover:#f1f5f9; --cat-badge-bg:#e2e8f0;
-        --cat-badge-text:#64748b; --cat-divider:#e2e8f0; --cat-muted:#94a3b8; --cat-bg:#ffffff; }
-      .dark .cat-panel { --cat-input-bg:rgba(255,255,255,0.06); --cat-border:rgba(255,255,255,0.1);
-        --cat-text:#f1f5f9; --cat-text-secondary:#cbd5e1; --cat-hover:rgba(255,255,255,0.06);
-        --cat-badge-bg:rgba(255,255,255,0.1); --cat-badge-text:#94a3b8;
-        --cat-divider:rgba(255,255,255,0.08); --cat-muted:#64748b; --cat-bg:#0f172a; }
-    `;
-    document.head.appendChild(s);
-  }, []);
-
-  // ── Scrollable list inside the dropdown panel ────────────────────────────────
-  const CatList = () => (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-
-      {/* All Services */}
-      <div style={{ padding: '0 12px 6px', flexShrink: 0 }}>
-        <button
-          onClick={() => { setActiveCategory('All'); setVisibleCount(25); setCatOpen(false); }}
-          style={{
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '9px 12px', borderRadius: 9, border: 'none', cursor: 'pointer',
-            background: activeCategory === 'All' ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
-            color: activeCategory === 'All' ? '#fff' : 'var(--cat-text)', fontWeight: 600, fontSize: 14,
-          }}
-          onMouseEnter={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'var(--cat-hover)'); }}
-          onMouseLeave={e => { if (activeCategory !== 'All') (e.currentTarget.style.background = 'transparent'); }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Tag size={14} /><span>All Services</span></div>
-          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
-            background: activeCategory === 'All' ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
-            color: activeCategory === 'All' ? '#fff' : 'var(--cat-badge-text)' }}>
-            {services.length}
-          </span>
-        </button>
-      </div>
-      {/* Divider + label */}
-      <div style={{ borderTop: '1px solid var(--cat-divider)', margin: '0 12px', padding: '6px 4px 4px', flexShrink: 0 }}>
-        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--cat-muted)' }}>Platforms</span>
-      </div>
-      {/* Platform list */}
-      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 12px 16px' }}>
-        {Object.keys(platformGroups).length === 0
-          ? <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--cat-muted)', padding: '20px 0' }}>No categories found</p>
-          : Object.entries(platformGroups).map(([platform, cats]) => {
-            const isOpen    = openPlatforms[platform] ?? false;
-            const hasActive = (cats as string[]).includes(activeCategory);
-            const count     = (cats as string[]).reduce((n, c) => n + services.filter(s => s.category === c).length, 0);
-            const colors    = PLATFORM_COLORS[platform] ?? PLATFORM_COLORS['Other'];
-            return (
-              <div key={platform} style={{ marginBottom: 2 }}>
-                <button
-                  onClick={() => togglePlatform(platform)}
-                  style={{
-                    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '8px 10px', borderRadius: 9, border: 'none', cursor: 'pointer',
-                    background: hasActive ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)') : 'transparent',
-                  }}
-                  onMouseEnter={e => { if (!hasActive) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
-                  onMouseLeave={e => { if (!hasActive) (e.currentTarget.style.background = hasActive ? (isPremium ? 'rgba(124,58,237,0.08)' : 'rgba(37,99,235,0.08)') : 'transparent'); }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ width: 30, height: 30, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} className={`${colors.bg} ${colors.darkBg}`}>
-                      <PlatformIcon platform={platform} size={15} className={`${colors.text} ${colors.darkText}`} />
-                    </div>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-text)' }}>{platform}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 20,
-                      background: hasActive ? (isPremium ? 'rgba(124,58,237,0.12)' : 'rgba(37,99,235,0.12)') : 'var(--cat-badge-bg)',
-                      color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-badge-text)' }}>{count}</span>
-                    <ChevronRight size={13} style={{ transition: 'transform 0.15s', transform: isOpen ? 'rotate(90deg)' : 'none', color: hasActive ? (isPremium ? '#7c3aed' : '#2563eb') : 'var(--cat-muted)', flexShrink: 0 }} />
-                  </div>
-                </button>
-                {isOpen && (
-                  <div style={{ marginLeft: 14, borderLeft: '2px solid var(--cat-divider)', paddingLeft: 8, marginTop: 2, marginBottom: 2 }}>
-                    {(cats as string[]).map(cat => {
-                      const n = services.filter(s => s.category === cat).length;
-                      const active = activeCategory === cat;
-                      return (
-                        <button key={cat}
-                          onClick={() => { setActiveCategory(cat); setVisibleCount(25); setCatOpen(false); }}
-                          style={{
-                            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            padding: '8px 10px', minHeight: 40, borderRadius: 8, border: 'none', cursor: 'pointer',
-                            background: active ? (isPremium ? '#7c3aed' : '#2563eb') : 'transparent',
-                            color: active ? '#fff' : 'var(--cat-text-secondary)', fontWeight: active ? 600 : 500, fontSize: 13,
-                          }}
-                          onMouseEnter={e => { if (!active) (e.currentTarget.style.background = 'var(--cat-hover)'); }}
-                          onMouseLeave={e => { if (!active) (e.currentTarget.style.background = 'transparent'); }}
-                        >
-                          <span style={{ lineHeight: 1.4, paddingRight: 8, textAlign: 'left' }}>{cat}</span>
-                          <span style={{ fontSize: 11, fontWeight: 700, flexShrink: 0, padding: '2px 7px', borderRadius: 20,
-                            background: active ? 'rgba(255,255,255,0.2)' : 'var(--cat-badge-bg)',
-                            color: active ? '#fff' : 'var(--cat-badge-text)' }}>{n}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-      </div>
-    </div>
-  );
-
-  // ── Outside click closes dropdown ───────────────────────────────────────────
-  const catWrapperRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!catOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (catWrapperRef.current && !catWrapperRef.current.contains(e.target as Node))
-        setCatOpen(false);
-    };
-    const id = setTimeout(() => document.addEventListener('mousedown', handler), 0);
-    return () => { clearTimeout(id); document.removeEventListener('mousedown', handler); };
-  }, [catOpen]);
-
-  // ── Category Dropdown — simple position:absolute, same pattern as orders page ──
-  const CategoryDropdown = () => (
-    <div ref={catWrapperRef} className="relative flex-shrink-0">
-      {/* Trigger button */}
-      <button
-        onClick={() => setCatOpen(o => !o)}
-        className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-sm transition-all shadow-sm active:scale-95 h-[52px] max-w-[160px] sm:max-w-none ${
-          activeCategory !== 'All'
-            ? isPremium ? 'bg-violet-600 text-white border-violet-600' : 'bg-blue-600 text-white border-blue-600'
-            : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-blue-400'
-        }`}
-      >
-        {activeCategory !== 'All'
-          ? <div className="w-5 h-5 rounded flex items-center justify-center shrink-0" style={{ background: 'rgba(255,255,255,0.2)' }}>
-              <PlatformIcon platform={detectPlatform(activeCategory)} size={13} className="text-white" />
-            </div>
-          : <Tag size={15} />}
-        <span className="max-w-[80px] sm:max-w-[110px] truncate">
-          {activeCategory === 'All' ? 'Categories' : activeCategory}
-        </span>
-        <ChevronDown size={14} className={`transition-transform duration-200 shrink-0 ${catOpen ? 'rotate-180' : ''}`} />
-      </button>
-
-      {/* Dropdown panel */}
-      {catOpen && (() => {
-        const mob = window.innerWidth < 640;
-        return (
-        <div
-          className="cat-panel absolute mt-2 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden"
-          style={{
-            top: '100%',
-            height: 480,
-            width: mob ? Math.min(300, window.innerWidth - 24) : 300,
-            right: mob ? 'auto' : 0,
-            left: mob ? 0 : 'auto',
-          }}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 shrink-0">
-            <div className="flex items-center gap-2">
-              <Tag size={14} className={isPremium ? 'text-violet-600' : 'text-blue-600'} />
-              <span className="font-bold text-sm text-slate-900 dark:text-white">
-                {isPremium ? 'Premium' : 'Default'} Categories
-              </span>
-            </div>
-            <button
-              onClick={() => setCatOpen(false)}
-              className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
-            >
-              <X size={13} />
-            </button>
-          </div>
-          <div className="h-px bg-slate-100 dark:bg-white/10 shrink-0" />
-          <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-            <CatList />
-          </div>
+  // ── TikTok Warning Component ──────────────────────────────────────────────
+  const TikTokWarning = ({ service }: { service: any }) => {
+    if (!isTikTokService(service)) return null;
+    return (
+      <div className="flex items-start gap-2 p-2 mt-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
+        <AlertTriangle size={14} className="text-amber-500 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400">
+            ⚠️ No Guarantee on TikTok Services
+          </p>
+          <p className="text-[9px] text-amber-600/70 dark:text-amber-400/70">
+            TikTok services may experience drops even if labeled "Non Drop". We recommend ordering with caution.
+          </p>
         </div>
-        );
-      })()}
-    </div>
-  );
+      </div>
+    );
+  };
 
   // ─────────────────────────────────────────────────────────────────────────────
   return (
@@ -579,24 +375,20 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">
+                  {filteredServices.length} ACTIVE SERVICES
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+              </div>
               <h1 className="text-2xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none">
                 Services Section
               </h1>
-              <p className="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-[0.3em] text-[10px] mt-1.5 flex items-center gap-2 flex-wrap">
-                <Activity size={10} className={`${isPremium ? 'text-violet-500' : 'text-blue-500'} animate-pulse`} />
-                {filteredServices.length} Active Services
-                {activeCategory !== 'All' && (
-                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black border ${
-                    isPremium
-                      ? 'bg-violet-500/10 text-violet-600 border-violet-500/20'
-                      : 'bg-blue-500/10 text-blue-600 border-blue-500/20'
-                  }`}>
-                    {activeCategory}
-                  </span>
-                )}
+              <p className="text-slate-500 dark:text-slate-400 text-sm font-medium mt-1">
+                Scale your social presence with premium, non-drop engagement solutions.
               </p>
             </div>
-            <div className="hidden md:flex items-center gap-3">
+            <div className="flex items-center gap-3 mt-2 md:mt-0">
               <button
                 onClick={() => navigate('/dashboard/favourites')}
                 className="flex items-center gap-2 px-4 py-2.5 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-xl text-rose-500 font-bold text-sm hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-all active:scale-95"
@@ -620,37 +412,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
             </div>
           </div>
 
-          {/* Provider tabs */}
-          <div className="flex flex-wrap items-center gap-2">
-            {PROVIDERS.map(prov => {
-              const Icon = prov.icon;
-              return (
-                <button
-                  key={prov.key}
-                  onClick={() => handleProviderSwitch(prov.key)}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl border font-black text-sm transition-all duration-200 active:scale-95 ${
-                    activeProvider === prov.key ? prov.activeClass : prov.inactiveClass
-                  }`}
-                >
-                  <Icon size={15} />
-                  <span>{prov.label}</span>
-                  {activeProvider === prov.key && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-white/70 ml-0.5" />
-                  )}
-                </button>
-              );
-            })}
-            {isPremium && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/10 border border-violet-500/20">
-                <Star size={11} className="text-violet-400 fill-violet-400" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-violet-400">
-                  Non-drop · Guaranteed
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Search + Categories + WA Boost */}
+          {/* Search Bar */}
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1 relative group">
               <Search
@@ -659,105 +421,180 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               />
               <input
                 type="text"
-                placeholder="Search by service name or ID..."
+                placeholder="Search by service name or ID (e.g. 3600)..."
                 value={searchTerm}
                 onChange={e => { setSearchTerm(e.target.value); setVisibleCount(25); }}
-                className={`w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3.5 pl-12 pr-4 font-semibold text-sm ${p.focusBorder} outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400`}
+                className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3.5 pl-12 pr-4 font-semibold text-sm focus:border-violet-600 outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400"
               />
             </div>
-            <div className="flex gap-2">
-              <div>
-                <CategoryDropdown />
+            <div className="flex items-center gap-2">
+              {/* Custom Sort Dropdown */}
+              <div className="relative" ref={sortDropdownRef}>
+                <button
+                  onClick={() => setIsSortOpen(!isSortOpen)}
+                  className="flex items-center gap-2 px-4 py-3.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl text-sm font-semibold hover:border-violet-500 transition-all min-w-[140px]"
+                >
+                  <span className="text-slate-600 dark:text-slate-300">
+                    {sortBy === 'newest' && 'Sort by: Newest'}
+                    {sortBy === 'price-low' && 'Price: Low to High'}
+                    {sortBy === 'price-high' && 'Price: High to Low'}
+                  </span>
+                  <ChevronDown size={16} className="ml-auto text-slate-400" />
+                </button>
+                
+                {isSortOpen && (
+                  <div className="absolute top-full right-0 mt-1 w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl z-50 overflow-hidden">
+                    <button
+                      onClick={() => { setSortBy('newest'); setIsSortOpen(false); }}
+                      className={`w-full text-left px-4 py-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-white/10 transition-colors ${
+                        sortBy === 'newest' ? 'text-blue-600' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Sort by: Newest
+                    </button>
+                    <button
+                      onClick={() => { setSortBy('price-low'); setIsSortOpen(false); }}
+                      className={`w-full text-left px-4 py-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-white/10 transition-colors ${
+                        sortBy === 'price-low' ? 'text-blue-600' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Price: Low to High
+                    </button>
+                    <button
+                      onClick={() => { setSortBy('price-high'); setIsSortOpen(false); }}
+                      className={`w-full text-left px-4 py-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-white/10 transition-colors ${
+                        sortBy === 'price-high' ? 'text-blue-600' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Price: High to Low
+                    </button>
+                  </div>
+                )}
               </div>
-              <button
-                onClick={handleWhatsAppBoost}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold text-sm shadow-md hover:shadow-xl transition-all active:scale-95 whitespace-nowrap h-[52px] shrink-0"
-              >
-                <MessageCircle size={18} />
-                <span className="hidden sm:inline">WhatsApp Boost</span>
-                <span className="sm:hidden">WA Boost</span>
+              <button className="p-3.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl text-slate-500 hover:text-violet-600 transition-colors">
+                <Filter size={18} />
               </button>
             </div>
           </div>
 
-          {/* Active category clear pill */}
-          {activeCategory !== 'All' && (
-            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-              <span className="text-xs text-slate-400 font-medium shrink-0">Filtered by:</span>
-              <button
-                onClick={() => { setActiveCategory('All'); setVisibleCount(25); }}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all min-w-0 max-w-full ${
-                  isPremium
-                    ? 'bg-violet-500/10 text-violet-600 border-violet-500/20 hover:bg-violet-500/20'
-                    : 'bg-blue-500/10 text-blue-600 border-blue-500/20 hover:bg-blue-500/20'
-                }`}
-              >
-                <span className="shrink-0"><PlatformIcon platform={detectPlatform(activeCategory)} size={11} /></span>
-                <span className="truncate max-w-[160px] sm:max-w-[280px]">{activeCategory}</span>
-                <span className="shrink-0"><X size={11} /></span>
-              </button>
-            </div>
-          )}
+          {/* Platform Icons - Circular */}
+          <div className="flex items-center gap-6 overflow-x-auto pb-2 no-scrollbar pt-2 pl-[3px]">
+            <button
+              onClick={() => setActivePlatform('All')}
+              className={`flex flex-col items-center gap-1.5 transition-all shrink-0 group ${
+                activePlatform === 'All' ? 'opacity-100' : 'opacity-60 hover:opacity-100'
+              }`}
+            >
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${
+                activePlatform === 'All'
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30 scale-110'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 group-hover:bg-blue-600 group-hover:text-white group-hover:scale-110'
+              }`}>
+                <div className="grid grid-cols-2 gap-0.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-current"></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-current"></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-current"></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-current"></div>
+                </div>
+              </div>
+              <span className={`text-[11px] font-bold uppercase tracking-wider ${
+                activePlatform === 'All' ? 'text-blue-600' : 'text-slate-500 dark:text-slate-400'
+              }`}>
+                All
+              </span>
+              <span className={`text-[10px] font-bold text-slate-400 dark:text-slate-500 ${
+                activePlatform === 'All' ? 'text-blue-600/70' : ''
+              }`}>
+                {services.length}
+              </span>
+            </button>
+
+            {Object.keys(platformGroups).map(platform => {
+              const colors = PLATFORM_COLORS[platform] ?? PLATFORM_COLORS['Other'];
+              const count = platformCounts[platform] || 0;
+              const isActive = activePlatform === platform;
+              return (
+                <button
+                  key={platform}
+                  onClick={() => selectPlatform(platform)}
+                  className={`flex flex-col items-center gap-1.5 transition-all shrink-0 group ${
+                    isActive ? 'opacity-100' : 'opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${
+                    isActive
+                      ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/30 scale-110'
+                      : `${colors.bg} text-white group-hover:scale-110`
+                  }`}>
+                    <PlatformIcon platform={platform} size={20} className="text-white" />
+                  </div>
+                  <span className={`text-[11px] font-bold uppercase tracking-wider ${
+                    isActive ? 'text-violet-600' : 'text-slate-500 dark:text-slate-400'
+                  }`}>
+                    {platform}
+                  </span>
+                  <span className={`text-[10px] font-bold ${
+                    isActive ? 'text-violet-600/70' : 'text-slate-400 dark:text-slate-500'
+                  }`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* WhatsApp Boost */}
+            <button
+              onClick={handleWhatsAppBoost}
+              className="flex flex-col items-center gap-1.5 transition-all shrink-0 group opacity-70 hover:opacity-100"
+            >
+              <div className="w-12 h-12 rounded-full bg-green-600 text-white flex items-center justify-center shadow-lg shadow-green-600/20 group-hover:scale-110 transition-all">
+                <MessageCircle size={20} />
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-green-600">
+                WhatsApp
+              </span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">Boost</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* ── Sticky Mini Header ──────────────────────────────────────────────── */}
       {!showHeader && (
         <div className="sticky top-0 z-30 -mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 py-3 bg-[#fcfdfe]/95 dark:bg-[#020617]/95 backdrop-blur-2xl border-b border-slate-200 dark:border-white/5 shadow-sm">
-          <div className="max-w-6xl mx-auto space-y-2">
-            <div className="flex gap-1.5 items-center flex-wrap">
-              {PROVIDERS.map(prov => {
-                const Icon = prov.icon;
-                return (
-                  <button
-                    key={prov.key}
-                    onClick={() => handleProviderSwitch(prov.key)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-black uppercase tracking-widest transition-all ${
-                      activeProvider === prov.key ? prov.activeClass : prov.inactiveClass
-                    }`}
-                  >
-                    <Icon size={11} />{prov.label}
-                  </button>
-                );
-              })}
-              {activeCategory !== 'All' && (
+          <div className="max-w-6xl mx-auto flex items-center gap-3 overflow-x-auto no-scrollbar">
+            <button
+              onClick={() => setActivePlatform('All')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all shrink-0 ${
+                activePlatform === 'All'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white dark:bg-white/5 text-slate-500 border border-slate-200 dark:border-white/10'
+              }`}
+            >
+              All
+            </button>
+            {Object.keys(platformGroups).map(platform => {
+              const isActive = activePlatform === platform;
+              return (
                 <button
-                  onClick={() => { setActiveCategory('All'); setVisibleCount(25); }}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black bg-slate-100 dark:bg-white/10 text-slate-500 border border-slate-200 dark:border-white/10 ml-1 max-w-[140px]"
+                  key={platform}
+                  onClick={() => selectPlatform(platform)}
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black transition-all shrink-0 ${
+                    isActive
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-white dark:bg-white/5 text-slate-500 border border-slate-200 dark:border-white/10'
+                  }`}
                 >
-                  <span className="shrink-0"><PlatformIcon platform={detectPlatform(activeCategory)} size={10} /></span>
-                  <span className="ml-1 truncate">{activeCategory}</span>
-                  <span className="shrink-0"><X size={10} /></span>
+                  {platform}
                 </button>
-              )}
-              <button
-                onClick={() => navigate('/dashboard/favourites')}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 text-rose-500 text-xs font-black transition-all ml-auto"
-              >
-                <Heart size={11} className="fill-rose-500" />
-                {favCount > 0 && <span>{favCount}</span>}
-              </button>
-            </div>
-            <div className="flex gap-2">
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="text"
-                  placeholder="Search services..."
-                  value={searchTerm}
-                  onChange={e => { setSearchTerm(e.target.value); setVisibleCount(25); }}
-                  className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pl-9 pr-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all"
-                />
-              </div>
-              <CategoryDropdown />
-              <button
-                onClick={handleWhatsAppBoost}
-                className="flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 transition-all whitespace-nowrap"
-              >
-                <MessageCircle size={14} />
-                <span className="hidden sm:inline">WA Boost</span>
-              </button>
-            </div>
+              );
+            })}
+            <button
+              onClick={handleWhatsAppBoost}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black bg-green-600 text-white shrink-0"
+            >
+              WhatsApp Boost
+            </button>
           </div>
         </div>
       )}
@@ -769,21 +606,19 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02]">
-                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-24">ID</th>
-                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400">Service Details</th>
-                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-40">Rate / 1k</th>
-                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 w-56">Min – Max</th>
-                <th className="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 text-center w-28">Actions</th>
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-20">ID</th>
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Service Details</th>
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-32">Rate / 1k</th>
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-40">Min – Max</th>
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-32 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {loading ? (
                 <tr>
                   <td colSpan={5} className="py-24 text-center">
-                    <Loader2 className={`mx-auto animate-spin mb-4 ${p.accentText}`} size={32} />
-                    <p className="text-xs font-black uppercase text-slate-400 tracking-[0.3em]">
-                      {isPremium ? 'Loading Premium Services...' : 'Loading Services...'}
-                    </p>
+                    <Loader2 className="mx-auto animate-spin text-violet-600 mb-4" size={32} />
+                    <p className="text-xs font-black uppercase text-slate-400 tracking-[0.3em]">Loading Premium Services...</p>
                   </td>
                 </tr>
               ) : visibleServices.length > 0 ? (
@@ -792,62 +627,65 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                     key={service.service}
                     className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-all group cursor-default"
                   >
-                    <td className={`px-8 py-5 font-black text-sm ${p.accentText}`}>#{service.service}</td>
-                    <td className="px-8 py-5">
-                      <div className="flex gap-1.5 mb-2 flex-wrap">
-                        {isPremium && (
-                          <span className="bg-violet-500/10 text-violet-600 border border-violet-500/20 text-[10px] font-black px-2 py-0.5 rounded-md">
-                            PREMIUM
-                          </span>
-                        )}
-                        {getStatusBadges(service.name).map((b, idx) => (
-                          <span key={idx} className={`${b.color} border text-[10px] font-black px-2 py-0.5 rounded-md`}>
-                            {b.text}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="font-semibold text-slate-900 dark:text-white text-sm leading-snug group-hover:text-blue-500 transition-colors">
-                        {service.name}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-1.5">
-                        {/* Inline platform icon next to category */}
-                        <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
+                    <td className="px-6 py-5 font-bold text-sm text-violet-600">#{service.service}</td>
+                    <td className="px-6 py-5">
+                      <div className="flex items-start gap-3">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
                           (PLATFORM_COLORS[detectPlatform(service.category)] ?? PLATFORM_COLORS['Other']).bg
                         }`}>
                           <PlatformIcon
                             platform={detectPlatform(service.category)}
-                            size={10}
+                            size={14}
                             className="text-white"
                           />
                         </div>
-                        <p className="text-xs font-medium text-slate-400">{service.category}</p>
+                        <div>
+                          <div className="flex gap-1.5 mb-1.5 flex-wrap">
+                            <span className="bg-violet-500/10 text-violet-600 border border-violet-500/20 text-[9px] font-black px-2 py-0.5 rounded-md">
+                              PREMIUM
+                            </span>
+                            {getStatusBadges(service.name).map((b, idx) => (
+                              <span key={idx} className={`${b.color} border text-[9px] font-black px-2 py-0.5 rounded-md`}>
+                                {b.text}
+                              </span>
+                            ))}
+                          </div>
+                          <p className="font-semibold text-slate-900 dark:text-white text-sm leading-snug">
+                            {service.name}
+                          </p>
+                          <p className="text-[10px] font-medium text-slate-400 mt-1">
+                            Category: {service.category}
+                          </p>
+                          <TikTokWarning service={service} />
+                        </div>
                       </div>
                     </td>
-                    <td className="px-8 py-5">
-                      <div className={`font-black text-base ${p.accentText}`}>
-                        {getDisplayRate(activeProvider, service.rate)}
+                    <td className="px-6 py-5">
+                      <div className="font-black text-base text-violet-600">
+                        {getDisplayRate(service.rate)}
                       </div>
-                      <p className="text-xs text-slate-400 font-medium mt-0.5">per 1,000</p>
+                      <p className="text-[10px] text-slate-400 font-medium mt-0.5">per 1,000</p>
                     </td>
-                    <td className="px-8 py-5">
+                    <td className="px-6 py-5">
                       <div className="flex items-center gap-1.5 flex-nowrap">
                         <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 whitespace-nowrap">
                           {Number(service.min).toLocaleString()}
                         </span>
-                        <ChevronRight size={12} className="text-slate-300 dark:text-slate-600 shrink-0" />
+                        <span className="text-xs text-slate-400">—</span>
                         <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 whitespace-nowrap">
                           {Number(service.max).toLocaleString()}
                         </span>
                       </div>
                     </td>
-                    <td className="px-8 py-5">
-                      <div className="flex items-center justify-center gap-2">
+                    <td className="px-6 py-5">
+                      <div className="flex items-center justify-end gap-2">
                         <HeartButton service={service} />
                         <button
                           onClick={() => handleAddToOrder(service)}
-                          className={`text-white p-2.5 rounded-xl hover:scale-110 active:scale-95 transition-all shadow-lg ${p.accentBtn}`}
+                          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs transition-all active:scale-95 shadow-md"
                         >
-                          <PlusCircle size={18} />
+                          <ShoppingCart size={14} />
+                          <span>Order</span>
                         </button>
                       </div>
                     </td>
@@ -856,12 +694,21 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               ) : (
                 <tr>
                   <td colSpan={5} className="py-20 text-center">
-                    <p className="text-sm font-black text-slate-400 uppercase tracking-widest">No services found</p>
-                    {searchTerm && (
-                      <button onClick={() => setSearchTerm('')} className="mt-3 text-xs font-bold text-blue-500 hover:underline">
-                        Clear search
+                    <div className="text-center">
+                      <div className="w-16 h-16 mx-auto bg-slate-100 dark:bg-slate-800/50 rounded-2xl flex items-center justify-center text-slate-400 mb-4">
+                        <Search size={24} />
+                      </div>
+                      <p className="text-sm font-black text-slate-400 uppercase tracking-widest">No services found</p>
+                      <p className="text-xs text-slate-500 mt-2">
+                        Try adjusting your search or filters
+                      </p>
+                      <button 
+                        onClick={() => { setSearchTerm(''); setActivePlatform('All'); setVisibleCount(25); }}
+                        className="mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition-colors"
+                      >
+                        Clear Filters
                       </button>
-                    )}
+                    </div>
                   </td>
                 </tr>
               )}
@@ -873,7 +720,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
         <div className="md:hidden space-y-3">
           {loading ? (
             <div className="py-16 text-center">
-              <Loader2 className={`mx-auto animate-spin ${p.accentText}`} size={28} />
+              <Loader2 className="mx-auto animate-spin text-violet-600" size={28} />
               <p className="text-xs font-black uppercase text-slate-400 mt-3 tracking-widest">Loading...</p>
             </div>
           ) : visibleServices.length > 0 ? (
@@ -885,18 +732,12 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                 <div className="flex justify-between items-start gap-3 mb-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 mb-2 flex-wrap">
-                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${
-                        isPremium
-                          ? 'text-violet-600 bg-violet-500/10 border-violet-500/20'
-                          : 'text-blue-600 bg-blue-500/10 border-blue-500/20'
-                      }`}>
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md border text-violet-600 bg-violet-500/10 border-violet-500/20">
                         #{service.service}
                       </span>
-                      {isPremium && (
-                        <span className="bg-violet-500/10 text-violet-600 border border-violet-500/20 text-[10px] font-black px-2 py-0.5 rounded-md">
-                          PREMIUM
-                        </span>
-                      )}
+                      <span className="bg-violet-500/10 text-violet-600 border border-violet-500/20 text-[10px] font-black px-2 py-0.5 rounded-md">
+                        PREMIUM
+                      </span>
                       {getStatusBadges(service.name).map((b, idx) => (
                         <span key={idx} className={`${b.color} border text-[10px] font-black px-2 py-0.5 rounded-md`}>
                           {b.text}
@@ -906,35 +747,27 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                     <h4 className="font-semibold text-slate-900 dark:text-white text-sm leading-snug break-words">
                       {service.name}
                     </h4>
-                    {/* Category with platform icon */}
-                    <div className="flex items-center gap-1.5 mt-1 min-w-0">
-                      <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
-                        (PLATFORM_COLORS[detectPlatform(service.category)] ?? PLATFORM_COLORS['Other']).bg
-                      }`}>
-                        <PlatformIcon
-                          platform={detectPlatform(service.category)}
-                          size={10}
-                          className="text-white"
-                        />
-                      </div>
-                      <p className="text-xs text-slate-400 font-medium truncate">{service.category}</p>
-                    </div>
+                    <p className="text-[10px] font-medium text-slate-400 mt-1">
+                      Category: {service.category}
+                    </p>
+                    <TikTokWarning service={service} />
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <HeartButton service={service} />
                     <button
                       onClick={() => handleAddToOrder(service)}
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg ${p.accentBtn}`}
+                      className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs transition-all active:scale-95 shadow-md"
                     >
-                      <PlusCircle size={20} />
+                      <ShoppingCart size={14} />
+                      <span>Order</span>
                     </button>
                   </div>
                 </div>
                 <div className="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-white/5">
                   <div>
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Rate / 1k</p>
-                    <p className={`text-base font-black tracking-tight ${p.accentText}`}>
-                      {getDisplayRate(activeProvider, service.rate)}
+                    <p className="text-base font-black tracking-tight text-violet-600">
+                      {getDisplayRate(service.rate)}
                     </p>
                   </div>
                   <div className="text-right">
@@ -948,12 +781,17 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
             ))
           ) : (
             <div className="py-16 text-center bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+              <div className="w-16 h-16 mx-auto bg-slate-100 dark:bg-slate-800/50 rounded-2xl flex items-center justify-center text-slate-400 mb-4">
+                <Search size={24} />
+              </div>
               <p className="text-sm font-black text-slate-400 uppercase tracking-widest">No services found</p>
-              {searchTerm && (
-                <button onClick={() => setSearchTerm('')} className="mt-3 text-xs font-bold text-blue-500 hover:underline">
-                  Clear search
-                </button>
-              )}
+              <p className="text-xs text-slate-500 mt-2">Try adjusting your search or filters</p>
+              <button 
+                onClick={() => { setSearchTerm(''); setActivePlatform('All'); setVisibleCount(25); }}
+                className="mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition-colors"
+              >
+                Clear Filters
+              </button>
             </div>
           )}
         </div>
@@ -963,17 +801,14 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
       {!loading && filteredServices.length > visibleCount && (
         <div className="flex flex-col items-center gap-4 mt-10 mb-6">
           <div className="h-1.5 w-32 bg-slate-200 dark:bg-white/5 rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-500 ${isPremium ? 'bg-violet-600' : 'bg-blue-600'}`}
-              style={{ width: `${(visibleCount / filteredServices.length) * 100}%` }}
-            />
+            <div className="h-full bg-violet-600 transition-all duration-500" style={{ width: `${(visibleCount / filteredServices.length) * 100}%` }} />
           </div>
           <p className="text-xs text-slate-400 font-medium">
             Showing {Math.min(visibleCount, filteredServices.length)} of {filteredServices.length}
           </p>
           <button
             onClick={handleLoadMore}
-            className="group flex items-center gap-3 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 px-8 py-4 rounded-2xl font-black text-sm text-slate-900 dark:text-white hover:border-blue-500 hover:text-blue-500 transition-all shadow-xl active:scale-95"
+            className="group flex items-center gap-3 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 px-8 py-4 rounded-2xl font-black text-sm text-slate-900 dark:text-white hover:border-violet-500 hover:text-violet-500 transition-all shadow-xl active:scale-95"
           >
             Load More Services
             <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
@@ -984,7 +819,7 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
       {/* Scroll to top */}
       <button
         onClick={scrollToTop}
-        className="fixed bottom-24 right-6 w-12 h-12 bg-white dark:bg-slate-900 rounded-full flex items-center justify-center text-blue-600 shadow-2xl border border-slate-200 dark:border-white/10 z-30 md:hidden active:scale-90 transition-transform hover:bg-blue-600 hover:text-white"
+        className="fixed bottom-24 right-6 w-12 h-12 bg-white dark:bg-slate-900 rounded-full flex items-center justify-center text-violet-600 shadow-2xl border border-slate-200 dark:border-white/10 z-30 md:hidden active:scale-90 transition-transform hover:bg-violet-600 hover:text-white"
       >
         <ChevronUp size={24} />
       </button>

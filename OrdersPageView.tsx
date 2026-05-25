@@ -3,36 +3,27 @@ import {
   Search, Loader2, RefreshCw, PlusCircle, Activity, Zap, ArrowRight,
   ChevronUp, Clock, CheckCircle, XCircle, AlertCircle, Filter,
   Calendar, ShoppingCart, Link2, DollarSign, Hash, Send, Copy, Wallet,
-  Shield, Globe
+  Shield, Globe, MessageCircle
 } from 'lucide-react';
-import { auth, db } from './firebase';
-import { saveOrderToFirestore, getUserOrders, updateOrderStatus } from './firebase';
-import { onAuthStateChanged } from 'firebase/auth';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { orderService } from './src/services/orderService';
 
 // ─── Env vars ─────────────────────────────────────────────────────────────────
 const EXCHANGE_API    = import.meta.env.VITE_EXCHANGE_API;
 const WORKER_URL      = import.meta.env.VITE_WORKER_URL;
 const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL
                      || 'https://smm-services-cache.sitewasd2026.workers.dev';
-const SMM_PROXY_URL   = '/api/proxy';
+const SMM_PROXY_URL = 'https://api.dzd-marketing.site/api/proxy';
 const SIX_HOURS_IN_MS = 6 * 60 * 60 * 1000;
 
 // ─── Provider config ──────────────────────────────────────────────────────────
-type ProviderKey = 'default' | 'premium';
+type ProviderKey = 'premium';
 
 const PROVIDERS: Record<ProviderKey, {
   label: string; icon: any;
   activeClass: string; inactiveClass: string;
   accentText: string; accentBg: string; accentBorder: string; accentButton: string;
 }> = {
-  default: {
-    label: 'Default', icon: Globe,
-    activeClass: 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-600/25',
-    inactiveClass: 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/10 hover:border-blue-400 hover:text-blue-500',
-    accentText: 'text-blue-600', accentBg: 'bg-blue-600/5', accentBorder: 'border-blue-600/20',
-    accentButton: 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20',
-  },
   premium: {
     label: 'Premium', icon: Shield,
     activeClass: 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-600/25',
@@ -52,14 +43,8 @@ const callProxy = async (provider: ProviderKey, params: Record<string, string>) 
   if (!res.ok) throw new Error(`Proxy error: ${res.status}`);
   return res.json();
 };
-const fetchDefaultApi = (params: Record<string, string>) => callProxy('default', params);
 const fetchPremiumApi = (params: Record<string, string>) => callProxy('premium', params);
 
-const fetchDefaultServicesFromWorker = async () => {
-  const res = await fetch(`${SERVICES_WORKER}/api/services`);
-  if (!res.ok) throw new Error(`Worker error: ${res.status}`);
-  return res.json();
-};
 const fetchPremiumServicesFromWorker = async () => {
   const res = await fetch(`${SERVICES_WORKER}/api/premium-services`);
   if (!res.ok) throw new Error(`Worker error: ${res.status}`);
@@ -72,12 +57,12 @@ const parseRate = (rate: any): number => {
   if (typeof rate === 'string') return parseFloat(rate.replace(/,/g, '')) || 0;
   return 0;
 };
-const getRateLkr = (provider: ProviderKey, rate: any): number => {
+const getRateLkr = (rate: any): number => {
   const r = parseRate(rate);
-  return provider === 'premium' ? r : r + r * 0.65;
+  return r;
 };
-const getPriceLkr = (provider: ProviderKey, qty: number, rate: any): number =>
-  (qty / 1000) * getRateLkr(provider, rate);
+const getPriceLkr = (qty: number, rate: any): number =>
+  (qty / 1000) * getRateLkr(rate);
 const convertLkrToUsd = (lkr: number, rate: number) => lkr / rate;
 
 const getOrderStatusBadge = (status: string) => {
@@ -124,7 +109,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   const topRef          = useRef<HTMLDivElement>(null);
 
   const [currentUser,        setCurrentUser]        = useState<any>(null);
-  const [activeProvider,     setActiveProvider]     = useState<ProviderKey>('default');
+  const [activeProvider,     setActiveProvider]     = useState<ProviderKey>('premium');
   const [activeView,         setActiveView]         = useState<'orders' | 'new'>('orders');
   const [filterOpen,         setFilterOpen]         = useState(false);
   const [dateFilterOpen,     setDateFilterOpen]     = useState(false);
@@ -134,7 +119,6 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   const [lastScrollY,        setLastScrollY]        = useState(0);
   const [dateRange,          setDateRange]          = useState('Last 30 days');
   const [orders,             setOrders]             = useState<any[]>([]);
-  const [defaultServices,    setDefaultServices]    = useState<any[]>([]);
   const [premiumServices,    setPremiumServices]    = useState<any[]>([]);
   const [loadingServices,    setLoadingServices]    = useState(false);
   const [loading,            setLoading]            = useState(false);
@@ -160,8 +144,8 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   const [lastRefresh,        setLastRefresh]        = useState(0);
 
   const PAGE_SIZE = 30;
-  const services = activeProvider === 'premium' ? premiumServices : defaultServices;
-  const p = PROVIDERS[activeProvider];
+  const services = premiumServices;
+  const p = PROVIDERS['premium'];
 
   // ── Exchange rate ─────────────────────────────────────────────────────────
   useEffect(() => {
@@ -191,12 +175,24 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, user => {
-      setCurrentUser(user);
-      if (user) fetchUserBalance(user.uid);
-      else setOrders([]);
-    });
-    return () => unsub();
+    // Get user from localStorage (stored during login)
+    const storedUser = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    
+    if (storedUser && token) {
+      try {
+        const userData = JSON.parse(storedUser);
+        setCurrentUser(userData);
+        fetchUserBalance(userData.uid);
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+        setCurrentUser(null);
+        setOrders([]);
+      }
+    } else {
+      setCurrentUser(null);
+      setOrders([]);
+    }
   }, []);
 
   // ── Navigation state ──────────────────────────────────────────────────────
@@ -206,7 +202,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setNavigationLoading(true);
     setActiveView('new');
-    const incomingProvider: ProviderKey = state.provider === 'premium' ? 'premium' : 'default';
+    const incomingProvider: ProviderKey = 'premium';
     setActiveProvider(incomingProvider);
     const { id, name, rate, min, max } = state.selectedService;
     setSelectedService(name);
@@ -220,15 +216,12 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   }, [location.state, navigate]);
 
   // ── Load services ─────────────────────────────────────────────────────────
-  const loadDefaultServices = async () => {
-    try { const data = await fetchDefaultServicesFromWorker(); if (Array.isArray(data)) setDefaultServices(data); } catch { /* silent */ }
-  };
   const loadPremiumServices = async () => {
     try { const data = await fetchPremiumServicesFromWorker(); if (Array.isArray(data)) setPremiumServices(data); } catch { /* silent */ }
   };
   useEffect(() => {
     setLoadingServices(true);
-    Promise.all([loadDefaultServices(), loadPremiumServices()]).finally(() => setLoadingServices(false));
+    loadPremiumServices().finally(() => setLoadingServices(false));
   }, []);
 
   // ── Load orders ───────────────────────────────────────────────────────────
@@ -236,12 +229,15 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     if (!currentUser) { setOrders([]); return []; }
     setLoading(true); setError('');
     try {
-      const userOrders = await getUserOrders(currentUser.uid);
+      const userOrders = await orderService.getUserOrders(currentUser.uid);
       setOrders(userOrders);
-      return userOrders;        // ← caller gets the fresh list immediately
+      return userOrders;
+    } catch (error) {
+      setError('Failed to load your orders. Please try again.');
+      return [];
+    } finally {
+      setLoading(false);
     }
-    catch { setError('Failed to load your orders. Please try again.'); return []; }
-    finally { setLoading(false); }
   };
   useEffect(() => { if (currentUser && activeView === 'orders') loadUserOrders(); }, [currentUser, activeView]);
 
@@ -260,22 +256,17 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       const isPartial  = s.includes('partial');
       if (!isCanceled && !isPartial) return;
 
-      // For partial: refund only the undelivered portion
-      // For canceled: refund full original charge
       const originalCharge = parseFloat(order.charge || 0);
       let refundAmount = 0;
 
       if (isCanceled) {
         refundAmount = originalCharge;
       } else if (isPartial && apiRemains !== undefined && order.quantity > 0) {
-        // remains = undelivered quantity → refund proportionally
         const refundRatio = Math.min(apiRemains / order.quantity, 1);
         refundAmount = parseFloat((originalCharge * refundRatio).toFixed(2));
       }
 
       if (refundAmount <= 0) return;
-
-      // Only refund once — if refundedAmount is already set, skip
       if (order.refundedAmount && parseFloat(order.refundedAmount) > 0) return;
 
       const refundRes = await fetch(`${WORKER_URL}/add-balance`, {
@@ -289,143 +280,140 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       });
       const refundResult = await refundRes.json();
       if (refundResult.success) {
-        // Persist refundedAmount on the order doc so we never double-refund
-        await updateOrderStatus(order.id, { refundedAmount: refundAmount.toFixed(2) });
-        // Refresh wallet balance shown in UI
+        await orderService.updateOrderStatus(order.orderId, { refundedAmount: refundAmount.toFixed(2) });
         await fetchUserBalance(currentUser.uid);
       }
-    } catch { /* silent — don't break the status update flow */ }
+    } catch { /* silent */ }
   };
 
-// ── Refresh statuses ──────────────────────────────────────────────────────
-const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orders) => {
-  if (!ordersSnapshot.length || !currentUser) return;
-  if (!silent) setRefreshing(true);
-  try {
-    // Step 1 — skip orders already in a terminal state (completed/canceled/refunded)
-    const pollable = ordersSnapshot.filter(o => !isTerminalStatus(o.status || ''));
-    if (!pollable.length) return;
-
-    // Step 2 — call the provider API for every non-terminal order
-    const updated = await Promise.all(pollable.map(async order => {
-      try {
-        const apiFn = order.provider === 'premium' ? fetchPremiumApi : fetchDefaultApi;
-        const response = await apiFn({ action: 'status', order: String(order.orderId) });
+  // ── Refresh statuses ──────────────────────────────────────────────────────
+  const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orders) => {
+    if (!ordersSnapshot.length || !currentUser) return;
+    if (!silent) setRefreshing(true);
+    try {
+      // Filter out completed orders and orders less than 1 minute old
+      const now = Date.now();
+      const pollable = ordersSnapshot.filter(o => {
+        // Skip if terminal status
+        if (isTerminalStatus(o.status || '')) return false;
         
-        // FIX: Extract the actual order data based on provider
-        let orderData: any = null;
+        // Skip if order was created less than 1 minute ago (let it settle)
+        const createdAt = new Date(o.created_at || o.date || 0).getTime();
+        if (now - createdAt < 60000) return false;
         
-        if (order.provider === 'premium') {
-          // Premium API returns data directly
-          orderData = response;
-        } else {
-          // Default API wraps data in 'order' object and has status field
-          if (response?.status === 'success' && response?.order) {
-            orderData = response.order;
-          } else {
-            console.warn(`Unexpected default API response for order ${order.orderId}:`, response);
-            return order;
-          }
-        }
-        
-        // Check if we have status data
-        if (orderData?.status) {
-          const prevStatus = order.status?.toLowerCase() || '';
-          const nextStatus = orderData.status?.toLowerCase() || '';
-          const statusChanged = prevStatus !== nextStatus;
-
-          // Prepare update data
-          const updateData: any = {
-            status: orderData.status,
-          };
-          
-          // Add optional fields if they exist
-          if (orderData.remains !== undefined) {
-            updateData.remains = parseInt(orderData.remains) || orderData.remains;
-          }
-          
-          // ✅ FIX: ONLY update start_count, NEVER update charge
-          // Keep the original website charge, don't override with provider's charge
-          if (orderData.start_count !== undefined) {
-            updateData.start_count = orderData.start_count;
-          }
-          
-          // ❌ REMOVED: Never update charge from provider response
-          // if (orderData.charge !== undefined) {
-          //   updateData.charge = orderData.charge;
-          // }
-
-          // Step 3 — persist latest provider status to Firestore
-          await updateOrderStatus(order.id, updateData);
-
-          // Step 4 — if status just flipped to canceled/partial, issue a refund
-          if (statusChanged && (nextStatus.includes('cancel') || nextStatus.includes('partial') || nextStatus.includes('failed'))) {
-            await processRefund(order, orderData.status, 
-              orderData.remains !== undefined ? parseInt(orderData.remains) : undefined);
-          }
-
-          // Step 5 — return the updated order object for the UI
-          return { ...order, ...updateData };
-        }
-        
-        console.warn(`No status field in response for order ${order.orderId}:`, orderData);
-        return order;
-        
-      } catch (err) {
-        console.error(`Failed to fetch status for order ${order.orderId}:`, err);
-        return order;
+        return true;
+      });
+      
+      if (!pollable.length) {
+        console.log('No orders need status update');
+        return;
       }
-    }));
 
-    // Step 6 — merge updated orders back into the full list and update UI state
-    const map = new Map(ordersSnapshot.map(o => [o.id, o]));
-    updated.forEach(o => map.set(o.id, o));
-    setOrders(Array.from(map.values()));
-    
-  } catch (err) {
-    console.error('Refresh statuses error:', err);
-    if (!silent) setError('Failed to refresh order statuses');
-  } finally {
-    if (!silent) setRefreshing(false);
-  }
-};
+      console.log(`Checking status for ${pollable.length} active orders...`);
 
-  // ── Auto-poll every 3 minutes ─────────────────────────────────────────────
-  // Use a ref so the interval callback always sees the latest orders list
-  // without needing to re-register the interval on every render.
+      const updated = await Promise.all(pollable.map(async order => {
+        try {
+          const apiFn = fetchPremiumApi;
+          const response = await apiFn({ action: 'status', order: String(order.orderId) });
+          
+          let orderData: any = null;
+          orderData = response;
+          
+          if (orderData?.status) {
+            const prevStatus = order.status?.toLowerCase() || '';
+            const nextStatus = orderData.status?.toLowerCase() || '';
+            const statusChanged = prevStatus !== nextStatus;
+
+            const updateData: any = { status: orderData.status };
+            
+            if (orderData.remains !== undefined) {
+              updateData.remains = parseInt(orderData.remains) || orderData.remains;
+            }
+            if (orderData.start_count !== undefined) {
+              updateData.start_count = orderData.start_count;
+            }
+
+            await orderService.updateOrderStatus(order.orderId, updateData);
+
+            if (statusChanged && (nextStatus.includes('cancel') || nextStatus.includes('partial') || nextStatus.includes('failed'))) {
+              await processRefund(order, orderData.status, 
+                orderData.remains !== undefined ? parseInt(orderData.remains) : undefined);
+            }
+
+            return { ...order, ...updateData };
+          }
+          
+          console.warn(`No status field in response for order ${order.orderId}:`, orderData);
+          return order;
+          
+        } catch (err) {
+          console.error(`Failed to fetch status for order ${order.orderId}:`, err);
+          return order;
+        }
+      }));
+
+      const map = new Map(ordersSnapshot.map(o => [o.orderId, o]));
+      updated.forEach(o => map.set(o.orderId, o));
+      setOrders(Array.from(map.values()));
+      
+    } catch (err) {
+      console.error('Refresh statuses error:', err);
+      if (!silent) setError('Failed to refresh order statuses');
+    } finally {
+      if (!silent) setRefreshing(false);
+    }
+  };
+
+  // ── Auto-poll every 5 minutes instead of 3 ──────────────────────────────
   const ordersRef = useRef<any[]>(orders);
   useEffect(() => { ordersRef.current = orders; }, [orders]);
 
   useEffect(() => {
     if (!currentUser || activeView !== 'orders') return;
     const runPoll = () => refreshOrderStatuses(true, ordersRef.current);
-    runPoll(); // immediate first run when the orders view opens
-    const interval = setInterval(runPoll, 3 * 60 * 1000);
+    runPoll();
+    const interval = setInterval(runPoll, 5 * 60 * 1000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser, activeView]);
 
   // ── Balance check ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (serviceDetails && quantity && currentUser) {
-      const price = getPriceLkr(activeProvider, parseInt(quantity) || 0, serviceDetails.rate);
+    if (serviceDetails && currentUser) {
+      let price = 0;
+      if (isCustomCommentsService()) {
+        const commentsArray = customComments.split('\n').filter(c => c.trim() !== '');
+        const qty = commentsArray.length;
+        price = getPriceLkr(qty, serviceDetails.rate);
+      } else if (quantity) {
+        price = getPriceLkr(parseInt(quantity) || 0, serviceDetails.rate);
+      }
       setInsufficientBalance(price > parseFloat(userBalance.total_balance));
     }
-  }, [serviceDetails, quantity, userBalance, currentUser, activeProvider]);
+  }, [serviceDetails, quantity, customComments, userBalance, currentUser]);
 
   // ── Service sync ──────────────────────────────────────────────────────────
+  const isCustomCommentsService = () => {
+    if (!serviceDetails) return false;
+    return serviceDetails.type === 'Custom Comments' || 
+           serviceDetails.name?.toLowerCase().includes('comment') ||
+           serviceDetails.category?.toLowerCase().includes('comment');
+  };
+
   useEffect(() => {
     if (!selectedServiceId) { setServiceDetails(null); return; }
     const svc = services.find(s => s.service.toString() === selectedServiceId);
     setServiceDetails(svc || null);
-    if (svc) setQuantity(svc.min.toString());
+    if (svc) {
+      if (isCustomCommentsService()) {
+        setQuantity(''); // Clear quantity for custom comments
+      } else {
+        setQuantity(svc.min.toString());
+      }
+    }
   }, [selectedServiceId, services]);
 
   const handleProviderSwitch = (key: ProviderKey) => {
-    if (key === activeProvider) return;
-    setActiveProvider(key);
-    setSelectedService(''); setSelectedServiceId(''); setServiceDetails(null);
-    setQuantity(''); setServiceSearch('');
+    // Only premium provider, no switching needed
   };
 
   // ── Scroll ────────────────────────────────────────────────────────────────
@@ -463,8 +451,8 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
         order.status?.toLowerCase() === activeStatus.toLowerCase() ||
         order.status?.toLowerCase().includes(activeStatus.toLowerCase());
       let matchDate = true;
-      if (dateRange !== 'All time' && order.date) {
-        const d = new Date(order.date), now = new Date();
+      if (dateRange !== 'All time' && order.created_at) {
+        const d = new Date(order.created_at), now = new Date();
         if (dateRange === 'Today') matchDate = d.toDateString() === now.toDateString();
         else if (dateRange === 'Yesterday') { const y = new Date(now); y.setDate(y.getDate()-1); matchDate = d.toDateString() === y.toDateString(); }
         else if (dateRange === 'Last 7 days')  { const pp = new Date(now); pp.setDate(pp.getDate()-7);  matchDate = d >= pp; }
@@ -472,7 +460,7 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
         else if (dateRange === 'This month') matchDate = d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
       }
       return matchSearch && matchStatus && matchDate;
-    }).sort((a, b) => (new Date(b.date||0).getTime()) - (new Date(a.date||0).getTime()));
+    }).sort((a, b) => (new Date(b.created_at||0).getTime()) - (new Date(a.created_at||0).getTime()));
   }, [orders, searchTerm, activeStatus, dateRange]);
 
   const visibleOrders = useMemo(() => filteredOrders.slice(0, visibleCount), [filteredOrders, visibleCount]);
@@ -500,18 +488,56 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
   const placeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
-    if (!selectedServiceId || !link || !quantity) { setOrderError('Service, link, and quantity are required'); return; }
-    const finalPrice = getPriceLkr(activeProvider, parseInt(quantity) || 0, serviceDetails?.rate || 0);
+    if (!selectedServiceId || !link) { setOrderError('Service and link are required'); return; }
+    
+    // Check if service is Custom Comments
+    const isCustomComments = isCustomCommentsService();
+    
+    let finalQuantity = 0;
+    let finalPrice = 0;
+    
+    if (isCustomComments) {
+      // Calculate quantity from comments (one comment per line)
+      const commentsArray = customComments.split('\n').filter(c => c.trim() !== '');
+      finalQuantity = commentsArray.length;
+      if (finalQuantity === 0) {
+        setOrderError('Please enter at least one comment');
+        return;
+      }
+      finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
+    } else {
+      // Regular service - use quantity input
+      if (!quantity) {
+        setOrderError('Quantity is required');
+        return;
+      }
+      finalQuantity = parseInt(quantity) || 0;
+      if (finalQuantity < 1) {
+        setOrderError('Quantity must be at least 1');
+        return;
+      }
+      finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
+    }
+    
     if (finalPrice > parseFloat(userBalance.total_balance)) {
       setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
       return;
     }
+    
     setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
     try {
-      const params: Record<string, string> = { action: 'add', service: selectedServiceId, link, quantity };
-      if (customComments) params.comments  = customComments;
-      if (usernames)      params.usernames = usernames;
-      const apiFn = activeProvider === 'premium' ? fetchPremiumApi : fetchDefaultApi;
+      const params: Record<string, string> = { 
+        action: 'add', 
+        service: selectedServiceId, 
+        link, 
+        quantity: finalQuantity.toString() 
+      };
+      if (isCustomComments) {
+        params.comments = customComments;
+      }
+      if (usernames) params.usernames = usernames;
+      
+      const apiFn = fetchPremiumApi;
       const data  = await apiFn(params);
       const orderId: number | undefined = typeof data?.order === 'object' ? data.order?.id : data?.order;
       if (data && orderId) {
@@ -522,11 +548,11 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
         });
         const deductResult = await deductRes.json();
         if (!deductResult.success) throw new Error(deductResult.error || 'Failed to deduct from wallet.');
-        await saveOrderToFirestore(currentUser.uid, {
-          orderId, provider: activeProvider, serviceId: selectedServiceId,
+        await orderService.saveOrderToMySQL(currentUser.uid, {
+          orderId, provider: 'premium', serviceId: selectedServiceId,
           serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
-          link, quantity: parseInt(quantity), charge: finalPrice.toFixed(2),
-          status: 'Pending', remains: parseInt(quantity), date: new Date().toISOString(),
+          link, quantity: finalQuantity, charge: finalPrice.toFixed(2),
+          status: 'Pending', remains: finalQuantity, currency: 'LKR'
         });
         await fetchUserBalance(currentUser.uid);
         setOrderSuccess({ order: orderId, message: 'Order placed successfully!', price: finalPrice.toFixed(2) });
@@ -563,8 +589,6 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
       setTimeout(() => setOrderError(''), 3000); return;
     }
     setLastRefresh(now);
-    // Flow: Provider API → Firestore update → UI update → wallet refresh
-    // Pass ordersRef.current so we always have the latest list, not a stale closure.
     await refreshOrderStatuses(false, ordersRef.current);
     if (currentUser) await fetchUserBalance(currentUser.uid);
   };
@@ -832,7 +856,7 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
                           </span>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">{order.date ? formatDate(order.date) : '—'}</span>
+                          <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">{order.created_at ? formatDate(order.created_at) : '—'}</span>
                         </td>
                         <td className="px-6 py-4 text-center">
                           <span className="font-bold text-slate-900 dark:text-white text-sm">{order.remains?.toLocaleString() || '0'}</span>
@@ -928,7 +952,7 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
                     <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-white/5">
                       <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Quantity</p><p className="text-base font-black text-slate-900 dark:text-white">{order.quantity?.toLocaleString()}</p></div>
                       <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Charge</p><p className="text-base font-black text-blue-600">LKR {parseFloat(order.charge||0).toFixed(2)}</p></div>
-                      <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Date</p><p className="text-xs font-semibold text-slate-500">{order.date ? formatDate(order.date) : '—'}</p></div>
+                      <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Date</p><p className="text-xs font-semibold text-slate-500">{order.created_at ? formatDate(order.created_at) : '—'}</p></div>
                       <div><p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">Remains</p><p className="text-sm font-bold text-slate-700 dark:text-slate-200">{order.remains?.toLocaleString()||'0'}</p></div>
                     </div>
                   </div>
@@ -996,11 +1020,16 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
             )}
 
             {/* Insufficient balance warning */}
-            {insufficientBalance && serviceDetails && quantity && !orderError && (
+            {insufficientBalance && serviceDetails && !orderError && (
               <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center gap-3">
                 <AlertCircle size={18} className="text-amber-500 shrink-0" />
                 <p className="text-sm font-semibold text-amber-600">
-                  Insufficient funds — you need LKR {getPriceLkr(activeProvider, parseInt(quantity)||0, serviceDetails.rate).toFixed(2)} but have LKR {userBalance.total_balance}
+                  Insufficient funds — you need LKR {getPriceLkr(
+                    isCustomCommentsService() 
+                      ? customComments.split('\n').filter(c => c.trim() !== '').length 
+                      : parseInt(quantity) || 0, 
+                    serviceDetails?.rate || 0
+                  ).toFixed(2)} but have LKR {userBalance.total_balance}
                 </p>
               </div>
             )}
@@ -1019,7 +1048,7 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
 
                 {/* Provider toggle */}
                 <div className="mt-4 flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-black uppercase tracking-widest text-slate-400 mr-1">Provider:</span>
+                  <span className="text-xs font-black uppercase tracking-widest text-slate-400 mr-1">Service Type:</span>
                   {(Object.keys(PROVIDERS) as ProviderKey[]).map(key => {
                     const Icon = PROVIDERS[key].icon;
                     return (
@@ -1063,7 +1092,7 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
                               ID: {serviceDetails.service} &nbsp;·&nbsp; Min: {Number(serviceDetails.min).toLocaleString()} &nbsp;·&nbsp; Max: {Number(serviceDetails.max).toLocaleString()}
                             </p>
                             <span className={`text-sm font-black mt-1 inline-block ${p.accentText}`}>
-                              LKR {getRateLkr(activeProvider, serviceDetails.rate).toFixed(2)} / 1,000
+                              LKR {getRateLkr(serviceDetails.rate).toFixed(2)} / 1,000
                             </span>
                           </div>
                         ) : (
@@ -1099,7 +1128,7 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
                                       ID: {svc.service}
                                     </span>
                                     <span className={`text-xs font-black ${p.accentText}`}>
-                                      LKR {getRateLkr(activeProvider, svc.rate).toFixed(2)}/1k
+                                      LKR {getRateLkr(svc.rate).toFixed(2)}/1k
                                     </span>
                                     <span className="text-xs font-semibold text-slate-400 whitespace-nowrap">
                                       {Number(svc.min).toLocaleString()} – {Number(svc.max).toLocaleString()}
@@ -1134,36 +1163,67 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
                     className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all placeholder:text-slate-400" required/>
                 </div>
 
-                {/* ── Quantity ── */}
-                <div>
-                  <FieldLabel icon={DollarSign} required>Quantity</FieldLabel>
-                  <input type="number" value={quantity} onChange={e => setQuantity(e.target.value)}
-                    placeholder={serviceDetails ? `Min: ${Number(serviceDetails.min).toLocaleString()} — Max: ${Number(serviceDetails.max).toLocaleString()}` : 'Enter quantity'}
-                    min={serviceDetails?.min || 10} max={serviceDetails?.max || 1000000}
-                    className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all placeholder:text-slate-400" required/>
-
-                  {serviceDetails && quantity && (
-                    <div className={`mt-3 p-4 rounded-2xl border ${p.accentBg} ${p.accentBorder}`}>
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs font-black uppercase tracking-widest text-slate-500">Total Price</span>
-                        <span className={`text-2xl font-black ${p.accentText}`}>
-                          LKR {getPriceLkr(activeProvider, parseInt(quantity)||0, serviceDetails.rate).toFixed(2)}
-                        </span>
-                      </div>
-                      {activeProvider === 'premium' && (
-                        <p className="text-xs text-violet-400/70 mt-1 text-right font-medium">Rate includes quality premium</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* ── Custom comments ── */}
-                <div>
-                  <FieldLabel>Custom Comments (Optional)</FieldLabel>
-                  <textarea value={customComments} onChange={e => setCustomComments(e.target.value)}
-                    placeholder="Enter custom comments" rows={3}
-                    className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all resize-none placeholder:text-slate-400"/>
-                </div>
+                {/* ── Quantity / Custom Comments ── */}
+                {serviceDetails && (
+                  <div>
+                    {isCustomCommentsService() ? (
+                      <>
+                        <FieldLabel icon={MessageCircle} required>Custom Comments</FieldLabel>
+                        <textarea
+                          value={customComments}
+                          onChange={e => setCustomComments(e.target.value)}
+                          placeholder="Enter one comment per line (e.g.&#10;Great service&#10;Love it&#10;Excellent)"
+                          rows={5}
+                          className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all resize-none placeholder:text-slate-400"
+                        />
+                        <p className="text-xs text-slate-400 mt-1">
+                          Each line = 1 comment. Total: <span className="font-bold text-blue-600">
+                            {customComments.split('\n').filter(c => c.trim() !== '').length}
+                          </span> comments
+                        </p>
+                        {customComments && customComments.split('\n').filter(c => c.trim() !== '').length > 0 && (
+                          <div className={`mt-3 p-4 rounded-2xl border ${p.accentBg} ${p.accentBorder}`}>
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-black uppercase tracking-widest text-slate-500">Total Price</span>
+                              <span className={`text-2xl font-black ${p.accentText}`}>
+                                LKR {getPriceLkr(
+                                  customComments.split('\n').filter(c => c.trim() !== '').length,
+                                  serviceDetails.rate
+                                ).toFixed(2)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-violet-400/70 mt-1 text-right font-medium">Rate includes quality premium</p>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <FieldLabel icon={DollarSign} required>Quantity</FieldLabel>
+                        <input
+                          type="number"
+                          value={quantity}
+                          onChange={e => setQuantity(e.target.value)}
+                          placeholder={serviceDetails ? `Min: ${Number(serviceDetails.min).toLocaleString()} — Max: ${Number(serviceDetails.max).toLocaleString()}` : 'Enter quantity'}
+                          min={serviceDetails?.min || 10}
+                          max={serviceDetails?.max || 1000000}
+                          className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 font-semibold text-sm focus:border-blue-600 outline-none transition-all placeholder:text-slate-400"
+                          required
+                        />
+                        {serviceDetails && quantity && (
+                          <div className={`mt-3 p-4 rounded-2xl border ${p.accentBg} ${p.accentBorder}`}>
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-black uppercase tracking-widest text-slate-500">Total Price</span>
+                              <span className={`text-2xl font-black ${p.accentText}`}>
+                                LKR {getPriceLkr(parseInt(quantity)||0, serviceDetails.rate).toFixed(2)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-violet-400/70 mt-1 text-right font-medium">Rate includes quality premium</p>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
                 {/* ── Usernames ── */}
                 <div>
@@ -1187,7 +1247,7 @@ const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orde
                 {/* ── Submit ── */}
                 <div className="flex flex-col md:flex-row gap-3 pt-2">
                   <button type="submit"
-                    disabled={orderLoading || !selectedServiceId || !link || !quantity || !currentUser || insufficientBalance}
+                    disabled={orderLoading || !selectedServiceId || !link || !currentUser || insufficientBalance}
                     className={`flex-1 text-white p-4 rounded-2xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${p.accentButton}`}>
                     {orderLoading
                       ? <><Loader2 size={17} className="animate-spin"/>Processing...</>

@@ -6,8 +6,7 @@ import {
   Activity, Users
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { auth } from '../firebase'; 
-import emailjs from '@emailjs/browser'; // EmailJS Import kara
+import emailjs from '@emailjs/browser';
 
 interface EmailResponse {
   success: boolean;
@@ -18,12 +17,10 @@ interface EmailResponse {
 }
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
-
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
 const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL;
-
 const CUSTOMER_WORKER_URL = import.meta.env.VITE_CUSTOMER_WORKER_URL;
 
 export default function BillingPageView({ user: propUser }: any) {
@@ -54,25 +51,28 @@ export default function BillingPageView({ user: propUser }: any) {
   const [crmStatus, setCrmStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [showHeader, setShowHeader] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
-  const [lkrRate, setLkrRate] = useState<number>(310); // LKR per 1 USD, auto-fetched
+  const [lkrRate, setLkrRate] = useState<number>(310);
   const [rateLoading, setRateLoading] = useState(true);
 
-  // Auth & User logic
+  // ─── Auth using localStorage ──────────────────────────────────────────────
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((firebaseUser) => {
-      if (firebaseUser) {
-        setCurrentUser({
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          displayName: firebaseUser.displayName,
-        });
-      } else {
+    const storedUser = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    
+    if (storedUser && token) {
+      try {
+        const userData = JSON.parse(storedUser);
+        setCurrentUser(userData);
+      } catch (error) {
+        console.error('Error parsing user data:', error);
         setCurrentUser(null);
         navigate('/');
       }
-      setLoadingUser(false);
-    });
-    return () => unsubscribe();
+    } else {
+      setCurrentUser(null);
+      navigate('/');
+    }
+    setLoadingUser(false);
   }, [navigate]);
 
   useEffect(() => {
@@ -96,7 +96,7 @@ export default function BillingPageView({ user: propUser }: any) {
     }
   }, [currentUser, clearedNotifications]);
 
-  // Live LKR/USD exchange rate fetch
+  // ─── Live LKR/USD exchange rate ──────────────────────────────────────────
   useEffect(() => {
     const fetchRate = async () => {
       try {
@@ -115,7 +115,7 @@ export default function BillingPageView({ user: propUser }: any) {
     fetchRate();
   }, []);
 
-  // UI Scroll Logic
+  // ─── UI Scroll Logic ─────────────────────────────────────────────────────
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
@@ -187,7 +187,7 @@ export default function BillingPageView({ user: propUser }: any) {
     setShowNotifications(false);
   };
 
-  // --- EMAIL SENDING LOGIC ---
+  // ─── Email Sending Logic ──────────────────────────────────────────────────
   const sendAdminEmail = async (userName: string, userEmail: string, depositAmount: string) => {
     try {
       const templateParams = {
@@ -211,152 +211,145 @@ export default function BillingPageView({ user: propUser }: any) {
   };
 
   const sendCustomerThankYouEmail = async (
-  userEmail: string, 
-  userName: string, 
-  amount: string, 
-  depositId?: string | number
-): Promise<void> => {
-  try {
-    // Use relative path - works on both localhost and production
-    const response = await fetch('/api/send-customer-thankyou.ts', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        user_email: userEmail,
-        user_name: userName,
-        amount: amount,
-        deposit_id: depositId,
-        transaction_id: `DEP-${Date.now()}`,
-        deposit_date: new Date().toISOString()
-      })
-    });
+    userEmail: string, 
+    userName: string, 
+    amount: string, 
+    depositId?: string | number
+  ): Promise<void> => {
+    try {
+      const response = await fetch('/api/send-customer-thankyou.ts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_email: userEmail,
+          user_name: userName,
+          amount: amount,
+          deposit_id: depositId,
+          transaction_id: `DEP-${Date.now()}`,
+          deposit_date: new Date().toISOString()
+        })
+      });
 
-    const data: EmailResponse = await response.json();
-    
-    if (response.ok) {
-      console.log('✅ Customer thank you email sent:', data.message);
-    } else {
-      console.error('❌ Failed to send customer email:', data.error || data.details);
-    }
-  } catch (error) {
-    console.error('❌ Error sending customer email:', error);
-  }
-};
-  // --- CRM INTEGRATION ---
-const addUserToCRM = async () => {
-  if (!currentUser?.uid || !currentUser?.email) return;
-  
-  // Prevent multiple simultaneous calls
-  if (isAddingToCRM) return;
-  
-  setIsAddingToCRM(true);
-  
-  try {
-    const response = await fetch(`${CUSTOMER_WORKER_URL}/api/customers/add`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        user_id: currentUser.uid,
-        email: currentUser.email,
-        username: currentUser.displayName || currentUser.email?.split('@')[0] || 'Unknown',
-        display_name: currentUser.displayName || '',
-      }),
-    });
-
-    const data = await response.json();
-    
-    if (response.ok) {
-      console.log('✅ Customer added to CRM:', data.message);
-      setCrmStatus('success');
-    } else {
-      console.error('❌ CRM error:', data.error);
-      setCrmStatus('error');
-    }
-  } catch (error) {
-    console.error('❌ Failed to add user to CRM:', error);
-    setCrmStatus('error');
-  } finally {
-    setIsAddingToCRM(false);
-  }
-};
-
-const handleUpload = async (e: React.FormEvent) => {
-  e.preventDefault();
-  if (!selectedFile || !currentUser) return showNotification("Please select a receipt.", "error");
-  
-  setUploading(true);
-  const formData = new FormData();
-  const userName = currentUser.displayName || currentUser.email?.split('@')[0] || "Unknown";
-  
-  formData.append("userId", currentUser.uid);
-  formData.append("email", currentUser.email || "no-email");
-  formData.append("username", userName); 
-  formData.append("amount", amount);
-  formData.append("receipt", selectedFile);
-
-  try {
-    const response = await fetch(`${WORKER_URL}/submit-deposit`, { method: "POST", body: formData });
-    
-    if (response.ok) {
-      // Submit eka success unama EmailJS eka call karanawa
-      await sendAdminEmail(userName, currentUser.email || "N/A", amount);
+      const data: EmailResponse = await response.json();
       
-      // ----- Record deposit in CRM with amount -----
-      let depositId = null;
-      try {
-        const crmResponse = await fetch(`${CUSTOMER_WORKER_URL}/api/deposits/add`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            user_id: currentUser.uid,
-            email: currentUser.email,
-            username: userName,
-            amount: parseFloat(amount),
-            transaction_id: `DEP-${Date.now()}`,
-            receipt_url: selectedFile.name
-          })
-        });
-        
-        const crmData = await crmResponse.json();
-        if (crmResponse.ok) {
-          console.log('✅ Deposit recorded in CRM:', crmData.deposit);
-          depositId = crmData.deposit?.id;
-          
-          // ----- NEW: Send thank you email to customer -----
-          await sendCustomerThankYouEmail(
-            currentUser.email || "",
-            userName,
-            amount,
-            depositId
-          );
-          // ------------------------------------------------
-          
-        } else {
-          console.error('❌ CRM deposit error:', crmData.error);
-        }
-      } catch (crmError) {
-        console.error('Failed to record deposit in CRM:', crmError);
-        // Don't block the user flow - still show success
+      if (response.ok) {
+        console.log('✅ Customer thank you email sent:', data.message);
+      } else {
+        console.error('❌ Failed to send customer email:', data.error || data.details);
       }
-      
-      showNotification("Deposit submitted for verification successfully!", "success");
-      setAmount(''); 
-      setSelectedFile(null); 
-      fetchBalance(currentUser.uid);
-      fetchHistory(currentUser.uid);
-    } else {
-      showNotification("Submission failed. Please try again.", "error");
+    } catch (error) {
+      console.error('❌ Error sending customer email:', error);
     }
-  } catch (error) { 
-    showNotification("A network error occurred!", "error");
-  } finally { setUploading(false); }
-};
+  };
 
-  // Loading State
+  // ─── CRM Integration ──────────────────────────────────────────────────────
+  const addUserToCRM = async () => {
+    if (!currentUser?.uid || !currentUser?.email) return;
+    
+    if (isAddingToCRM) return;
+    
+    setIsAddingToCRM(true);
+    
+    try {
+      const response = await fetch(`${CUSTOMER_WORKER_URL}/api/customers/add`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: currentUser.uid,
+          email: currentUser.email,
+          username: currentUser.username || currentUser.email?.split('@')[0] || 'Unknown',
+          display_name: currentUser.fullName || currentUser.displayName || '',
+        }),
+      });
+
+      const data = await response.json();
+      
+      if (response.ok) {
+        console.log('✅ Customer added to CRM:', data.message);
+        setCrmStatus('success');
+      } else {
+        console.error('❌ CRM error:', data.error);
+        setCrmStatus('error');
+      }
+    } catch (error) {
+      console.error('❌ Failed to add user to CRM:', error);
+      setCrmStatus('error');
+    } finally {
+      setIsAddingToCRM(false);
+    }
+  };
+
+  const handleUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFile || !currentUser) return showNotification("Please select a receipt.", "error");
+    
+    setUploading(true);
+    const formData = new FormData();
+    const userName = currentUser.fullName || currentUser.username || currentUser.email?.split('@')[0] || "Unknown";
+    
+    formData.append("userId", currentUser.uid);
+    formData.append("email", currentUser.email || "no-email");
+    formData.append("username", userName); 
+    formData.append("amount", amount);
+    formData.append("receipt", selectedFile);
+
+    try {
+      const response = await fetch(`${WORKER_URL}/submit-deposit`, { method: "POST", body: formData });
+      
+      if (response.ok) {
+        await sendAdminEmail(userName, currentUser.email || "N/A", amount);
+        
+        let depositId = null;
+        try {
+          const crmResponse = await fetch(`${CUSTOMER_WORKER_URL}/api/deposits/add`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_id: currentUser.uid,
+              email: currentUser.email,
+              username: userName,
+              amount: parseFloat(amount),
+              transaction_id: `DEP-${Date.now()}`,
+              receipt_url: selectedFile.name
+            })
+          });
+          
+          const crmData = await crmResponse.json();
+          if (crmResponse.ok) {
+            console.log('✅ Deposit recorded in CRM:', crmData.deposit);
+            depositId = crmData.deposit?.id;
+            
+            await sendCustomerThankYouEmail(
+              currentUser.email || "",
+              userName,
+              amount,
+              depositId
+            );
+          } else {
+            console.error('❌ CRM deposit error:', crmData.error);
+          }
+        } catch (crmError) {
+          console.error('Failed to record deposit in CRM:', crmError);
+        }
+        
+        showNotification("Deposit submitted for verification successfully!", "success");
+        setAmount(''); 
+        setSelectedFile(null); 
+        fetchBalance(currentUser.uid);
+        fetchHistory(currentUser.uid);
+      } else {
+        showNotification("Submission failed. Please try again.", "error");
+      }
+    } catch (error) { 
+      showNotification("A network error occurred!", "error");
+    } finally { setUploading(false); }
+  };
+
+  // ─── Loading State ────────────────────────────────────────────────────────
   if (loadingUser) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
@@ -368,7 +361,7 @@ const handleUpload = async (e: React.FormEvent) => {
     );
   }
 
-  // Not Logged In State
+  // ─── Not Logged In State ──────────────────────────────────────────────────
   if (!currentUser) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
@@ -389,7 +382,7 @@ const handleUpload = async (e: React.FormEvent) => {
 
   return (
     <div className="relative animate-fade-in pb-32">
-      {/* TOAST SYSTEM */}
+      {/* ─── TOAST SYSTEM ──────────────────────────────────────────────────── */}
       {toast.show && (
         <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[250] w-[90%] max-w-md">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-2xl border animate-in slide-in-from-top duration-300 ${
@@ -407,7 +400,7 @@ const handleUpload = async (e: React.FormEvent) => {
         </div>
       )}
 
-      {/* NOTIFICATIONS MODAL */}
+      {/* ─── NOTIFICATIONS MODAL ──────────────────────────────────────────── */}
       {showNotifications && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[2.5rem] border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden animate-in zoom-in-95">
@@ -459,7 +452,7 @@ const handleUpload = async (e: React.FormEvent) => {
         </div>
       )}
 
-      {/* TRANSACTION HISTORY MODAL */}
+      {/* ─── TRANSACTION HISTORY MODAL ────────────────────────────────────── */}
       {showHistory && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
           <div className="w-full max-w-2xl bg-white dark:bg-[#0f172a] rounded-[2.5rem] border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden animate-in zoom-in-95">
@@ -505,7 +498,7 @@ const handleUpload = async (e: React.FormEvent) => {
         </div>
       )}
 
-      {/* HEADER SECTION */}
+      {/* ─── HEADER SECTION ────────────────────────────────────────────────── */}
       <div 
         className={`-mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 pt-6 md:pt-8 pb-6 bg-[#fcfdfe] dark:bg-[#020617] border-b border-slate-200 dark:border-white/5 shadow-sm transition-all duration-300 ${
           showHeader ? 'translate-y-0 opacity-100 relative' : '-translate-y-full opacity-0 pointer-events-none absolute'
@@ -554,7 +547,7 @@ const handleUpload = async (e: React.FormEvent) => {
         </div>
       </div>
 
-      {/* STICKY HEADER WHEN SCROLLED */}
+      {/* ─── STICKY HEADER WHEN SCROLLED ──────────────────────────────────── */}
       {!showHeader && (
         <div className="sticky top-0 z-40 -mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 py-3 bg-[#fcfdfe]/95 dark:bg-[#020617]/95 backdrop-blur-2xl border-b border-slate-200 dark:border-white/5 shadow-sm transition-all duration-300">
           <div className="max-w-6xl mx-auto">
@@ -574,7 +567,7 @@ const handleUpload = async (e: React.FormEvent) => {
         </div>
       )}
 
-      {/* MAIN CONTENT */}
+      {/* ─── MAIN CONTENT ──────────────────────────────────────────────────── */}
       <div className="mt-1.5 pt-1.5">
         <div className="max-w-6xl mx-auto space-y-8">
           <div className="flex md:hidden items-center gap-3">
@@ -618,7 +611,7 @@ const handleUpload = async (e: React.FormEvent) => {
             </div>
           </div>
 
-          {/* PAYMENT METHOD CHOOSE SELECTOR */}
+          {/* ─── PAYMENT METHOD CHOOSE SELECTOR ────────────────────────────── */}
           <div className="flex justify-center my-4">
             <div className="inline-flex p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-md w-full">
               <button 
@@ -648,13 +641,12 @@ const handleUpload = async (e: React.FormEvent) => {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
-            {/* ── LEFT SIDE: Payment details (Binance Pay / Local Banks) ── */}
+            {/* ── LEFT SIDE: Payment details ────────────────────────────────── */}
             <div className="lg:col-span-5 space-y-6">
               
               {paymentMethod === 'binance' ? (
                 /* Binance Pay Section */
                 <div className="relative">
-                  {/* Ambient glow orbs */}
                   <div style={{
                     position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', borderRadius: '2.5rem'
                   }}>
@@ -694,7 +686,6 @@ const handleUpload = async (e: React.FormEvent) => {
                   </h3>
 
                   <div className="flex flex-col gap-5">
-                    {/* Holographic QR Panel */}
                     <div
                       style={{
                         animation: 'cryptoFloat 5s ease-in-out infinite',
@@ -707,7 +698,6 @@ const handleUpload = async (e: React.FormEvent) => {
                         overflow: 'hidden'
                       }}
                     >
-                      {/* Grid shimmer bg */}
                       <div style={{
                         position: 'absolute', inset: 0,
                         backgroundImage: 'linear-gradient(rgba(240,185,11,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(240,185,11,0.04) 1px, transparent 1px)',
@@ -716,13 +706,11 @@ const handleUpload = async (e: React.FormEvent) => {
                         pointerEvents: 'none'
                       }} />
 
-                      {/* Corner accents */}
                       {[['top-3 left-3 border-t border-l', 'rounded-tl-lg'], ['top-3 right-3 border-t border-r', 'rounded-tr-lg'], ['bottom-3 left-3 border-b border-l', 'rounded-bl-lg'], ['bottom-3 right-3 border-b border-r', 'rounded-br-lg']].map(([pos], i) => (
                         <div key={i} className={`absolute ${pos} w-5 h-5`} style={{ borderColor: 'rgba(240,185,11,0.6)', borderWidth: '2px', borderStyle: 'solid', borderRadius: '3px' }} />
                       ))}
 
                       <div className="relative z-10">
-                        {/* Header */}
                         <div className="flex items-center justify-between mb-4">
                           <div className="flex items-center gap-2">
                             <div style={{
@@ -748,7 +736,6 @@ const handleUpload = async (e: React.FormEvent) => {
                           </div>
                         </div>
 
-                        {/* QR Code */}
                         <div style={{
                           position: 'relative',
                           background: '#fff',
@@ -757,7 +744,6 @@ const handleUpload = async (e: React.FormEvent) => {
                           boxShadow: '0 0 30px rgba(240,185,11,0.2), 0 0 0 1px rgba(240,185,11,0.15)',
                           overflow: 'hidden'
                         }}>
-                          {/* Scan line animation */}
                           <div style={{
                             position: 'absolute', left: 0, right: 0, height: '2px',
                             background: 'linear-gradient(90deg, transparent, rgba(240,185,11,0.8), transparent)',
@@ -777,7 +763,6 @@ const handleUpload = async (e: React.FormEvent) => {
                       </div>
                     </div>
 
-                    {/* Glass Pay ID Block */}
                     <div style={{
                       background: 'rgba(15,23,42,0.5)',
                       border: '1px solid rgba(255,255,255,0.08)',
@@ -900,12 +885,11 @@ const handleUpload = async (e: React.FormEvent) => {
               )}
             </div>
 
-            {/* ── RIGHT SIDE: Instructions + Deposit Form ── */}
+            {/* ── RIGHT SIDE: Instructions + Deposit Form ──────────────────── */}
             <div className="lg:col-span-7 space-y-6">
               
               {/* Contextual instruction block */}
               {paymentMethod === 'binance' ? (
-                /* Binance Pay step-by-step instructions */
                 <div style={{
                   background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
                   border: '1px solid rgba(255,255,255,0.06)',
@@ -936,7 +920,6 @@ const handleUpload = async (e: React.FormEvent) => {
                   ))}
                 </div>
               ) : (
-                /* Bank Transfer step-by-step instructions */
                 <div style={{
                   background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
                   border: '1px solid rgba(255,255,255,0.06)',
@@ -990,7 +973,6 @@ const handleUpload = async (e: React.FormEvent) => {
                       />
                       <span className="absolute left-5 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[10px] border-r border-slate-200 dark:border-white/10 pr-3">LKR</span>
                     </div>
-                    {/* USD Conversion Badge — visible only for Binance */}
                     {paymentMethod === 'binance' && amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 && (
                       <div style={{
                         display: 'flex', alignItems: 'center', gap: '10px',

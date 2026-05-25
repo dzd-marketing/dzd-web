@@ -2,14 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { 
   ChevronLeft, ChevronRight, LayoutGrid, List, PlusCircle,
-  History, CreditCard, Settings, Zap, Wallet, Menu, Activity, Ticket, Heart
+  History, CreditCard, Settings, Zap, Wallet, Menu, Activity, Ticket, Heart, User, HandCoins
 } from 'lucide-react';
 import DashboardHomeView from './DashboardHomeView';
 import ServicesPageView from './ServicesPageView';
 import OrdersPageView from './OrdersPageView';
-import FavouritesPageView from './Favouritespageview';  // ← NEW
+import FavouritesPageView from './Favouritespageview';
 import Tickets from './Tickets';
 import WalletPage from './wallet/BillingPageView';
+import AccountPageView from './AccountPage';
+import RefundPageView from './RefundHistoryPage';
 
 const API_KEY = import.meta.env.VITE_SMM_API_KEY;
 const BASE_URL = import.meta.env.VITE_SMM_API_URL;
@@ -27,7 +29,7 @@ export const fetchSmmApi = async (params: Record<string, string>) => {
       return [];
     }
     console.log(`🔄 Proxying ${params.action} to SMM API...`);
-    const response = await fetch('/api/proxy', {
+    const response = await fetch('https://api.dzd-marketing.site/api/proxy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
@@ -49,8 +51,7 @@ export default function DashboardPage({ user }: any) {
 
   const getCurrentTabFromPath = () => {
     const path = location.pathname.split('/').pop() || 'home';
-    // ← 'favourites' added to valid tabs
-    const validTabs = ['home', 'services', 'orders', 'wallet', 'tickets', 'favourites'];
+    const validTabs = ['home', 'services', 'orders', 'wallet', 'tickets', 'favourites', 'account', 'refunds'];
     return validTabs.includes(path) ? path : 'home';
   };
 
@@ -77,50 +78,56 @@ export default function DashboardPage({ user }: any) {
 
   if (!user) return <Navigate to="/" />;
 
-  const menuItems = [
-    { id: 'home',        label: 'Dashboard',  icon: <LayoutGrid />, color: 'text-blue-500',   path: '/dashboard/home' },
-    { id: 'services',    label: 'Services',    icon: <List />,       color: 'text-indigo-500', path: '/dashboard/services' },
-    { id: 'orders',      label: 'Orders',      icon: <History />,    color: 'text-pink-500',   path: '/dashboard/orders' },
-    { id: 'favourites',  label: 'Favourites',  icon: <Heart />,      color: 'text-rose-500',   path: '/dashboard/favourites' }, // ← NEW
-    { id: 'wallet',      label: 'Wallet',      icon: <Wallet />,     color: 'text-amber-500',  path: '/dashboard/wallet' },
-    { id: 'tickets',     label: 'Tickets',     icon: <Ticket />,     color: 'text-slate-500',  path: '/dashboard/tickets' },
-  ];
+ const menuItems = [
+  { id: 'home',        label: 'Dashboard',  icon: <LayoutGrid />, color: 'text-blue-500',   path: '/dashboard/home' },
+  { id: 'services',    label: 'Services',    icon: <List />,       color: 'text-indigo-500', path: '/dashboard/services' },
+  { id: 'orders',      label: 'Orders',      icon: <History />,    color: 'text-pink-500',   path: '/dashboard/orders' },
+  { id: 'favourites',  label: 'Favourites',  icon: <Heart />,      color: 'text-rose-500',   path: '/dashboard/favourites' },
+  { id: 'wallet',      label: 'Wallet',      icon: <Wallet />,     color: 'text-amber-500',  path: '/dashboard/wallet' },
+  { id: 'tickets',     label: 'Tickets',     icon: <Ticket />,     color: 'text-slate-500',  path: '/dashboard/tickets' },
+  { id: 'account',     label: 'Account',     icon: <User />,       color: 'text-green-500',  path: '/dashboard/account' },
+  { id: 'refunds',     label: 'Refunds',     icon: <HandCoins/>,    color: 'text-emerald-500', path: '/dashboard/refunds' },  // ✅ Add this
+];
 
   const handleTabChange = (tabId: string, path: string) => {
     setActiveTab(tabId);
     navigate(path);
   };
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'home':
-        return <DashboardHomeView user={user} balance={balance} />;
-      case 'services':
-        return <ServicesPageView scrollContainerRef={mainRef} />;
-      case 'orders':
-        return <OrdersPageView scrollContainerRef={mainRef} />;
-      case 'favourites':                                                    // ← NEW
-        return <FavouritesPageView scrollContainerRef={mainRef} />;        // ← NEW
-      case 'tickets':
-        return <Tickets scrollContainerRef={mainRef} />;
-      case 'wallet':
-        return <WalletPage user={user} scrollContainerRef={mainRef} />;
-      default:
-        return (
-          <div className="h-[60vh] flex flex-col items-center justify-center text-center animate-fade-in bg-white dark:bg-white/5 rounded-[3.5rem] border border-slate-200 dark:border-white/5 p-12">
-            <div className="w-24 h-24 bg-blue-600/10 rounded-[2.5rem] flex items-center justify-center text-blue-600 mb-8 border border-blue-500/20">
-              <Activity size={40} className="animate-pulse" />
-            </div>
-            <h2 className="text-3xl font-black uppercase tracking-tighter text-slate-900 dark:text-white mb-3">
-              Node: {activeTab}
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400 font-bold uppercase tracking-[0.3em] text-[10px] max-w-sm leading-relaxed">
-              Establishing encrypted link to the {activeTab} protocol hub.
-            </p>
+ const renderContent = () => {
+  switch (activeTab) {
+    case 'home':
+      return <DashboardHomeView user={user} balance={balance} />;
+    case 'services':
+      return <ServicesPageView scrollContainerRef={mainRef} />;
+    case 'orders':
+      return <OrdersPageView scrollContainerRef={mainRef} />;
+    case 'favourites':
+      return <FavouritesPageView scrollContainerRef={mainRef} />;
+    case 'tickets':
+      return <Tickets scrollContainerRef={mainRef} />;
+    case 'wallet':
+      return <WalletPage user={user} scrollContainerRef={mainRef} />;
+    case 'account':
+      return <AccountPageView user={user} scrollContainerRef={mainRef} />;
+    case 'refunds':  // ✅ Add this case
+      return <RefundPageView user={user} scrollContainerRef={mainRef} />;
+    default:
+      return (
+        <div className="h-[60vh] flex flex-col items-center justify-center text-center animate-fade-in bg-white dark:bg-white/5 rounded-[3.5rem] border border-slate-200 dark:border-white/5 p-12">
+          <div className="w-24 h-24 bg-blue-600/10 rounded-[2.5rem] flex items-center justify-center text-blue-600 mb-8 border border-blue-500/20">
+            <Activity size={40} className="animate-pulse" />
           </div>
-        );
-    }
-  };
+          <h2 className="text-3xl font-black uppercase tracking-tighter text-slate-900 dark:text-white mb-3">
+            Node: {activeTab}
+          </h2>
+          <p className="text-slate-500 dark:text-slate-400 font-bold uppercase tracking-[0.3em] text-[10px] max-w-sm leading-relaxed">
+            Establishing encrypted link to the {activeTab} protocol hub.
+          </p>
+        </div>
+      );
+  }
+};
 
   return (
     <div className="flex h-screen bg-slate-50 dark:bg-dark pt-20 overflow-hidden font-sans">
@@ -149,7 +156,6 @@ export default function DashboardPage({ user }: any) {
                 {React.cloneElement(item.icon as any, {
                   size: 24,
                   strokeWidth: activeTab === item.id ? 2.5 : 2,
-                  // Fill heart when on favourites tab
                   ...(item.id === 'favourites' && activeTab === item.id ? { fill: 'currentColor' } : {})
                 })}
               </div>
@@ -188,9 +194,9 @@ export default function DashboardPage({ user }: any) {
         </div>
       </main>
 
-      {/* MOBILE BOTTOM NAV — shows all 5 most important tabs */}
+      {/* MOBILE BOTTOM NAV — shows all 6 most important tabs */}
       <nav className="md:hidden fixed bottom-0 left-0 w-full h-16 bg-white dark:bg-[#050b1a] border-t border-slate-200 dark:border-white/10 flex items-center justify-between px-2 z-50">
-        {menuItems.slice(0, 5).map(item => {
+        {menuItems.slice(0, 6).map(item => {
           const isActive = activeTab === item.id;
           return (
             <button

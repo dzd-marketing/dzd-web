@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, ArrowLeft, Zap, ArrowRight, Key, Lock, CheckCircle } from 'lucide-react';
+import { api } from './src/services/api';
 
 export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: () => void }) {
   const [email, setEmail] = useState('');
@@ -11,12 +12,12 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
   const [step, setStep] = useState<'email' | 'code' | 'newPassword'>('email');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [userId, setUserId] = useState('');
   const navigate = useNavigate();
 
   const handleCreateAccount = () => {
-  onSignupClick?.(); 
-};
+    onSignupClick?.(); 
+  };
+
   // STEP 1: Send reset code
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,26 +25,16 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
     setError('');
 
     try {
-      const response = await fetch('/api/password-reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          action: 'send-reset-code',
-          email 
-        })
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setUserId(data.userId);
+      const response = await api.forgotPassword(email);
+      
+      if (response.success) {
         setSuccess('Reset code sent to your email!');
         setStep('code');
       } else {
-        setError(data.message || 'Failed to send reset code');
+        setError(response.message || 'Failed to send reset code');
       }
     } catch (err: any) {
-      setError(err.message || 'An error occurred');
+      setError('Network error. Please check your connection.');
     } finally {
       setLoading(false);
     }
@@ -56,23 +47,13 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
     setError('');
 
     try {
-      const response = await fetch('/api/password-reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          action: 'verify-code',
-          userId,
-          code 
-        })
-      });
+      const response = await api.verifyResetCode(email, code);
 
-      const data = await response.json();
-
-      if (data.valid) {
+      if (response.success) {
         setSuccess('Code verified! Please set your new password.');
         setStep('newPassword');
       } else {
-        setError(data.message || 'Invalid or expired code');
+        setError(response.message || 'Invalid or expired code');
       }
     } catch (err: any) {
       setError('Verification failed');
@@ -100,28 +81,16 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
     }
 
     try {
-      const response = await fetch('/api/password-reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          action: 'update-password',
-          userId,
-          email,
-          code,
-          newPassword
-        })
-      });
+      const response = await api.resetPassword(email, code, newPassword);
 
-      const data = await response.json();
-
-      if (data.success) {
+      if (response.success) {
         setSuccess('Password updated successfully! Redirecting to login...');
-          setTimeout(() => {
-    navigate('/');  // Go to homepage
-    onSignupClick?.(); // Trigger login modal
-  }, 2000);
+        setTimeout(() => {
+          navigate('/');
+          onSignupClick?.();
+        }, 2000);
       } else {
-        setError(data.error || 'Failed to update password');
+        setError(response.message || 'Failed to update password');
       }
     } catch (err: any) {
       setError('Password update failed');
@@ -130,194 +99,8 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
     }
   };
 
-  // Render different steps
-  const renderStep = () => {
-    switch (step) {
-      case 'email':
-        return (
-          <>
-            <div className="mb-8 sm:mb-10 text-center sm:text-left">
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-3 tracking-tight">
-                Forgot Password?
-              </h1>
-              <p className="text-slate-500 dark:text-slate-400 font-medium text-sm sm:text-base leading-relaxed">
-                Enter your email address and we'll send you a 6-digit code to reset your password.
-              </p>
-            </div>
-
-            <form onSubmit={handleEmailSubmit} className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 ml-1">
-                  Email Address
-                </label>
-                <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors" size={20} />
-                  <input 
-                    required 
-                    type="email" 
-                    value={email} 
-                    onChange={e => setEmail(e.target.value)} 
-                    className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 pl-12 pr-4 text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all font-medium text-sm" 
-                    placeholder="mail@example.com" 
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
-                  <p className="text-red-500 text-xs font-medium">{error}</p>
-                </div>
-              )}
-
-              <button 
-                type="submit" 
-                disabled={loading} 
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl shadow-xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-[0.98] text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <>Send Reset Code <ArrowRight size={20} /></>
-                )}
-              </button>
-            </form>
-          </>
-        );
-
-      case 'code':
-        return (
-          <>
-            <div className="mb-8 sm:mb-10 text-center">
-              <div className="w-16 h-16 bg-blue-600/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Key size={32} className="text-blue-600" />
-              </div>
-              <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-3">Enter Reset Code</h2>
-              <p className="text-slate-500 dark:text-slate-400 text-sm">
-                We've sent a 6-digit code to <span className="text-blue-600 font-bold">{email}</span>
-              </p>
-            </div>
-
-            <form onSubmit={handleCodeSubmit} className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                  6-Digit Code
-                </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={code}
-                  onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-4 text-center text-2xl font-black tracking-[0.5em] text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all"
-                  placeholder="000000"
-                  required
-                />
-              </div>
-
-              {error && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
-                  <p className="text-red-500 text-xs font-medium">{error}</p>
-                </div>
-              )}
-
-              <button 
-                type="submit" 
-                disabled={loading || code.length !== 6} 
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl shadow-xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all disabled:opacity-50"
-              >
-                {loading ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <>Verify Code <ArrowRight size={20} /></>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStep('email')}
-                className="w-full text-center text-sm text-slate-500 hover:text-blue-600 transition-colors"
-              >
-                ← Back to email
-              </button>
-            </form>
-          </>
-        );
-
-      case 'newPassword':
-        return (
-          <>
-            <div className="mb-8 sm:mb-10 text-center">
-              <div className="w-16 h-16 bg-green-600/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Lock size={32} className="text-green-600" />
-              </div>
-              <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-3">Create New Password</h2>
-              <p className="text-slate-500 dark:text-slate-400 text-sm">
-                Enter your new password below
-              </p>
-            </div>
-
-            <form onSubmit={handlePasswordSubmit} className="space-y-6">
-              <div className="space-y-4">
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                    New Password
-                  </label>
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={e => setNewPassword(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-4 text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all"
-                    placeholder="••••••••"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                    Confirm Password
-                  </label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={e => setConfirmPassword(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-4 text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all"
-                    placeholder="••••••••"
-                    required
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
-                  <p className="text-red-500 text-xs font-medium">{error}</p>
-                </div>
-              )}
-
-              {success && (
-                <div className="p-3 bg-green-500/10 border border-green-500/20 rounded-xl flex items-center gap-2">
-                  <CheckCircle size={16} className="text-green-500" />
-                  <p className="text-green-500 text-xs font-medium">{success}</p>
-                </div>
-              )}
-
-              <button 
-                type="submit" 
-                disabled={loading || !newPassword || !confirmPassword} 
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl shadow-xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all disabled:opacity-50"
-              >
-                {loading ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <>Update Password <ArrowRight size={20} /></>
-                )}
-              </button>
-            </form>
-          </>
-        );
-    }
-  };
-
   return (
     <div className="min-h-screen w-full bg-slate-50 dark:bg-dark flex flex-col items-center justify-start sm:justify-center p-4 sm:p-8 pt-24 sm:pt-32 relative overflow-y-auto no-scrollbar transition-colors duration-300">
-      {/* Background Effects */}
       <div className="mesh-bg opacity-20 dark:opacity-30">
         <div className="blob -top-20 -left-20 bg-blue-600"></div>
         <div className="blob bottom-0 right-0 bg-blue-400 dark:bg-indigo-900"></div>
@@ -344,7 +127,182 @@ export default function ForgotPasswordPage({ onSignupClick }: { onSignupClick?: 
             Return to Login
           </button>
 
-          {renderStep()}
+          {step === 'email' && (
+            <>
+              <div className="mb-8 sm:mb-10 text-center sm:text-left">
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-3 tracking-tight">
+                  Forgot Password?
+                </h1>
+                <p className="text-slate-500 dark:text-slate-400 font-medium text-sm sm:text-base leading-relaxed">
+                  Enter your email address and we'll send you a 6-digit code to reset your password.
+                </p>
+              </div>
+
+              <form onSubmit={handleEmailSubmit} className="space-y-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 ml-1">
+                    Email Address
+                  </label>
+                  <div className="relative group">
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors" size={20} />
+                    <input 
+                      required 
+                      type="email" 
+                      value={email} 
+                      onChange={e => setEmail(e.target.value)} 
+                      className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 pl-12 pr-4 text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all font-medium text-sm" 
+                      placeholder="mail@example.com" 
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
+                    <p className="text-red-500 text-xs font-medium">{error}</p>
+                  </div>
+                )}
+
+                <button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl shadow-xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-[0.98] text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <>Send Reset Code <ArrowRight size={20} /></>
+                  )}
+                </button>
+              </form>
+            </>
+          )}
+
+          {step === 'code' && (
+            <>
+              <div className="mb-8 sm:mb-10 text-center">
+                <div className="w-16 h-16 bg-blue-600/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Key size={32} className="text-blue-600" />
+                </div>
+                <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-3">Enter Reset Code</h2>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">
+                  We've sent a 6-digit code to <span className="text-blue-600 font-bold">{email}</span>
+                </p>
+              </div>
+
+              <form onSubmit={handleCodeSubmit} className="space-y-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                    6-Digit Code
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={code}
+                    onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-4 text-center text-2xl font-black tracking-[0.5em] text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all"
+                    placeholder="000000"
+                    required
+                  />
+                </div>
+
+                {error && (
+                  <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
+                    <p className="text-red-500 text-xs font-medium">{error}</p>
+                  </div>
+                )}
+
+                <button 
+                  type="submit" 
+                  disabled={loading || code.length !== 6} 
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl shadow-xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all disabled:opacity-50"
+                >
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <>Verify Code <ArrowRight size={20} /></>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStep('email')}
+                  className="w-full text-center text-sm text-slate-500 hover:text-blue-600 transition-colors"
+                >
+                  ← Back to email
+                </button>
+              </form>
+            </>
+          )}
+
+          {step === 'newPassword' && (
+            <>
+              <div className="mb-8 sm:mb-10 text-center">
+                <div className="w-16 h-16 bg-green-600/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Lock size={32} className="text-green-600" />
+                </div>
+                <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-3">Create New Password</h2>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">
+                  Enter your new password below
+                </p>
+              </div>
+
+              <form onSubmit={handlePasswordSubmit} className="space-y-6">
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                      New Password
+                    </label>
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-4 text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all"
+                      placeholder="••••••••"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                      Confirm Password
+                    </label>
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-[#0a1121] border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-4 text-slate-900 dark:text-white focus:border-blue-600 outline-none transition-all"
+                      placeholder="••••••••"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
+                    <p className="text-red-500 text-xs font-medium">{error}</p>
+                  </div>
+                )}
+
+                {success && (
+                  <div className="p-3 bg-green-500/10 border border-green-500/20 rounded-xl flex items-center gap-2">
+                    <CheckCircle size={16} className="text-green-500" />
+                    <p className="text-green-500 text-xs font-medium">{success}</p>
+                  </div>
+                )}
+
+                <button 
+                  type="submit" 
+                  disabled={loading || !newPassword || !confirmPassword} 
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl shadow-xl shadow-blue-600/20 flex items-center justify-center gap-3 transition-all disabled:opacity-50"
+                >
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <>Update Password <ArrowRight size={20} /></>
+                  )}
+                </button>
+              </form>
+            </>
+          )}
 
           <div className="mt-10 sm:mt-12 pt-6 sm:pt-8 border-t border-slate-100 dark:border-white/5 text-center">
             <p className="text-slate-400 dark:text-slate-500 text-[10px] font-bold uppercase tracking-widest">
