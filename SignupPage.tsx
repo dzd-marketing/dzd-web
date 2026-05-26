@@ -257,9 +257,14 @@ export default function SignupPage({
                 localStorage.setItem('user', JSON.stringify(result.user));
                 setSuccess(true);
                 showToast('Google signup successful! Redirecting to dashboard...', 'success');
+                
+                // Call onSignup to update auth state in parent
+                onSignup(result.user);
+                
                 setTimeout(() => {
                   onClose();
-                  navigate('/dashboard/home'); // Navigate directly to dashboard for Google signup
+                  // Navigate to dashboard - the parent component should handle routing
+                  navigate('/dashboard/home');
                   setSuccess(false);
                   setLoading(false);
                 }, 2000);
