@@ -301,7 +301,11 @@ export default function App() {
           </main>
 
           <AIChatWidget />
-          <WhatsAppPopup whatsappLink="https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w" />
+          <WhatsAppPopup
+  whatsappLink="https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w"
+  memberCount="2.4k"
+  subtitle="Exclusive deals & updates"
+/>
           <CookieBanner/>
           
           {!hideFooter && <Footer user={user} onSignupClick={openSignup} />}
