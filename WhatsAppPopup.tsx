@@ -29,7 +29,7 @@ const WhatsAppPopup: React.FC<WhatsAppPopupProps> = ({
     const today = new Date().toDateString();
     if (hasVisited === today) return;
 
-    const showTimer = setTimeout(() => setIsVisible(true), 3000);
+    const showTimer = setTimeout(() => setIsVisible(true), 2 * 60 * 1000);
     return () => clearTimeout(showTimer);
   }, []);
 
