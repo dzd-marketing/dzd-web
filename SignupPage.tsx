@@ -16,7 +16,7 @@ import {
   Shield
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { api } from "./src/services/api";
+import { api } from "../services/api";
 import Turnstile from 'react-turnstile';
 
 // Toast Component
@@ -97,6 +97,19 @@ export default function SignupPage({
   // Get environment variables
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+  // Load Google OAuth library
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    document.body.appendChild(script);
+
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, []);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -214,6 +227,13 @@ export default function SignupPage({
       if (!isValidCaptcha) {
         showToast('Security check failed. Please try again.', 'error');
         setCaptchaToken(null);
+        setLoading(false);
+        return;
+      }
+
+      // Check if Google library is loaded
+      if (typeof google === 'undefined' || !google.accounts) {
+        showToast('Google sign-in is loading. Please try again in a moment.', 'error');
         setLoading(false);
         return;
       }
@@ -473,6 +493,19 @@ export default function SignupPage({
                         </p>
                       )}
                     </div>
+                  </div>
+
+                  {/* Cloudflare Turnstile CAPTCHA */}
+                  <div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
+                    <Turnstile
+                      ref={turnstileRef}
+                      sitekey={siteKey}
+                      onVerify={onCaptchaVerify}
+                      onExpire={onCaptchaExpire}
+                      onError={onCaptchaError}
+                      theme="light"
+                      className="scale-90 sm:scale-100"
+                    />
                   </div>
 
                   <div className="flex items-center gap-3 py-2 cursor-pointer select-none" onClick={() => setAgreed(!agreed)}>
