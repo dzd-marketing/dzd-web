@@ -16,7 +16,7 @@ import {
   Shield
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { api } from "./src/services/api";
+import { api } from "../services/api";
 import Turnstile from 'react-turnstile';
 
 // Toast Component
@@ -195,10 +195,10 @@ export default function SignupPage({
         localStorage.setItem('token', response.token);
         localStorage.setItem('user', JSON.stringify(response.user));
         setSuccess(true);
-        showToast('Account created successfully! Redirecting...', 'success');
+        showToast('Account created successfully! Redirecting to login...', 'success');
         setTimeout(() => {
           onClose();
-          onSwitchToLogin();
+          onSwitchToLogin(); // Navigate to login page for manual signup
           setSuccess(false);
           setLoading(false);
         }, 2000);
@@ -256,10 +256,10 @@ export default function SignupPage({
                 localStorage.setItem('token', result.token);
                 localStorage.setItem('user', JSON.stringify(result.user));
                 setSuccess(true);
-                showToast('Google signup successful! Redirecting...', 'success');
+                showToast('Google signup successful! Redirecting to dashboard...', 'success');
                 setTimeout(() => {
                   onClose();
-                  onSwitchToLogin();
+                  navigate('/dashboard'); // Navigate directly to dashboard for Google signup
                   setSuccess(false);
                   setLoading(false);
                 }, 2000);
@@ -596,7 +596,7 @@ export default function SignupPage({
                       Account Created Successfully!
                     </p>
                     <p className="text-blue-200/70 text-xs sm:text-sm font-bold tracking-[0.2em] uppercase">
-                      Redirecting to Login...
+                      {loading ? 'Processing...' : 'Redirecting...'}
                     </p>
                   </div>
                   
