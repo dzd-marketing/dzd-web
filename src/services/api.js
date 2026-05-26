@@ -24,6 +24,22 @@ export const api = {
     });
     return response.json();
   },
+
+  googleAuth: async ({ code, redirect_uri }) => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/auth/google`, {
+        code,
+        redirect_uri
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Google auth error:', error);
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Google authentication failed'
+      };
+    }
+  },
   
   // ── Password Reset ────────────────────────────────────────────────────────
   forgotPassword: async (email) => {
