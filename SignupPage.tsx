@@ -259,7 +259,7 @@ export default function SignupPage({
                 showToast('Google signup successful! Redirecting to dashboard...', 'success');
                 setTimeout(() => {
                   onClose();
-                  navigate('/dashboard'); // Navigate directly to dashboard for Google signup
+                  navigate('/dashboard/home'); // Navigate directly to dashboard for Google signup
                   setSuccess(false);
                   setLoading(false);
                 }, 2000);
