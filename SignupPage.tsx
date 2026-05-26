@@ -16,7 +16,7 @@ import {
   Shield
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { api } from "../services/api";
+import { api } from "./src/services/api";
 import Turnstile from 'react-turnstile';
 
 // Toast Component
