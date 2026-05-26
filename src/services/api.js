@@ -27,16 +27,24 @@ export const api = {
 
   googleAuth: async ({ code, redirect_uri }) => {
     try {
-      const response = await axios.post(`${API_BASE_URL}/auth/google`, {
-        code,
-        redirect_uri
+      const response = await fetch(`${API_BASE_URL}/auth/google`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          code,
+          redirect_uri: redirect_uri || 'postmessage'
+        }),
       });
-      return response.data;
+      
+      const data = await response.json();
+      return data;
     } catch (error) {
       console.error('Google auth error:', error);
       return {
         success: false,
-        message: error.response?.data?.message || 'Google authentication failed'
+        message: 'Google authentication failed'
       };
     }
   },
