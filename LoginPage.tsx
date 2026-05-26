@@ -24,6 +24,20 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
+  // Load Google OAuth library
+  useEffect(() => {
+    // Load Google Identity Services SDK
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    document.body.appendChild(script);
+
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, []);
+
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', handleEsc);
@@ -113,6 +127,13 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
       if (!isValidCaptcha) {
         setError('Security check failed. Please try again.');
         setCaptchaToken(null);
+        setLoading(false);
+        return;
+      }
+
+      // Check if Google library is loaded
+      if (typeof google === 'undefined' || !google.accounts) {
+        setError('Google sign-in is loading. Please try again in a moment.');
         setLoading(false);
         return;
       }
