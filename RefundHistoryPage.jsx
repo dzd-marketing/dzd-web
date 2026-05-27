@@ -5,7 +5,7 @@ import {
   Filter, Download, ChevronLeft, ChevronRight, User, Globe, Link2
 } from 'lucide-react';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.dzd-marketing.site';
+const API_BASE_URL = import.meta.env.VITE_API_URL;
 const DEFAULT_AVATAR = 'https://res.cloudinary.com/dbn1nlna6/image/upload/v1779656836/man_xkxvar.png';
 
 export default function RefundHistoryPage({ user }) {
