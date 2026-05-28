@@ -44,35 +44,34 @@ export default function WhatsAppBoostView({
   
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
-  // 📊 UPDATED: zanta-web-auth.vercel.app එක හරහා Secure ක්‍රමයට Total Sessions ගණන ලබාගැනීම
+  // 📊 UPDATED: කිසිදු ID/Password එකක් නැතිව කෙලින්ම Vercel URL එකෙන් Session Count එක ලබාගැනීම
   const fetchSessionData = useCallback(async () => {
-    // පරිශීලකයා ලොග් වී නැත්නම් හෝ අවශ්‍ය දත්ත නොමැති නම් ක්‍රියාවලිය නවත්වන්න
-    if (!user?.id || !user?.password) return;
-
     setLoading(prev => ({ ...prev, sessions: true }));
     try {
+      // මෙතනදී POST ක්‍රමයට action එක පමණක් යවා දත්ත ලබාගනී (ඔයාගේ API එක GET නම් method එක ඉවත් කරන්න)
       const response = await fetch('https://zanta-web-auth.vercel.app', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          id: user.id,
-          password: user.password,
           action: 'getTotalSessions'
         })
       });
       
       const data = await response.json();
-      if (data.success) {
-        setQuantity(data.count.toString());
+      
+      // API එකෙන් එන response එක අනුව count එක set කිරීම (data.count හෝ data.totalSessions)
+      if (data.success || data.count !== undefined) {
+        const sessionCount = data.count ?? data.totalSessions ?? 0;
+        setQuantity(sessionCount.toString());
       }
     } catch (error) {
       console.error("Session Fetch Error:", error);
     } finally {
       setLoading(prev => ({ ...prev, sessions: false }));
     }
-  }, [user?.id, user?.password]);
+  }, []);
 
   const currentQty = parseInt(quantity) || 0;
   let totalCost = 0;
