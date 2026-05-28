@@ -34,21 +34,20 @@ export default function WhatsAppBoostView({
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
 
-  // තවත් අලුත් Emoji සෙට් එකක් ඇඩ් කළා
+  // 💡 FIXED: අන්තිමට තිබුණු හිස් String එක ඉවත් කළා
   const allEmojis = [
     "❤️", "💙", "💚", "💛", "🤍", "🖤", "🧡", "💜", "🤎", "❣️",
     "😂", "🤣", "🤭", "🙈", "😹", "🤪", "😆", "😝", "😭", "😔", "😏", "😃", "😍", "😪", "😒", "😡", "🙄", "🔥", "💯", "🚀", "💎",
     "👍", "👎", "👊", "👌", "🙏", "🤝", "🎉", "✨", "🎀", "🎭", "👑",
-    "🌝", "🌚", "🌈", "⚡", "🌟", "🍀", "🌸", "🍭", "🧿", "👻", "🔥", ""
+    "🌝", "🌚", "🌈", "⚡", "🌟", "🍀", "🌸", "🍭", "🧿", "👻"
   ];
   
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
-  // 📊 UPDATED: කිසිදු ID/Password එකක් නැතිව කෙලින්ම Vercel URL එකෙන් Session Count එක ලබාගැනීම
+  // 📊 UPDATED: Backend එක දැන් ID/Password නැතිව මේ රික්වෙස්ට් එක කෙලින්ම බාරගන්නවා
   const fetchSessionData = useCallback(async () => {
     setLoading(prev => ({ ...prev, sessions: true }));
     try {
-      // මෙතනදී POST ක්‍රමයට action එක පමණක් යවා දත්ත ලබාගනී (ඔයාගේ API එක GET නම් method එක ඉවත් කරන්න)
       const response = await fetch('https://zanta-web-auth.vercel.app', {
         method: 'POST',
         headers: {
@@ -59,12 +58,15 @@ export default function WhatsAppBoostView({
         })
       });
       
-      const data = await response.json();
-      
-      // API එකෙන් එන response එක අනුව count එක set කිරීම (data.count හෝ data.totalSessions)
-      if (data.success || data.count !== undefined) {
-        const sessionCount = data.count ?? data.totalSessions ?? 0;
-        setQuantity(sessionCount.toString());
+      // 💡 FIXED: Response එක සාර්ථකද කියා මුලින්ම බලයි
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success || data.count !== undefined) {
+          const sessionCount = data.count ?? data.totalSessions ?? 0;
+          setQuantity(sessionCount.toString());
+        }
+      } else {
+        console.error("Server responded with error status:", response.status);
       }
     } catch (error) {
       console.error("Session Fetch Error:", error);
@@ -141,13 +143,12 @@ export default function WhatsAppBoostView({
       let signalRes;
       
       if (type === 'subscribe') {
-        // --- Sub React (Subscribe) එකටත් emojiList එක යවනවා ---
         signalRes = await fetch('/api/send-signal?action=addChannel', {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
             channelJid: link.trim(),
-            emojiList: selectedEmojis // Emoji ටික මෙතනට එකතු කළා
+            emojiList: selectedEmojis
           })
         });
       } else {
@@ -218,19 +219,19 @@ export default function WhatsAppBoostView({
 
           <div className="p-6 space-y-5">
             <div className="grid grid-cols-3 gap-2">
-              <button onClick={() => setType('follow')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'follow' ? 'border-blue-500 bg-blue-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
-                <UserPlus className={`${type === 'follow' ? 'text-blue-500' : ''}`} size={18} />
+              <button type="button" onClick={() => setType('follow')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'follow' ? 'border-blue-500 bg-blue-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
+                <UserPlus className={`w-4 h-4 ${type === 'follow' ? 'text-blue-500' : ''}`} />
                 <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Followers</span>
               </button>
               
-              <button onClick={() => setType('react')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center ${type === 'react' ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
-                <Heart className={`${type === 'react' ? 'text-cyan-500' : ''}`} size={18} />
+              <button type="button" onClick={() => setType('react')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center ${type === 'react' ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
+                <Heart className={`w-4 h-4 ${type === 'react' ? 'text-cyan-500' : ''}`} />
                 <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Reactions</span>
               </button>
 
-              <button onClick={() => setType('subscribe')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'subscribe' ? 'border-emerald-500 bg-emerald-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
+              <button type="button" onClick={() => setType('subscribe')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'subscribe' ? 'border-emerald-500 bg-emerald-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
                 <div className="absolute -top-2 -right-1 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full shadow-lg animate-bounce">NEW</div>
-                <Rss className={`${type === 'subscribe' ? 'text-emerald-500' : ''}`} size={18} />
+                <Rss className={`w-4 h-4 ${type === 'subscribe' ? 'text-emerald-500' : ''}`} />
                 <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Sub React</span>
               </button>
             </div>
@@ -251,7 +252,6 @@ export default function WhatsAppBoostView({
               )}
             </div>
 
-            {/* මෙතනදී type එක react හෝ subscribe දෙකටම Emoji තෝරන්න පුළුවන් විදියට හැදුවා */}
             {(type === 'react' || type === 'subscribe') && (
               <div className="space-y-3 animate-in slide-in-from-top-2 duration-300">
                 <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
@@ -259,18 +259,18 @@ export default function WhatsAppBoostView({
                 </label>
                 <div className="flex flex-wrap gap-2 p-2 bg-slate-50 dark:bg-black/20 rounded-2xl border border-slate-100 dark:border-white/5">
                   {selectedEmojis.map(emoji => (
-                    <button key={emoji} onClick={() => setSelectedEmojis(selectedEmojis.filter(e => e !== emoji))} className="bg-white dark:bg-white/5 p-2 rounded-xl text-sm shadow-sm flex items-center group">
+                    <button type="button" key={emoji} onClick={() => setSelectedEmojis(selectedEmojis.filter(e => e !== emoji))} className="bg-white dark:bg-white/5 p-2 rounded-xl text-sm shadow-sm flex items-center group">
                       {emoji} <X size={10} className="ml-1 text-red-500" />
                     </button>
                   ))}
-                  <button onClick={() => setIsEmojiMenuOpen(!isEmojiMenuOpen)} className="p-2 rounded-xl bg-blue-500 text-white shadow-lg active:scale-90 transition-transform">
+                  <button type="button" onClick={() => setIsEmojiMenuOpen(!isEmojiMenuOpen)} className="p-2 rounded-xl bg-blue-500 text-white shadow-lg active:scale-90 transition-transform">
                     <SmilePlus size={16} />
                   </button>
                 </div>
                 {isEmojiMenuOpen && (
                   <div className="grid grid-cols-6 gap-2 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl max-h-40 overflow-y-auto z-50">
                     {allEmojis.map(emoji => (
-                      <button key={emoji} onClick={() => { if(selectedEmojis.length < 10) setSelectedEmojis([...selectedEmojis, emoji]); setIsEmojiMenuOpen(false); }} className="h-10 flex items-center justify-center text-lg hover:bg-blue-500/10 rounded-lg transition-colors">{emoji}</button>
+                      <button type="button" key={emoji} onClick={() => { if(selectedEmojis.length < 10) setSelectedEmojis([...selectedEmojis, emoji]); setIsEmojiMenuOpen(false); }} className="h-10 flex items-center justify-center text-lg hover:bg-blue-500/10 rounded-lg transition-colors">{emoji}</button>
                     ))}
                   </div>
                 )}
@@ -298,6 +298,7 @@ export default function WhatsAppBoostView({
             </div>
 
             <button
+              type="button"
               onClick={handleExecute}
               disabled={loading.executing || !link || ( (type === 'react' || type === 'subscribe') && selectedEmojis.length === 0) || (type !== 'subscribe' && quantity === "0")}
               className={`w-full py-5 rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] transition-all active:scale-[0.98] disabled:opacity-20 text-white shadow-xl ${
