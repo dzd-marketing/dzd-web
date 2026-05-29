@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-const MONGO_URI = "mongodb+srv://zanta-settings:Akashkavindu12345@zanta-settings.6zskbof.mongodb.net/?appName=zanta-settings";
+const MONGO_URI = "mongodb+srv://feature-settings:Akashkavindu12345@feature-settings.stfrtvq.mongodb.net/?appName=feature-settings";
 
 // --- 🔄 MULTI-DB SESSIONS FOR COUNTING ---
 const SESSION_URIS = [
