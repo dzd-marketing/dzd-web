@@ -176,9 +176,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                         <Link to="/dashboard/tickets" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <Ticket size={16} /> Tickets
                         </Link>
-                        <Link to="/blogs" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
-                          <Ticket size={16} /> Blogs
-                        </Link>
                         <Link to="/dashboard/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <User size={16} /> Account
                         </Link>
