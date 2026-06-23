@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Calendar, Eye, ArrowRight, Loader2, Clock, User, Tag, ArrowLeft, MessageCircle, Facebook, Instagram, Youtube } from 'lucide-react';
-import Footer from './Footer';
-import RevealSection from './RevealSection'; // ඔබගේ RevealSection component එක import කරන්න
+import { Calendar, Eye, ArrowRight, Loader2, User, ArrowLeft } from 'lucide-react';
 
 const API_BASE_URL = 'https://dzd-blog-api.sitewasd2026.workers.dev/api';
 
@@ -16,7 +14,6 @@ export default function BlogsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    // Fetch all blogs or single blog based on URL param
     useEffect(() => {
         if (blogId) {
             fetchSingleBlog(blogId);
@@ -109,7 +106,6 @@ export default function BlogsPage() {
 
         return (
             <div className="bg-slate-50 dark:bg-[#020617] min-h-screen">
-                {/* Blog Details */}
                 <div className="max-w-4xl mx-auto px-4 py-12 sm:py-16 lg:py-20">
                     <button 
                         onClick={() => navigate('/blogs')}
@@ -131,7 +127,6 @@ export default function BlogsPage() {
                         )}
                         
                         <div className="p-8 md:p-12">
-                            {/* Meta */}
                             <div className="flex flex-wrap items-center gap-4 mb-6">
                                 {singleBlog.category && (
                                     <span className="text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20">
@@ -154,12 +149,10 @@ export default function BlogsPage() {
                                 )}
                             </div>
 
-                            {/* Title */}
                             <h1 className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-6">
                                 {singleBlog.title}
                             </h1>
 
-                            {/* Content */}
                             <div className="prose prose-lg dark:prose-invert max-w-none text-slate-600 dark:text-slate-300 leading-relaxed space-y-4">
                                 {singleBlog.content.split('\n').map((paragraph, index) => (
                                     paragraph.trim() && (
@@ -168,7 +161,6 @@ export default function BlogsPage() {
                                 ))}
                             </div>
 
-                            {/* Tags */}
                             {singleBlog.tags && JSON.parse(singleBlog.tags).length > 0 && (
                                 <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5">
                                     <div className="flex flex-wrap gap-2">
@@ -183,34 +175,29 @@ export default function BlogsPage() {
                         </div>
                     </article>
                 </div>
-                <Footer />
             </div>
         );
     }
 
-    // ========== RENDER BLOG LIST (HOME VIEW) ==========
+    // ========== RENDER BLOG LIST ==========
     return (
         <div className="bg-slate-50 dark:bg-[#020617] min-h-screen">
-            {/* Header */}
             <section className="relative pt-28 sm:pt-32 pb-12 lg:pt-40 lg:pb-16 overflow-hidden">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-                    <RevealSection>
-                        <div className="text-center max-w-3xl mx-auto">
-                            <div className="inline-flex items-center gap-2 bg-blue-600/10 border border-blue-600/30 px-4 py-2 rounded-full mb-6">
-                                <span className="text-blue-600 text-[8px] sm:text-[9px] font-black uppercase tracking-[0.2em]">📝 OUR BLOG</span>
-                            </div>
-                            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white leading-[1.1] mb-6 tracking-tighter">
-                                Insights & <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">Updates</span>
-                            </h1>
-                            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium">
-                                Stories, tips, and news from the DZD Marketing team.
-                            </p>
+                    <div className="text-center max-w-3xl mx-auto">
+                        <div className="inline-flex items-center gap-2 bg-blue-600/10 border border-blue-600/30 px-4 py-2 rounded-full mb-6">
+                            <span className="text-blue-600 text-[8px] sm:text-[9px] font-black uppercase tracking-[0.2em]">📝 OUR BLOG</span>
                         </div>
-                    </RevealSection>
+                        <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white leading-[1.1] mb-6 tracking-tighter">
+                            Insights & <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">Updates</span>
+                        </h1>
+                        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium">
+                            Stories, tips, and news from the DZD Marketing team.
+                        </p>
+                    </div>
                 </div>
             </section>
 
-            {/* Blog Grid */}
             <section className="py-8 lg:py-12">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     {loading ? (
@@ -231,58 +218,55 @@ export default function BlogsPage() {
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
                             {blogs.map((blog) => (
-                                <RevealSection key={blog.blog_id}>
-                                    <div 
-                                        onClick={() => navigate(`/blogs?id=${blog.blog_id}`)}
-                                        className="bg-white dark:bg-[#0f172a] rounded-3xl border border-slate-200 dark:border-white/5 shadow-lg overflow-hidden hover:shadow-xl hover:border-blue-500/30 transition-all cursor-pointer group h-full flex flex-col"
-                                    >
-                                        {blog.featured_image && (
-                                            <div className="h-48 overflow-hidden flex-shrink-0">
-                                                <img 
-                                                    src={blog.featured_image} 
-                                                    alt={blog.title}
-                                                    className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
-                                                    onError={(e) => e.target.style.display = 'none'}
-                                                />
-                                            </div>
+                                <div 
+                                    key={blog.blog_id}
+                                    onClick={() => navigate(`/blogs?id=${blog.blog_id}`)}
+                                    className="bg-white dark:bg-[#0f172a] rounded-3xl border border-slate-200 dark:border-white/5 shadow-lg overflow-hidden hover:shadow-xl hover:border-blue-500/30 transition-all cursor-pointer group h-full flex flex-col"
+                                >
+                                    {blog.featured_image && (
+                                        <div className="h-48 overflow-hidden flex-shrink-0">
+                                            <img 
+                                                src={blog.featured_image} 
+                                                alt={blog.title}
+                                                className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
+                                                onError={(e) => e.target.style.display = 'none'}
+                                            />
+                                        </div>
+                                    )}
+                                    <div className="p-6 flex flex-col flex-1">
+                                        {blog.category && (
+                                            <span className="inline-block text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20 mb-3 w-fit">
+                                                {blog.category}
+                                            </span>
                                         )}
-                                        <div className="p-6 flex flex-col flex-1">
-                                            {blog.category && (
-                                                <span className="inline-block text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20 mb-3 w-fit">
-                                                    {blog.category}
+                                        <h2 className="text-lg font-black text-slate-900 dark:text-white mb-2 line-clamp-2 group-hover:text-blue-600 transition-all">
+                                            {blog.title}
+                                        </h2>
+                                        <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-3 flex-1">
+                                            {truncateText(blog.excerpt || blog.content)}
+                                        </p>
+                                        <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100 dark:border-white/5">
+                                            <div className="flex items-center gap-4 text-xs text-slate-400">
+                                                <span className="flex items-center gap-1">
+                                                    <Calendar size={12} />
+                                                    {formatDate(blog.created_at)}
                                                 </span>
-                                            )}
-                                            <h2 className="text-lg font-black text-slate-900 dark:text-white mb-2 line-clamp-2 group-hover:text-blue-600 transition-all">
-                                                {blog.title}
-                                            </h2>
-                                            <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-3 flex-1">
-                                                {truncateText(blog.excerpt || blog.content)}
-                                            </p>
-                                            <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100 dark:border-white/5">
-                                                <div className="flex items-center gap-4 text-xs text-slate-400">
-                                                    <span className="flex items-center gap-1">
-                                                        <Calendar size={12} />
-                                                        {formatDate(blog.created_at)}
-                                                    </span>
-                                                    <span className="flex items-center gap-1">
-                                                        <Eye size={12} />
-                                                        {blog.views || 0}
-                                                    </span>
-                                                </div>
-                                                <span className="text-blue-500 group-hover:translate-x-1 transition-all">
-                                                    <ArrowRight size={16} />
+                                                <span className="flex items-center gap-1">
+                                                    <Eye size={12} />
+                                                    {blog.views || 0}
                                                 </span>
                                             </div>
+                                            <span className="text-blue-500 group-hover:translate-x-1 transition-all">
+                                                <ArrowRight size={16} />
+                                            </span>
                                         </div>
                                     </div>
-                                </RevealSection>
+                                </div>
                             ))}
                         </div>
                     )}
                 </div>
             </section>
-
-            <Footer />
         </div>
     );
 }
