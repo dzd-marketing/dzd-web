@@ -29,6 +29,7 @@ import WhatsAppCollectPopup from './Whatsappcollectpopup';
 import ApiPage from './ApiPage';
 import AccountPage from './AccountPage.tsx';
 import NotFoundPage from './NotFoundPage';
+import BlogsPage from './pages/BlogsPage';
 
 // ─── Protected Route Component ──────────────────────────────────────────
 const ProtectedRoute = ({ children, user }: { children: React.ReactNode, user: any }) => {
@@ -296,7 +297,8 @@ export default function App() {
               <Route path="/maintain" element={<Maintain />} />
               <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
               <Route path="/login" element={<LoginPage onLogin={handleAuth} onClose={() => {}} onSwitchToSignup={openSignup} />} />
-                <Route path="*" element={<NotFoundPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+              <Route path="/blogs" element={<BlogsPage />} />
             </Routes>
           </main>
 
