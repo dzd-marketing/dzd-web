@@ -119,6 +119,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
               <NavLink href="/guaid" label="How To Use" />
               <NavLink href="/privacy-policy" label="Privacy Policy" />
               <NavLink href="/contact" label="Contact" />
+              <NavLink href="/blogs" label="Blogs" />
 
             </div>
 
@@ -174,6 +175,9 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                         </Link>
                         <Link to="/dashboard/tickets" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <Ticket size={16} /> Tickets
+                        </Link>
+                        <Link to="/blogs" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <Ticket size={16} /> Blogs
                         </Link>
                         <Link to="/dashboard/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                           <User size={16} /> Account
@@ -252,6 +256,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                 <div className="space-y-0.5">
                   <NavItem icon={<Home size={16} />} label="Home" onClick={() => handleNavigation('/')} />
                   <NavItem icon={<Info size={16} />} label="About Us" onClick={() => handleNavigation('/about-us')} />
+                  <NavItem icon={<Info size={16} />} label="Blogs" onClick={() => handleNavigation('/blogs')} />
                   <NavItem icon={<FileText size={16} />} label="Terms" onClick={() => handleNavigation('/terms-of-service')} />
                   <NavItem icon={<Shield size={16} />} label="Privacy" onClick={() => handleNavigation('/privacy-policy')} />
                   <NavItem icon={<Mail size={16} />} label="Contact" onClick={() => handleNavigation('/contact')} />
