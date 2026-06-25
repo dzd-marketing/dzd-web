@@ -204,138 +204,145 @@ export default function BlogsPage() {
     };
 
     // ========== RENDER SINGLE BLOG ==========
-    if (identifier) {
-        if (loading) {
-            return (
-                <div className="min-h-[60vh] flex items-center justify-center">
-                    <Loader2 size={40} className="animate-spin text-blue-600" />
-                </div>
-            );
-        }
 
-        if (error || !singleBlog) {
-            return (
-                <div className="min-h-[60vh] flex flex-col items-center justify-center px-4">
-                    <div className="text-6xl mb-4">📄</div>
-                    <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-2">Blog not found</h2>
-                    <p className="text-slate-500 dark:text-slate-400 mb-6">{error || 'The blog you\'re looking for doesn\'t exist'}</p>
-                    <button 
-                        onClick={() => navigate('/blogs')}
-                        className="px-6 py-3 bg-blue-600 text-white rounded-xl font-black text-sm hover:bg-blue-700 transition-all"
-                    >
-                        ← Back to Blogs
-                    </button>
-                </div>
-            );
-        }
-
+if (identifier) {
+    if (loading) {
         return (
-            <>
-                <BlogSEO blog={singleBlog} />
-                <div className="bg-slate-50 dark:bg-[#020617] min-h-screen">
-                    <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12 md:py-16 lg:py-20">
-                        <button 
-                            onClick={() => navigate('/blogs')}
-                            className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-blue-600 transition-all mb-6 sm:mb-8"
-                        >
-                            <ArrowLeft size={16} /> Back to all blogs
-                        </button>
-
-                        <article className="bg-white dark:bg-[#0f172a] rounded-3xl border border-slate-200 dark:border-white/5 shadow-lg overflow-hidden">
-                            {singleBlog.featured_image && (
-                                <div className="w-full max-h-[400px] overflow-hidden">
-                                    <img 
-                                        src={singleBlog.featured_image} 
-                                        alt={singleBlog.title}
-                                        className="w-full h-full object-cover"
-                                        onError={(e) => e.target.style.display = 'none'}
-                                    />
-                                </div>
-                            )}
-                            
-                            <div className="p-6 sm:p-8 md:p-12">
-                                <div className="flex flex-wrap items-center gap-4 mb-6">
-                                    {singleBlog.category && (
-                                        <span className="text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20">
-                                            {singleBlog.category}
-                                        </span>
-                                    )}
-                                    <span className="flex items-center gap-1 text-xs text-slate-400">
-                                        <Calendar size={12} />
-                                        {formatDate(singleBlog.created_at)}
-                                    </span>
-                                    <span className="flex items-center gap-1 text-xs text-slate-400">
-                                        <Eye size={12} />
-                                        {singleBlog.views || 0} views
-                                    </span>
-                                    {singleBlog.author && (
-                                        <span className="flex items-center gap-1 text-xs text-slate-400">
-                                            <User size={12} />
-                                            {singleBlog.author}
-                                        </span>
-                                    )}
-                                </div>
-
-                                <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-6">
-                                    {singleBlog.title}
-                                </h1>
-
-                                <div className="prose prose-base sm:prose-lg dark:prose-invert max-w-none text-slate-600 dark:text-slate-300 leading-relaxed space-y-4">
-                                    {singleBlog.content.split('\n').map((paragraph, index) => (
-                                        paragraph.trim() && (
-                                            <div key={index} dangerouslySetInnerHTML={{ __html: paragraph }} />
-                                        )
-                                    ))}
-                                </div>
-
-                                {singleBlog.tags && JSON.parse(singleBlog.tags).length > 0 && (
-                                    <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5">
-                                        <div className="flex flex-wrap gap-2">
-                                            {JSON.parse(singleBlog.tags).map((tag, i) => (
-                                                <span key={i} className="text-[9px] font-medium px-3 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-500">
-                                                    #{tag}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5">
-                                    <div className="flex flex-wrap items-center gap-4">
-                                        <span className="text-sm font-bold text-slate-600 dark:text-slate-300">Share this:</span>
-                                        <button
-                                            onClick={() => handleShare('facebook')}
-                                            className="w-10 h-10 rounded-full bg-[#1877f2] text-white flex items-center justify-center hover:scale-110 transition-all"
-                                        >
-                                            <Facebook size={18} />
-                                        </button>
-                                        <button
-                                            onClick={() => handleShare('twitter')}
-                                            className="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center hover:scale-110 transition-all"
-                                        >
-                                            <Twitter size={18} />
-                                        </button>
-                                        <button
-                                            onClick={() => handleShare('linkedin')}
-                                            className="w-10 h-10 rounded-full bg-[#0a66c2] text-white flex items-center justify-center hover:scale-110 transition-all"
-                                        >
-                                            <Linkedin size={18} />
-                                        </button>
-                                        <button
-                                            onClick={() => handleShare('copy')}
-                                            className="w-10 h-10 rounded-full bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:scale-110 transition-all relative"
-                                        >
-                                            {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
-                    </div>
-                </div>
-            </>
+            <div className="min-h-[60vh] flex items-center justify-center">
+                <Loader2 size={40} className="animate-spin text-blue-600" />
+            </div>
         );
     }
+
+    if (error || !singleBlog) {
+        return (
+            <div className="min-h-[60vh] flex flex-col items-center justify-center px-4">
+                <div className="text-6xl mb-4">📄</div>
+                <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-2">Blog not found</h2>
+                <p className="text-slate-500 dark:text-slate-400 mb-6">{error || 'The blog you\'re looking for doesn\'t exist'}</p>
+                <button 
+                    onClick={() => navigate('/blogs')}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-xl font-black text-sm hover:bg-blue-700 transition-all"
+                >
+                    ← Back to Blogs
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            <BlogSEO blog={singleBlog} />
+            <div className="bg-slate-50 dark:bg-[#020617] min-h-screen">
+                {/* ✅ Increased top padding for mobile */}
+                <div className="max-w-4xl mx-auto px-4 pt-24 sm:pt-28 md:pt-32 lg:pt-36 pb-12 sm:pb-16 lg:pb-20">
+                    <button 
+                        onClick={() => navigate('/blogs')}
+                        className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-blue-600 transition-all mb-6 sm:mb-8"
+                    >
+                        <ArrowLeft size={16} /> Back to all blogs
+                    </button>
+
+                    <article className="bg-white dark:bg-[#0f172a] rounded-3xl border border-slate-200 dark:border-white/5 shadow-lg overflow-hidden">
+                        {singleBlog.featured_image && (
+                            <div className="w-full max-h-[400px] overflow-hidden">
+                                <img 
+                                    src={singleBlog.featured_image} 
+                                    alt={singleBlog.title}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => e.target.style.display = 'none'}
+                                />
+                            </div>
+                        )}
+                        
+                        <div className="p-6 sm:p-8 md:p-12">
+                            {/* Category & Meta */}
+                            <div className="flex flex-wrap items-center gap-4 mb-6">
+                                {singleBlog.category && (
+                                    <span className="text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                                        {singleBlog.category}
+                                    </span>
+                                )}
+                                <span className="flex items-center gap-1 text-xs text-slate-400">
+                                    <Calendar size={12} />
+                                    {formatDate(singleBlog.created_at)}
+                                </span>
+                                <span className="flex items-center gap-1 text-xs text-slate-400">
+                                    <Eye size={12} />
+                                    {singleBlog.views || 0} views
+                                </span>
+                                {singleBlog.author && (
+                                    <span className="flex items-center gap-1 text-xs text-slate-400">
+                                        <User size={12} />
+                                        {singleBlog.author}
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Title */}
+                            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-6">
+                                {singleBlog.title}
+                            </h1>
+
+                            {/* Content */}
+                            <div className="prose prose-base sm:prose-lg dark:prose-invert max-w-none text-slate-600 dark:text-slate-300 leading-relaxed space-y-4">
+                                {singleBlog.content.split('\n').map((paragraph, index) => (
+                                    paragraph.trim() && (
+                                        <div key={index} dangerouslySetInnerHTML={{ __html: paragraph }} />
+                                    )
+                                ))}
+                            </div>
+
+                            {/* Tags */}
+                            {singleBlog.tags && JSON.parse(singleBlog.tags).length > 0 && (
+                                <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5">
+                                    <div className="flex flex-wrap gap-2">
+                                        {JSON.parse(singleBlog.tags).map((tag, i) => (
+                                            <span key={i} className="text-[9px] font-medium px-3 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-500">
+                                                #{tag}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Share Section */}
+                            <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5">
+                                <div className="flex flex-wrap items-center gap-4">
+                                    <span className="text-sm font-bold text-slate-600 dark:text-slate-300">Share this:</span>
+                                    <button
+                                        onClick={() => handleShare('facebook')}
+                                        className="w-10 h-10 rounded-full bg-[#1877f2] text-white flex items-center justify-center hover:scale-110 transition-all"
+                                    >
+                                        <Facebook size={18} />
+                                    </button>
+                                    <button
+                                        onClick={() => handleShare('twitter')}
+                                        className="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center hover:scale-110 transition-all"
+                                    >
+                                        <Twitter size={18} />
+                                    </button>
+                                    <button
+                                        onClick={() => handleShare('linkedin')}
+                                        className="w-10 h-10 rounded-full bg-[#0a66c2] text-white flex items-center justify-center hover:scale-110 transition-all"
+                                    >
+                                        <Linkedin size={18} />
+                                    </button>
+                                    <button
+                                        onClick={() => handleShare('copy')}
+                                        className="w-10 h-10 rounded-full bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:scale-110 transition-all relative"
+                                    >
+                                        {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </>
+    );
+}
 
     // ========== RENDER BLOG LIST ==========
     return (
