@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { Calendar, Eye, ArrowRight, Loader2, User, ArrowLeft, Share2, Facebook, Twitter, Linkedin, Copy, Check } from 'lucide-react';
+import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { Calendar, Eye, ArrowRight, Loader2, User, ArrowLeft, Facebook, Twitter, Linkedin, Copy, Check } from 'lucide-react';
 
 const API_BASE_URL = 'https://dzd-blog-api.sitewasd2026.workers.dev/api';
 
