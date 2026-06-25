@@ -299,6 +299,7 @@ export default function App() {
               <Route path="/login" element={<LoginPage onLogin={handleAuth} onClose={() => {}} onSwitchToSignup={openSignup} />} />
               <Route path="*" element={<NotFoundPage />} />
               <Route path="/blogs" element={<BlogsPage />} />
+              <Route path="/blogs/:slug" element={<BlogsPage />} /> 
             </Routes>
           </main>
 
