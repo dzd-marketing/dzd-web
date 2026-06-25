@@ -16,18 +16,19 @@ const BlogSEO = ({ blog }) => {
     useEffect(() => {
         if (!blog) return;
 
-        // Update page title
         document.title = `${title} | DZD Marketing`;
 
-        // Update meta tags
         const metaTags = {
             'description': description,
             'og:title': title,
             'og:description': description,
             'og:url': url,
             'og:image': image,
+            'og:image:width': '1200',
+            'og:image:height': '630',
             'og:type': 'article',
             'og:site_name': 'DZD Marketing',
+            'og:locale': 'en_US',
             'twitter:card': 'summary_large_image',
             'twitter:title': title,
             'twitter:description': description,
@@ -53,7 +54,6 @@ const BlogSEO = ({ blog }) => {
             meta.setAttribute('content', content);
         });
 
-        // Update JSON-LD (Structured Data)
         const jsonLd = {
             '@context': 'https://schema.org',
             '@type': 'BlogPosting',
@@ -89,7 +89,6 @@ const BlogSEO = ({ blog }) => {
         }
         script.textContent = JSON.stringify(jsonLd);
 
-        // Canonical URL
         let canonical = document.querySelector('link[rel="canonical"]');
         if (!canonical) {
             canonical = document.createElement('link');
@@ -106,9 +105,9 @@ const BlogSEO = ({ blog }) => {
 export default function BlogsPage() {
     const navigate = useNavigate();
     const location = useLocation();
-    const { slug } = useParams(); // Get slug from URL
+    const { slug } = useParams();
     const [searchParams] = useSearchParams();
-    const blogId = searchParams.get('id'); // Still support ?id= for backward compatibility
+    const blogId = searchParams.get('id');
 
     const [blogs, setBlogs] = useState([]);
     const [singleBlog, setSingleBlog] = useState(null);
@@ -116,7 +115,6 @@ export default function BlogsPage() {
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);
 
-    // Determine identifier (slug from URL or id from query param)
     const identifier = slug || blogId;
 
     useEffect(() => {
@@ -155,7 +153,6 @@ export default function BlogsPage() {
             const data = await response.json();
             if (data.success) {
                 setSingleBlog(data.data);
-                // Update URL to slug if it's a blog_id
                 if (data.data.slug && !slug) {
                     navigate(`/blogs/${data.data.slug}`, { replace: true });
                 }
@@ -232,15 +229,14 @@ export default function BlogsPage() {
             );
         }
 
-        // ========== SINGLE BLOG VIEW WITH SHARE BUTTONS ==========
         return (
             <>
                 <BlogSEO blog={singleBlog} />
                 <div className="bg-slate-50 dark:bg-[#020617] min-h-screen">
-                    <div className="max-w-4xl mx-auto px-4 py-12 sm:py-16 lg:py-20">
+                    <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12 md:py-16 lg:py-20">
                         <button 
                             onClick={() => navigate('/blogs')}
-                            className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-blue-600 transition-all mb-8"
+                            className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-blue-600 transition-all mb-6 sm:mb-8"
                         >
                             <ArrowLeft size={16} /> Back to all blogs
                         </button>
@@ -257,8 +253,7 @@ export default function BlogsPage() {
                                 </div>
                             )}
                             
-                            <div className="p-8 md:p-12">
-                                {/* Category & Meta */}
+                            <div className="p-6 sm:p-8 md:p-12">
                                 <div className="flex flex-wrap items-center gap-4 mb-6">
                                     {singleBlog.category && (
                                         <span className="text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20">
@@ -281,13 +276,11 @@ export default function BlogsPage() {
                                     )}
                                 </div>
 
-                                {/* Title */}
-                                <h1 className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-6">
+                                <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-6">
                                     {singleBlog.title}
                                 </h1>
 
-                                {/* Content */}
-                                <div className="prose prose-lg dark:prose-invert max-w-none text-slate-600 dark:text-slate-300 leading-relaxed space-y-4">
+                                <div className="prose prose-base sm:prose-lg dark:prose-invert max-w-none text-slate-600 dark:text-slate-300 leading-relaxed space-y-4">
                                     {singleBlog.content.split('\n').map((paragraph, index) => (
                                         paragraph.trim() && (
                                             <div key={index} dangerouslySetInnerHTML={{ __html: paragraph }} />
@@ -295,7 +288,6 @@ export default function BlogsPage() {
                                     ))}
                                 </div>
 
-                                {/* Tags */}
                                 {singleBlog.tags && JSON.parse(singleBlog.tags).length > 0 && (
                                     <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5">
                                         <div className="flex flex-wrap gap-2">
@@ -308,7 +300,6 @@ export default function BlogsPage() {
                                     </div>
                                 )}
 
-                                {/* Share Section */}
                                 <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/5">
                                     <div className="flex flex-wrap items-center gap-4">
                                         <span className="text-sm font-bold text-slate-600 dark:text-slate-300">Share this:</span>
@@ -349,7 +340,8 @@ export default function BlogsPage() {
     // ========== RENDER BLOG LIST ==========
     return (
         <div className="bg-slate-50 dark:bg-[#020617] min-h-screen">
-            <section className="relative pt-28 sm:pt-32 pb-12 lg:pt-40 lg:pb-16 overflow-hidden">
+            {/* Header - Fixed padding for mobile */}
+            <section className="relative pt-32 sm:pt-36 md:pt-40 lg:pt-48 pb-16 lg:pb-20 overflow-hidden">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
                     <div className="text-center max-w-3xl mx-auto">
                         <div className="inline-flex items-center gap-2 bg-blue-600/10 border border-blue-600/30 px-4 py-2 rounded-full mb-6">
