@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { checkReactValidation } from '../api/reactValidation';
 import { 
   AlertCircle, 
   CheckCircle2, 
@@ -103,15 +102,17 @@ export default function WhatsAppBoostView({
         }
     }
 
-        if (type === 'react') {
-        setLoading(prev => ({ ...prev, executing: true }));
-        const isAllowed = await checkReactValidation(link);
-        if (!isAllowed) {
-            setStatus({ type: 'error', msg: 'ACCESS DENIED: CHANNEL DESCRIPTION MUST CONTAIN "REACT"' });
-            setLoading(prev => ({ ...prev, executing: false }));
-            return;
-        }
+if (type === 'react') {
+    setLoading(prev => ({ ...prev, executing: true }));
+    const res = await fetch(`/api/reactValidation?url=${encodeURIComponent(link)}`);
+    const data = await res.json();
+    
+    if (!data.success) {
+        setStatus({ type: 'error', msg: 'ACCESS DENIED: CHANNEL DESCRIPTION MUST CONTAIN "REACT"' });
+        setLoading(prev => ({ ...prev, executing: false }));
+        return;
     }
+}
 
     if (parseFloat(totalBalance) < totalCost) {
       setStatus({ type: 'error', msg: 'INSUFFICIENT BALANCE' });
