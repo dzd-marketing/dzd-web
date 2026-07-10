@@ -99,6 +99,8 @@
             colors: {
               dark: '#020617',
               darkSecondary: '#0f172a',
+              primary: '#2563eb',
+              secondary: '#3b82f6',
             },
             animation: {
               'fade-in': 'fadeIn 0.3s ease-out forwards',
@@ -187,6 +189,41 @@
         -ms-overflow-style: none;
         scrollbar-width: none;
       }
+
+      /* Blog styles from blog-test1 */
+      .animate-fade-in-up {
+        animation: fadeInUp 0.6s ease-out forwards;
+      }
+      @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      .animate-fade-in {
+        animation: fadeIn 0.3s ease-out forwards;
+      }
+
+      /* Prose table styling */
+      .prose table th {
+        background: #f8fafc;
+        font-weight: 700;
+        text-align: left;
+        padding: 0.65rem 1rem;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .dark .prose table th { background: rgba(255,255,255,0.05); }
+      .prose table td { padding: 0.65rem 1rem; }
+      .prose table tr:nth-child(even) { background: #f8fafc; }
+      .dark .prose table tr:nth-child(even) { background: rgba(255,255,255,0.03); }
+
+      /* Custom blog scrollbar */
+      ::-webkit-scrollbar { width: 8px; }
+      ::-webkit-scrollbar-track { background: #f1f5f9; }
+      ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+      .dark ::-webkit-scrollbar-track { background: #0f172a; }
+      .dark ::-webkit-scrollbar-thumb { background: #334155; }
     </style>
   <script type="importmap">
 {
