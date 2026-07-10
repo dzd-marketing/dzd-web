@@ -298,8 +298,11 @@ export default function App() {
               <Route path="/dashboard/checkout/:transactionId?" element={<CheckoutPage />} />
               <Route path="/login" element={<LoginPage onLogin={handleAuth} onClose={() => {}} onSwitchToSignup={openSignup} />} />
               <Route path="*" element={<NotFoundPage />} />
-              <Route path="/blogs" element={<BlogsPage />} />
-              <Route path="/blogs/:slug" element={<BlogsPage />} /> 
+              <Route path="/blogs" element={<BlogsPage view="home" />} />
+              <Route path="/blogs/search" element={<BlogsPage view="search" />} />
+              <Route path="/blogs/tag/:tag" element={<BlogsPage view="tag" />} />
+              <Route path="/blogs/author/:authorSlug" element={<BlogsPage view="author" />} />
+              <Route path="/blogs/:slug" element={<BlogsPage view="post" />} />
             </Routes>
           </main>
 
