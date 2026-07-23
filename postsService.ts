@@ -61,7 +61,7 @@ export const authors: Author[] = [
     bio: 'Backend Developer with a passion for scalable architecture, efficient APIs, and the evolution of AI. I build the hidden engine behind modern applications—ensuring speed, security, and seamless performance',
     avatar: 'https://www.quizontal.online/assets/profile.jpeg',
     socials: {
-      twitter: 'https://twitter.com/dzdmarketing',
+      twitter: 'https://raw.githubusercontent.com/dzd-marketing/dzd-web/refs/heads/main/public/authors/akash.png?token=GHSAT0AAAAAAEDSXM4KUHVTVWQMVLOV3NPY2TB7D2Q',
       website: 'https://dzd-marketing.site',
     },
   },
