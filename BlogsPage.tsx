@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import './BlogsPage.css';
+
 import {
   Link,
   useNavigate,
