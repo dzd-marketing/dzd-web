@@ -52,16 +52,14 @@ const BlogTableOfContents: React.FC<{ content: string }> = ({ content }) => {
 
   return (
     <div className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/5 rounded-2xl p-6 shadow-sm">
-      {/* ✅ LARGER TITLE */}
-      <h3 className="text-base font-black text-slate-900 dark:text-white uppercase tracking-[0.15em] mb-5 flex items-center gap-3">
-        <span className="w-6 h-0.5 bg-blue-600" />
+      <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-[0.15em] mb-5 flex items-center gap-2">
+        <span className="w-5 h-0.5 bg-blue-600" />
         Table of Contents
       </h3>
-
       <nav className="relative pl-4 border-l border-slate-100 dark:border-white/5">
-        <ul className="space-y-3 text-sm md:text-base">
+        <ul className="space-y-3 text-[13px]">
           {headings.map((h) => (
-            <li key={h.id} className={h.level === 3 ? 'pl-4' : ''}>
+            <li key={h.id} className={h.level === 3 ? 'pl-3' : ''}>
               <a
                 href={`#${h.id}`}
                 onClick={(e) => {
@@ -72,15 +70,11 @@ const BlogTableOfContents: React.FC<{ content: string }> = ({ content }) => {
                     setActiveId(h.id);
                   }
                 }}
-                className={`block leading-snug transition-all duration-200 font-medium ${
+                className={`block leading-snug transition-all duration-150 ${
                   activeId === h.id
                     ? 'text-blue-600 dark:text-blue-400 font-bold translate-x-1'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:translate-x-1'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:translate-x-1'
                 }`}
-                style={{
-                  fontSize: h.level === 2 ? '1.05rem' : '0.95rem',
-                  fontWeight: h.level === 2 ? 700 : 600,
-                }}
               >
                 {h.text}
               </a>
@@ -88,14 +82,6 @@ const BlogTableOfContents: React.FC<{ content: string }> = ({ content }) => {
           ))}
         </ul>
       </nav>
-
-      {/* ✅ Section Count */}
-      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-white/5">
-        <p className="text-[11px] text-slate-400 flex items-center gap-2">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-          {headings.length} sections
-        </p>
-      </div>
     </div>
   );
 };
