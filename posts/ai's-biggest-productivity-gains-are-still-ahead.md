@@ -4,7 +4,7 @@ description: "AI is evolving from a productivity assistant into a digital cowork
 author: "Akash Kavindu"
 date: 2026-07-23
 tags: ["Artificial Intelligence", "Productivity", "Business Technology", "AI Agents", "Enterprise AI"]
-coverImage: "https://github.com/dzd-marketing/dzd-web/blob/main/public/authors/akash.png?raw=true"
+coverImage: "https://www.technewsworld.com/wp-content/uploads/sites/3/2026/07/ai-human-review-workflows.jpg"
 readingTime: "8 min read"
 ---
 
