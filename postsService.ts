@@ -57,7 +57,7 @@ export const authors: Author[] = [
     {
     slug: 'Zanta',
     name: 'Akash Kavindu',
-    role: 'Senior UI/UX Designer',
+    role: 'Backend Developer',
     bio: 'Backend Developer with a passion for scalable architecture, efficient APIs, and the evolution of AI. I build the hidden engine behind modern applications—ensuring speed, security, and seamless performance',
     avatar: 'https://www.dzd-marketing.site/authors/akash.png',
     socials: {
