@@ -54,6 +54,17 @@ export const authors: Author[] = [
       website: 'https://dzd-marketing.site',
     },
   },
+    {
+    slug: 'Zanta',
+    name: 'Akash Kavindu',
+    role: 'Senior UI/UX Designer',
+    bio: 'Backend Developer with a passion for scalable architecture, efficient APIs, and the evolution of AI. I build the hidden engine behind modern applications—ensuring speed, security, and seamless performance',
+    avatar: 'https://www.quizontal.online/assets/profile.jpeg',
+    socials: {
+      twitter: 'https://twitter.com/dzdmarketing',
+      website: 'https://dzd-marketing.site',
+    },
+  },
   {
     slug: 'design-guru',
     name: 'Design Guru',
