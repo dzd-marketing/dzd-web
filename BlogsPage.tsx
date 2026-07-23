@@ -504,7 +504,6 @@ const makeId = (text: string) =>
     .replace(/\s+/g, '-');
 
 const mdComponents: Record<string, React.ComponentType<any>> = {
-  // ✅ LARGER H1 - Introduction kiyana eka mehemai
   h1: ({ children, ...p }) => (
     <h1 
       id={makeId(String(children))} 
@@ -515,7 +514,6 @@ const mdComponents: Record<string, React.ComponentType<any>> = {
     </h1>
   ),
   
-  // ✅ LARGER H2 - Table of Contents, AI Is Becoming... kiyana ewa
   h2: ({ children, ...p }) => (
     <h2 
       id={makeId(String(children))} 
@@ -526,7 +524,6 @@ const mdComponents: Record<string, React.ComponentType<any>> = {
     </h2>
   ),
   
-  // ✅ LARGER H3 - Subheadings
   h3: ({ children, ...p }) => (
     <h3 
       id={makeId(String(children))} 
@@ -537,7 +534,6 @@ const mdComponents: Record<string, React.ComponentType<any>> = {
     </h3>
   ),
   
-  // ✅ H4 - Small subheadings
   h4: ({ children, ...p }) => (
     <h4 
       id={makeId(String(children))} 
@@ -557,7 +553,7 @@ const mdComponents: Record<string, React.ComponentType<any>> = {
   ),
   
   p: ({ children }) => (
-    <p className="text-justify leading-8 mb-5 text-slate-700 dark:text-slate-300 text-base md:text-lg">
+    <p className="text-justify leading-relaxed mb-6 text-slate-700 dark:text-slate-300 text-base md:text-lg">
       {children}
     </p>
   ),
