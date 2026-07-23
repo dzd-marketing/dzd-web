@@ -504,21 +504,50 @@ const makeId = (text: string) =>
     .replace(/\s+/g, '-');
 
 const mdComponents: Record<string, React.ComponentType<any>> = {
+  // ✅ LARGER H1 - Introduction kiyana eka mehemai
   h1: ({ children, ...p }) => (
-    <h1 id={makeId(String(children))} {...p}>
+    <h1 
+      id={makeId(String(children))} 
+      className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white mt-10 mb-6 scroll-mt-32"
+      {...p}
+    >
       {children}
     </h1>
   ),
+  
+  // ✅ LARGER H2 - Table of Contents, AI Is Becoming... kiyana ewa
   h2: ({ children, ...p }) => (
-    <h2 id={makeId(String(children))} {...p}>
+    <h2 
+      id={makeId(String(children))} 
+      className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white mt-12 mb-4 scroll-mt-32 border-b border-slate-100 dark:border-white/5 pb-3"
+      {...p}
+    >
       {children}
     </h2>
   ),
+  
+  // ✅ LARGER H3 - Subheadings
   h3: ({ children, ...p }) => (
-    <h3 id={makeId(String(children))} {...p}>
+    <h3 
+      id={makeId(String(children))} 
+      className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mt-8 mb-3 scroll-mt-32"
+      {...p}
+    >
       {children}
     </h3>
   ),
+  
+  // ✅ H4 - Small subheadings
+  h4: ({ children, ...p }) => (
+    <h4 
+      id={makeId(String(children))} 
+      className="text-xl md:text-2xl font-semibold text-slate-900 dark:text-white mt-6 mb-2 scroll-mt-32"
+      {...p}
+    >
+      {children}
+    </h4>
+  ),
+
   table: ({ children }) => (
     <div className="my-6 w-full overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10 shadow-sm">
       <table className="min-w-full divide-y divide-slate-200 dark:divide-white/10 text-sm">
@@ -526,11 +555,13 @@ const mdComponents: Record<string, React.ComponentType<any>> = {
       </table>
     </div>
   ),
+  
   p: ({ children }) => (
-    <p className="text-justify leading-8 mb-5 text-slate-700 dark:text-slate-300">
+    <p className="text-justify leading-8 mb-5 text-slate-700 dark:text-slate-300 text-base md:text-lg">
       {children}
     </p>
   ),
+  
   img: ({ src, alt }) => (
     <img
       src={src}
@@ -538,16 +569,18 @@ const mdComponents: Record<string, React.ComponentType<any>> = {
       className="rounded-xl shadow-sm border border-slate-100 dark:border-white/5 my-6 w-full object-cover"
     />
   ),
+  
   a: ({ href, children }) => (
     <a
       href={href}
       target={href?.startsWith('http') ? '_blank' : undefined}
       rel={href?.startsWith('http') ? 'noreferrer' : undefined}
-      className="text-blue-600 dark:text-blue-400 hover:underline"
+      className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
     >
       {children}
     </a>
   ),
+  
   code: ({ inline, className, children }: any) => {
     if (inline) {
       return (
@@ -562,10 +595,27 @@ const mdComponents: Record<string, React.ComponentType<any>> = {
       </pre>
     );
   },
+  
   blockquote: ({ children }) => (
-    <blockquote className="border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-900/10 pl-5 py-3 pr-4 rounded-r-xl my-5 text-slate-700 dark:text-slate-300 italic">
+    <blockquote className="border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-900/10 pl-5 py-3 pr-4 rounded-r-xl my-5 text-slate-700 dark:text-slate-300 italic text-base md:text-lg">
       {children}
     </blockquote>
+  ),
+  
+  ul: ({ children }) => (
+    <ul className="list-disc pl-6 space-y-2 text-slate-700 dark:text-slate-300 text-base md:text-lg">
+      {children}
+    </ul>
+  ),
+  
+  ol: ({ children }) => (
+    <ol className="list-decimal pl-6 space-y-2 text-slate-700 dark:text-slate-300 text-base md:text-lg">
+      {children}
+    </ol>
+  ),
+  
+  li: ({ children }) => (
+    <li className="leading-relaxed">{children}</li>
   ),
 };
 
