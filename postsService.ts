@@ -59,7 +59,7 @@ export const authors: Author[] = [
     name: 'Akash Kavindu',
     role: 'Senior UI/UX Designer',
     bio: 'Backend Developer with a passion for scalable architecture, efficient APIs, and the evolution of AI. I build the hidden engine behind modern applications—ensuring speed, security, and seamless performance',
-    avatar: 'https://raw.githubusercontent.com/dzd-marketing/dzd-web/refs/heads/main/public/authors/akash.png?token=GHSAT0AAAAAAEDSXM4KUHVTVWQMVLOV3NPY2TB7D2Q',
+    avatar: 'https://www.dzd-marketing.site/authors/akash.png',
     socials: {
       twitter: 'https://twitter.com/dzdmarketing',
       website: 'https://dzd-marketing.site',
