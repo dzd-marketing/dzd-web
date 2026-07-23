@@ -2,7 +2,7 @@
 title: "Empowering the Technologists of Tomorrow: JPMorganChase's Paths to the Future Program"
 description: "JPMorganChase partnered with Fundación Pescar to provide a six-month software development training program, bringing new learning opportunities to 300 young women in Buenos Aires."
 author: "Akash kavindu"
-date: 2023-08-02
+date: 2026-07-23
 tags: ["Volunteerism", "STEM Education", "Women in Tech", "Community Outreach", "JPMorganChase", "Technology Training"]
 coverImage: "https://www.jpmorganchase.com/content/dam/jpm/corporate/technology/news/header-publiccloud.jpg"
 readingTime: "5 min read"
