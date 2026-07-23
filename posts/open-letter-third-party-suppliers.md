@@ -1,7 +1,7 @@
 ---
 title: "An Open Letter to Third-Party Suppliers: The Hidden Risk in SaaS"
 description: "SaaS is quietly enabling cyber attackers and creating a substantial vulnerability that is weakening the global economic system. A call to action for software providers and security practitioners."
-author: "Patrick Opet, Chief Information Security Officer"
+author: "Akash kavindu"
 date: 2025-04-26
 tags: ["Cybersecurity", "SaaS", "Third-Party Risk", "Supply Chain Security", "Enterprise Security", "Cloud Security"]
 coverImage: "https://www.jpmorganchase.com/content/dam/jpm/corporate/technology/tech-trends/getting-smart-on-cybersecurity.png"
