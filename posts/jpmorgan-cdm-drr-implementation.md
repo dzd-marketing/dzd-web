@@ -1,7 +1,7 @@
 ---
 title: "JPMorganChase Implements Revolutionary Open Source Solution to Transform Regulatory Reporting"
 description: "JPMorganChase becomes the first major U.S. bank to implement FINOS Common Domain Model (CDM) and ISDA Digital Regulatory Reporting (DRR) as a primary reporting mechanism."
-author: "Nick Moger, Regulatory Reporting Product Director"
+author: "Akash kavindu"
 date: 2024-12-13
 tags: ["Open Source", "Regulatory Reporting", "Fintech", "CDM", "DRR", "Financial Services", "Innovation"]
 coverImage: "https://www.jpmorganchase.com/content/dam/jpm/corporate/technology/tech-trends/technology-to-empower-employees.jpg"
