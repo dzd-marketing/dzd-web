@@ -1,8 +1,8 @@
 ---
 title: "AI's Biggest Productivity Gains Are Still Ahead"
 description: "AI is evolving from a productivity assistant into a digital coworker capable of taking on substantial portions of knowledge work. Here's what that means for businesses of all sizes."
-author: "Mark N. Vena"
-date: 2026-07-06
+author: "Akash Kavindu"
+date: 2026-07-23
 tags: ["Artificial Intelligence", "Productivity", "Business Technology", "AI Agents", "Enterprise AI"]
 coverImage: "https://www.technewsworld.com/wp-content/uploads/sites/3/2026/07/ai-human-review-workflows.jpg"
 readingTime: "8 min read"
