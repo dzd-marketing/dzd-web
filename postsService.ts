@@ -59,9 +59,9 @@ export const authors: Author[] = [
     name: 'Akash Kavindu',
     role: 'Senior UI/UX Designer',
     bio: 'Backend Developer with a passion for scalable architecture, efficient APIs, and the evolution of AI. I build the hidden engine behind modern applications—ensuring speed, security, and seamless performance',
-    avatar: 'https://www.quizontal.online/assets/profile.jpeg',
+    avatar: 'https://raw.githubusercontent.com/dzd-marketing/dzd-web/refs/heads/main/public/authors/akash.png?token=GHSAT0AAAAAAEDSXM4KUHVTVWQMVLOV3NPY2TB7D2Q',
     socials: {
-      twitter: 'https://raw.githubusercontent.com/dzd-marketing/dzd-web/refs/heads/main/public/authors/akash.png?token=GHSAT0AAAAAAEDSXM4KUHVTVWQMVLOV3NPY2TB7D2Q',
+      twitter: 'https://twitter.com/dzdmarketing',
       website: 'https://dzd-marketing.site',
     },
   },
