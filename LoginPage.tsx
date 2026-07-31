@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, X, Check, Loader2, ShieldCheck, TrendingUp, Users, Zap } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, X, Check, Loader2, TrendingUp, Users, Clock, Instagram, Music2, Youtube } from 'lucide-react';
 import { api } from './src/services/api';
 import Turnstile from 'react-turnstile';
+
+// Swap for your real hosted logo path, e.g. '/assets/logo.png'
+const LOGO_URL = '/assets/dzd-logo.png';
 
 export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const [email, setEmail] = useState('');
@@ -14,6 +17,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState(null);
   const [captchaError, setCaptchaError] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
@@ -96,9 +100,8 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
 
   // Google sign-in is intentionally NOT gated behind the Turnstile check.
   // Google's own OAuth consent flow already carries its own bot/abuse
-  // protection, so forcing users to also clear Turnstile first just adds
-  // friction without adding real security — the button stays clickable
-  // the whole time, including while a Turnstile challenge is mid-verify.
+  // protection, so the button stays clickable the whole time, including
+  // while a Turnstile challenge is still mid-verify.
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     setError('');
@@ -166,7 +169,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
     <div className="fixed inset-0 z-[150] flex items-center justify-center p-0 sm:p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
       <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
 
-      <div className="relative w-full h-full sm:h-auto sm:max-w-4xl bg-white sm:rounded-[28px] overflow-y-auto sm:overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)]">
+      <div className="relative w-full h-full sm:h-auto sm:max-w-5xl bg-white sm:rounded-[28px] overflow-y-auto sm:overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)]">
 
         {success && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-[#0a1330]/70 backdrop-blur-xl">
@@ -189,18 +192,26 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
 
         <div className="flex flex-col lg:flex-row">
           {/* Form side */}
-          <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 lg:p-14">
+          <div className="w-full lg:w-[40%] flex items-center justify-center p-6 sm:p-10 lg:p-12">
             <div className="w-full max-w-sm mx-auto">
-              <div className="flex items-center gap-2 mb-8">
-                <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white">
-                  <Zap size={18} fill="white" />
-                </div>
-                <span className="text-lg font-bold text-slate-900 tracking-tight">
-                  DzD <span className="text-blue-600">Marketing</span>
-                </span>
+
+              {/* Logo — image with automatic text fallback if it fails to load, desktop only */}
+              <div className="hidden lg:flex items-center gap-2 mb-8">
+                {!logoFailed ? (
+                  <img
+                    src={LOGO_URL}
+                    alt="DzD Marketing"
+                    className="h-9 w-auto"
+                    onError={() => setLogoFailed(true)}
+                  />
+                ) : (
+                  <span className="text-lg font-bold text-slate-900 tracking-tight">
+                    DzD <span className="text-blue-600">Marketing</span>
+                  </span>
+                )}
               </div>
 
-              <h1 className="text-[28px] sm:text-[32px] font-bold text-slate-900 tracking-tight mb-1.5">
+              <h1 className="text-[26px] sm:text-[30px] font-bold text-slate-900 tracking-tight mb-1.5">
                 Welcome back
               </h1>
               <p className="text-sm text-slate-500 mb-7">
@@ -257,14 +268,20 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                   </button>
                 </div>
 
-                <div className={`flex items-center gap-2.5 h-[46px] px-3.5 rounded-xl border text-[13px] font-medium transition-all ${
-                  captchaToken ? 'border-blue-200 bg-blue-50 text-blue-700' : captchaError ? 'border-red-300 bg-red-50 text-red-600' : 'border-slate-200 text-slate-500'
-                }`}>
-                  <ShieldCheck size={17} className={captchaToken ? 'text-blue-600' : 'text-slate-400'} />
-                  {captchaToken ? "You're verified" : 'Verifying you\'re human...'}
-                  {/* Swap this block for the real <Turnstile ref={turnstileRef} sitekey={siteKey}
-                      onVerify={onCaptchaVerify} onExpire={onCaptchaExpire} onError={onCaptchaError} theme="light" />
-                      when wiring this back into the app. */}
+                {/* Cloudflare Turnstile mount point — this IS the actual widget.
+                    It renders whatever Cloudflare's script injects (checkbox, spinner,
+                    the "Success!" state, and the required Privacy/Terms footer).
+                    Nothing to fake here — as long as siteKey is set and the script
+                    loads, the real box shows up in this exact spot. */}
+                <div className={`rounded-xl overflow-hidden ${captchaError ? 'ring-2 ring-red-400' : ''}`}>
+                  <Turnstile
+                    ref={turnstileRef}
+                    sitekey={siteKey}
+                    onVerify={onCaptchaVerify}
+                    onExpire={onCaptchaExpire}
+                    onError={onCaptchaError}
+                    theme="light"
+                  />
                 </div>
 
                 <button
@@ -313,58 +330,96 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
             </div>
           </div>
 
-          {/* Brand side — desktop only */}
-          <div className="hidden lg:flex lg:w-1/2 relative bg-gradient-to-br from-[#2b52ff] to-[#1631a8] p-12 xl:p-14 overflow-hidden">
-            <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-white/10" />
-            <div className="absolute -bottom-32 -left-16 w-80 h-80 rounded-full bg-white/5" />
+          {/* Brand side — desktop only, wider with a fuller panel mockup */}
+          <div className="hidden lg:flex lg:w-[60%] relative bg-gradient-to-br from-[#2b52ff] to-[#15298f] p-12 xl:p-16 overflow-hidden">
+            <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-white/10" />
+            <div className="absolute -bottom-32 -left-16 w-96 h-96 rounded-full bg-white/5" />
 
             <div className="relative z-10 flex flex-col justify-center w-full">
-              <h2 className="text-[30px] xl:text-[34px] font-bold text-white leading-[1.2] mb-3 tracking-tight">
-                Grow your reach.<br />Run every campaign<br />from one panel.
+              <h2 className="text-[30px] xl:text-[36px] font-bold text-white leading-[1.2] mb-3 tracking-tight max-w-lg">
+                Grow your reach. Run every campaign from one panel.
               </h2>
-              <p className="text-blue-100/80 text-sm mb-10 max-w-sm">
+              <p className="text-blue-100/80 text-sm mb-9 max-w-md">
                 Log in to track orders, followers, and engagement across every service in real time.
               </p>
 
-              <div className="bg-white rounded-2xl p-5 shadow-xl w-full max-w-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[12px] font-semibold text-slate-400 uppercase tracking-wide">Panel overview</span>
-                  <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded-md">Live</span>
+              <div className="relative w-full max-w-xl">
+                <div className="bg-white rounded-2xl p-5 shadow-xl">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-[12px] font-semibold text-slate-400 uppercase tracking-wide">Panel overview</span>
+                    <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded-md">Live</span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="bg-slate-50 rounded-xl p-3.5">
+                      <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
+                        <TrendingUp size={13} />
+                        <span className="text-[11px] font-medium">Orders today</span>
+                      </div>
+                      <p className="text-lg font-bold text-slate-900">1,284</p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl p-3.5">
+                      <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
+                        <Users size={13} />
+                        <span className="text-[11px] font-medium">Followers sent</span>
+                      </div>
+                      <p className="text-lg font-bold text-slate-900">86.2K</p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl p-3.5">
+                      <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
+                        <Clock size={13} />
+                        <span className="text-[11px] font-medium">Avg delivery</span>
+                      </div>
+                      <p className="text-lg font-bold text-slate-900">00:04:12</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2.5">
+                      {[
+                        { name: 'Instagram followers', pct: 92 },
+                        { name: 'TikTok views', pct: 68 },
+                        { name: 'YouTube watch time', pct: 41 },
+                      ].map((row) => (
+                        <div key={row.name}>
+                          <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                            <span>{row.name}</span>
+                            <span className="font-semibold text-slate-700">{row.pct}%</span>
+                          </div>
+                          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-blue-600 rounded-full" style={{ width: `${row.pct}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="bg-slate-50 rounded-xl p-3.5 space-y-2.5">
+                      {[
+                        { icon: Instagram, name: 'Instagram', status: 'Completed', color: 'text-blue-600' },
+                        { icon: Music2, name: 'TikTok', status: 'In queue', color: 'text-amber-600' },
+                        { icon: Youtube, name: 'YouTube', status: 'Completed', color: 'text-blue-600' },
+                      ].map((row) => (
+                        <div key={row.name} className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <row.icon size={14} className="text-slate-400" />
+                            <span className="text-[12px] text-slate-700">{row.name}</span>
+                          </div>
+                          <span className={`text-[11px] font-semibold ${row.color}`}>{row.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div className="bg-slate-50 rounded-xl p-3.5">
-                    <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
-                      <TrendingUp size={13} />
-                      <span className="text-[11px] font-medium">Orders today</span>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">1,284</p>
+                {/* Floating overlay card, like the reference design */}
+                <div className="absolute -right-6 -bottom-8 bg-white rounded-2xl p-4 shadow-xl w-44">
+                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1">Total sales</p>
+                  <p className="text-xl font-bold text-slate-900 mb-2">$18,940</p>
+                  <div className="flex items-end gap-1 h-8">
+                    {[40, 65, 50, 80, 60, 90, 70].map((h, i) => (
+                      <div key={i} className="flex-1 bg-blue-600 rounded-sm" style={{ height: `${h}%`, opacity: 0.5 + i * 0.07 }} />
+                    ))}
                   </div>
-                  <div className="bg-slate-50 rounded-xl p-3.5">
-                    <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
-                      <Users size={13} />
-                      <span className="text-[11px] font-medium">Followers sent</span>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">86.2K</p>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  {[
-                    { name: 'Instagram followers', pct: 92 },
-                    { name: 'TikTok views', pct: 68 },
-                    { name: 'YouTube watch time', pct: 41 },
-                  ].map((row) => (
-                    <div key={row.name}>
-                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                        <span>{row.name}</span>
-                        <span className="font-semibold text-slate-700">{row.pct}%</span>
-                      </div>
-                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-600 rounded-full" style={{ width: `${row.pct}%` }} />
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </div>
             </div>
