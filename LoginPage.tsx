@@ -166,10 +166,10 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-0 sm:p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
       <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
 
-      <div className="relative w-full h-full sm:h-auto sm:max-w-5xl bg-white sm:rounded-[28px] overflow-y-auto sm:overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)]">
+      <div className="relative w-full max-w-[400px] lg:max-w-5xl max-h-[92vh] bg-white rounded-[28px] overflow-y-auto shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)]">
 
         {success && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-[#0a1330]/70 backdrop-blur-xl">
