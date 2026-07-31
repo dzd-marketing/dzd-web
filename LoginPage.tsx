@@ -5,7 +5,7 @@ import { api } from './src/services/api';
 import Turnstile from 'react-turnstile';
 
 // Swap for your real hosted logo path, e.g. '/assets/logo.png'
-const LOGO_URL = '/assets/dzd-logo.png';
+const LOGO_URL = 'dzd-logo.png';
 
 export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const [email, setEmail] = useState('');
