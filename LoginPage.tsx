@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, X, Check, Loader2, TrendingUp, Users, Clock, Instagram, Music2, Youtube } from 'lucide-react';
+import { Eye, EyeOff, X, Check, Loader2, TrendingUp, Users, Clock, Instagram, Music2, Youtube } from 'lucide-react';
 import { api } from './src/services/api';
 import Turnstile from 'react-turnstile';
 
-const LOGO_URL = '/assets/dzd-logo.png';
+const LOGO_URL = '/dzd-logo.png';
 
 export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const [email, setEmail] = useState('');
@@ -13,7 +13,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [appleLoading, setAppleLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState(null);
@@ -150,16 +149,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
     }
   };
 
-  const handleAppleLogin = async () => {
-    setAppleLoading(true);
-    setError('');
-    // Placeholder or Apple sign-in hook
-    setTimeout(() => {
-      setError('Apple sign-in is not configured yet.');
-      setAppleLoading(false);
-    }, 800);
-  };
-
   const handleRestoreClick = () => {
     onClose();
     navigate('/forgot');
@@ -178,14 +167,14 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-[#050a1a]/85 backdrop-blur-md overflow-hidden">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
       <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
       
-      {/* Modal container: fixed height/auto on mobile without scrollbars */}
-      <div className="relative w-full max-w-[420px] lg:max-w-5xl bg-white rounded-[24px] sm:rounded-[28px] overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)] flex flex-col max-h-[95vh]">
+      {/* Modal container: Keep desktop layout fully intact, mobile fit with zero unwanted vertical scrollbars */}
+      <div className="relative w-full max-w-[400px] lg:max-w-5xl max-h-[92vh] bg-white rounded-[28px] overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)] flex flex-col lg:block">
         {success && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-[#0a1330]/75 backdrop-blur-xl">
-            <div className="bg-white p-9 rounded-3xl max-w-sm w-full text-center shadow-2xl animate-in fade-in zoom-in duration-200">
+          <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-[#0a1330]/70 backdrop-blur-xl">
+            <div className="bg-white p-9 rounded-3xl max-w-sm w-full text-center shadow-2xl">
               <div className="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center text-white mx-auto mb-5 shadow-lg shadow-blue-600/30">
                 <Check size={28} strokeWidth={3} />
               </div>
@@ -197,43 +186,48 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
 
         <button
           onClick={onClose}
-          className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 z-30 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all active:scale-90"
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 z-20 w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all active:scale-90"
         >
           <X size={18} />
         </button>
 
-        <div className="flex flex-col lg:flex-row overflow-y-auto lg:overflow-visible">
+        <div className="flex flex-col lg:flex-row overflow-y-auto lg:overflow-visible h-full">
           {/* Form side */}
-          <div className="w-full lg:w-[42%] flex items-center justify-center p-4 sm:p-7 lg:p-10">
-            <div className="w-full max-w-[360px] mx-auto">
-              
-              {/* Logo / Header */}
-              <div className="flex items-center justify-between mb-4 sm:mb-6">
+          <div className="w-full lg:w-[40%] flex items-center justify-center p-6 sm:p-10 lg:p-12">
+            <div className="w-full max-w-sm mx-auto">
+              {/* Logo — image with automatic text fallback if it fails to load (Desktop & Mobile) */}
+              <div className="flex items-center gap-2 mb-6 lg:mb-8">
                 {!logoFailed ? (
                   <img
                     src={LOGO_URL}
                     alt="DzD Marketing"
-                    className="h-7 sm:h-8 w-auto"
+                    className="h-8 lg:h-9 w-auto"
                     onError={() => setLogoFailed(true)}
                   />
                 ) : (
-                  <span className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                  <span className="text-lg font-bold text-slate-900 tracking-tight">
                     DzD <span className="text-blue-600">Marketing</span>
                   </span>
                 )}
               </div>
 
+              <h1 className="text-[26px] sm:text-[30px] font-bold text-slate-900 tracking-tight mb-1.5">
+                Welcome back
+              </h1>
+              <p className="text-sm text-slate-500 mb-6 lg:mb-7">
+                Enter your email and password to access your panel.
+              </p>
+
               {error && (
-                <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[12px] sm:text-[13px] font-medium animate-in fade-in duration-150">
+                <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[13px] font-medium">
                   {error}
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-3.5">
-                {/* Email field */}
+              <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-[12px] sm:text-[13px] font-semibold text-[#151717] mb-1">Email</label>
-                  <div className="flex items-center gap-2.5 h-[44px] sm:h-[48px] px-3.5 rounded-xl border-[1.5px] border-[#ecedec] focus-within:border-[#2d79f3] bg-white transition-all">
+                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Email</label>
+                  <div className="flex items-center gap-2.5 h-[48px] lg:h-[50px] px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
                     <svg height={18} viewBox="0 0 32 32" width={18} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
                       <g id="Layer_3" data-name="Layer 3">
                         <path fill="currentColor" d="m30.853 13.87a15 15 0 0 0 -29.729 4.082 15.1 15.1 0 0 0 12.876 12.918 15.6 15.6 0 0 0 2.016.13 14.85 14.85 0 0 0 7.715-2.145 1 1 0 1 0 -1.031-1.711 13.007 13.007 0 1 1 5.458-6.529 2.149 2.149 0 0 1 -4.158-.759v-10.856a1 1 0 0 0 -2 0v1.726a8 8 0 1 0 .2 10.325 4.135 4.135 0 0 0 7.83.274 15.2 15.2 0 0 0 .823-7.455zm-14.853 8.13a6 6 0 1 1 6-6 6.006 6.006 0 0 1 -6 6z" />
@@ -244,16 +238,15 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                       type="email"
                       value={email}
                       onChange={e => setEmail(e.target.value)}
-                      className="w-full h-full bg-transparent outline-none text-[13px] sm:text-[14px] text-slate-900 placeholder:text-slate-400"
+                      className="w-full h-full bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
                       placeholder="Enter your Email"
                     />
                   </div>
                 </div>
 
-                {/* Password field */}
                 <div>
-                  <label className="block text-[12px] sm:text-[13px] font-semibold text-[#151717] mb-1">Password</label>
-                  <div className="flex items-center gap-2.5 h-[44px] sm:h-[48px] px-3.5 rounded-xl border-[1.5px] border-[#ecedec] focus-within:border-[#2d79f3] bg-white transition-all">
+                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Password</label>
+                  <div className="flex items-center gap-2.5 h-[48px] lg:h-[50px] px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
                     <svg height={18} viewBox="-64 0 512 512" width={18} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
                       <path fill="currentColor" d="m336 512h-288c-26.453125 0-48-21.523438-48-48v-224c0-26.476562 21.546875-48 48-48h288c26.453125 0 48 21.523438 48 48v224c0 26.476562-21.546875 48-48 48zm-288-288c-8.8125 0-16 7.167969-16 16v224c0 8.832031 7.1875 16 16 16h288c8.8125 0 16-7.167969 16-16v-224c0-8.832031-7.1875-16-16-16zm0 0" />
                       <path fill="currentColor" d="m304 224c-8.832031 0-16-7.167969-16-16v-80c0-52.929688-43.070312-96-96-96s-96 43.070312-96 96v80c0 8.832031-7.167969 16-16 16s-16-7.167969-16-16v-80c0-70.59375 57.40625-128 128-128s128 57.40625 128 128v80c0 8.832031-7.167969 16-16 16zm0 0" />
@@ -263,34 +256,33 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      className="w-full h-full bg-transparent outline-none text-[13px] sm:text-[14px] text-slate-900 placeholder:text-slate-400"
+                      className="w-full h-full bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
                       placeholder="Enter your Password"
                     />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="text-slate-400 hover:text-slate-600 shrink-0 p-1">
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="text-slate-400 hover:text-slate-600 shrink-0">
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                 </div>
 
-                {/* Remember me & Forgot password */}
-                <div className="flex items-center justify-between pt-0.5">
-                  <label className="flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer select-none">
+                <div className="flex items-center justify-between pt-1">
+                  <label className="flex items-center gap-2 text-[13px] text-slate-600 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={rememberMe}
                       onChange={e => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                     />
                     Remember me
                   </label>
-                  <button type="button" onClick={handleRestoreClick} className="text-[13px] font-medium text-[#2d79f3] hover:underline">
+                  <button type="button" onClick={handleRestoreClick} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">
                     Forgot password?
                   </button>
                 </div>
 
-                {/* Cloudflare Turnstile mount point (Perfected & Scaled for Mobile/Desktop) */}
-                <div className={`w-full flex justify-center py-1 overflow-hidden rounded-xl bg-slate-50 border border-slate-200/80 transition-all ${captchaError ? 'ring-2 ring-red-400 border-red-300' : ''}`}>
-                  <div className="transform scale-[0.88] sm:scale-100 origin-center">
+                {/* Cloudflare Turnstile mount point (Perfected & Responsive) */}
+                <div className={`w-full flex justify-center rounded-xl overflow-hidden bg-slate-50/80 p-2 border border-slate-200/80 ${captchaError ? 'ring-2 ring-red-400 border-red-300' : ''}`}>
+                  <div className="transform scale-[0.85] sm:scale-100 origin-center">
                     <Turnstile
                       ref={turnstileRef}
                       sitekey={siteKey}
@@ -302,86 +294,56 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                   </div>
                 </div>
 
-                {/* Sign In Button */}
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-[46px] sm:h-[48px] bg-[#151717] hover:bg-[#252727] text-white font-medium rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed shadow-md"
+                  className="w-full h-[48px] lg:h-[50px] bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed shadow-lg shadow-blue-600/25 mt-2"
                 >
                   {loading ? <Loader2 className="animate-spin" size={18} /> : 'Sign In'}
                 </button>
               </form>
 
-              {/* Sign up link */}
-              <p className="text-center text-[13px] text-black my-3.5">
-                Don't have an account?{' '}
-                <span onClick={onSwitchToSignup} className="font-medium text-[#2d79f3] cursor-pointer hover:underline">
-                  Sign Up
-                </span>
-              </p>
-
-              {/* Or With divider */}
-              <div className="relative my-3">
+              <div className="relative my-5">
                 <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
-                <div className="relative flex justify-center text-[13px] font-normal">
-                  <span className="bg-white px-3 text-black">Or With</span>
+                <div className="relative flex justify-center text-[11px] font-semibold uppercase tracking-wider">
+                  <span className="bg-white px-3 text-slate-400">or</span>
                 </div>
               </div>
 
-              {/* Social Login Buttons */}
-              <div className="grid grid-cols-2 gap-2.5 mt-3">
-                <button
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  disabled={googleLoading}
-                  className="h-[44px] sm:h-[46px] border border-[#ededef] rounded-xl flex items-center justify-center gap-2 font-medium text-slate-700 hover:border-[#2d79f3] bg-white transition-all text-[13px] disabled:opacity-70 cursor-pointer shadow-sm"
-                >
-                  {googleLoading ? (
-                    <Loader2 className="animate-spin" size={16} />
-                  ) : (
-                    <>
-                      <svg version="1.1" width={18} id="Layer_1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-                        <path style={{fill: '#FBBB00'}} d="M113.47,309.408L95.648,375.94l-65.139,1.378C11.042,341.211,0,299.9,0,256 c0-42.451,10.324-82.483,28.624-117.732h0.014l57.992,10.632l25.404,57.644c-5.317,15.501-8.215,32.141-8.215,49.456 C103.821,274.792,107.225,292.797,113.47,309.408z" />
-                        <path style={{fill: '#518EF8'}} d="M507.527,208.176C510.467,223.662,512,239.655,512,256c0,18.328-1.927,36.206-5.598,53.451 c-12.462,58.683-45.025,109.925-90.134,146.187l-0.014-0.014l-73.044-3.727l-10.338-64.535 c29.932-17.554,53.324-45.025,65.646-77.911h-136.89V208.176h138.887L507.527,208.176L507.527,208.176z" />
-                        <path style={{fill: '#28B446'}} d="M416.253,455.624l0.014,0.014C372.396,490.901,316.666,512,256,512 c-97.491,0-182.252-54.491-225.491-134.681l82.961-67.91c21.619,57.698,77.278,98.771,142.53,98.771 c28.047,0,54.323-7.582,76.87-20.818L416.253,455.624z" />
-                        <path style={{fill: '#F14336'}} d="M419.404,58.936l-82.933,67.896c-23.335-14.586-50.919-23.012-80.471-23.012 c-66.729,0-123.429,42.957-143.965,102.724l-83.397-68.276h-0.014C71.23,56.123,157.06,0,256,0 C318.115,0,375.068,22.126,419.404,58.936z" />
-                      </svg>
-                      Google
-                    </>
-                  )}
-                </button>
+              {/* Google Sign In (Single button, full width, blue brand accent) */}
+              <button
+                onClick={handleGoogleLogin}
+                disabled={googleLoading}
+                className="w-full h-[48px] lg:h-[50px] border border-slate-200 rounded-xl flex items-center justify-center gap-3 font-semibold text-slate-700 hover:bg-slate-50 transition-all disabled:opacity-70 disabled:cursor-not-allowed shadow-sm"
+              >
+                {googleLoading ? (
+                  <Loader2 className="animate-spin" size={18} />
+                ) : (
+                  <>
+                    <svg width={18} height={18} viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81.63z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    </svg>
+                    Sign in with Google
+                  </>
+                )}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={handleAppleLogin}
-                  disabled={appleLoading}
-                  className="h-[44px] sm:h-[46px] border border-[#ededef] rounded-xl flex items-center justify-center gap-2 font-medium text-slate-700 hover:border-[#2d79f3] bg-white transition-all text-[13px] disabled:opacity-70 cursor-pointer shadow-sm"
-                >
-                  {appleLoading ? (
-                    <Loader2 className="animate-spin" size={16} />
-                  ) : (
-                    <>
-                      <svg version="1.1" height={18} width={18} id="Capa_1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22.773 22.773">
-                        <g>
-                          <g>
-                            <path fill="currentColor" d="M15.769,0c0.053,0,0.106,0,0.162,0c0.13,1.606-0.483,2.806-1.228,3.675c-0.731,0.863-1.732,1.7-3.351,1.573 c-0.108-1.583,0.506-2.694,1.25-3.561C13.292,0.879,14.557,0.16,15.769,0z" />
-                            <path fill="currentColor" d="M20.67,16.716c0,0.016,0,0.03,0,0.045c-0.455,1.378-1.104,2.559-1.896,3.655c-0.723,0.995-1.609,2.334-3.191,2.334 c-1.367,0-2.275-0.879-3.676-0.903c-1.482-0.024-2.297,0.735-3.652,0.926c-0.155,0-0.31,0-0.462,0 c-0.995-0.144-1.798-0.932-2.383-1.642c-1.725-2.098-3.058-4.808-3.306-8.276c0-0.34,0-0.679,0-1.019 c0.105-2.482,1.311-4.5,2.914-5.478c0.846-0.52,2.009-0.963,3.304-0.765c0.555,0.086,1.122,0.276,1.619,0.464 c0.471,0.181,1.06,0.502,1.618,0.485c0.378-0.011,0.754-0.208,1.135-0.347c1.116-0.403,2.21-0.865,3.652-0.648 c1.733,0.262,2.963,1.032,3.723,2.22c-1.466,0.933-2.625,2.339-2.427,4.74C17.818,14.688,19.086,15.964,20.67,16.716z" />
-                          </g>
-                        </g>
-                      </svg>
-                      Apple
-                    </>
-                  )}
+              <p className="mt-6 text-center text-[13px] text-slate-500">
+                Don't have an account?{' '}
+                <button onClick={onSwitchToSignup} className="font-semibold text-blue-600 hover:text-blue-700">
+                  Sign up
                 </button>
-              </div>
-
+              </p>
             </div>
           </div>
 
-          {/* Brand side — desktop only */}
-          <div className="hidden lg:flex lg:w-[58%] relative bg-gradient-to-br from-[#2b52ff] to-[#15298f] p-12 xl:p-16 overflow-hidden">
-            <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-white/10 pointer-events-none" />
-            <div className="absolute -bottom-32 -left-16 w-96 h-96 rounded-full bg-white/5 pointer-events-none" />
+          {/* Brand side — desktop only (Left completely untouched as requested) */}
+          <div className="hidden lg:flex lg:w-[60%] relative bg-gradient-to-br from-[#2b52ff] to-[#15298f] p-12 xl:p-16 overflow-hidden">
+            <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-white/10" />
+            <div className="absolute -bottom-32 -left-16 w-96 h-96 rounded-full bg-white/5" />
             <div className="relative z-10 flex flex-col justify-center w-full">
               <h2 className="text-[30px] xl:text-[36px] font-bold text-white leading-[1.2] mb-3 tracking-tight max-w-lg">
                 Grow your reach. Run every campaign from one panel.
@@ -457,7 +419,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                   </div>
                 </div>
 
-                {/* Floating overlay card */}
+                {/* Floating overlay card, like the reference design */}
                 <div className="absolute -right-6 -bottom-8 bg-white rounded-2xl p-4 shadow-xl w-44">
                   <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1">Total sales</p>
                   <p className="text-xl font-bold text-slate-900 mb-2">$18,940</p>
