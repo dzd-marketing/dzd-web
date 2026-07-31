@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, User, Eye, EyeOff, X, Check, Loader2, Zap, Shield } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, X, Check, Loader2, Zap, Shield, Mail, Github } from 'lucide-react';
 import { api } from './src/services/api';
 import Turnstile from 'react-turnstile';
 
@@ -17,6 +17,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaError, setCaptchaError] = useState(false);
+  const [isCaptchaVerified, setIsCaptchaVerified] = useState(false);
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
 
@@ -26,7 +27,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
 
   // Load Google OAuth library
   useEffect(() => {
-    // Load Google Identity Services SDK
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
@@ -91,6 +91,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
       if (!isValidCaptcha) {
         setError('Security check failed. Please try again.');
         setCaptchaToken(null);
+        setIsCaptchaVerified(false);
         setLoading(false);
         return;
       }
@@ -112,8 +113,9 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
   };
 
   const handleGoogleLogin = async () => {
+    // ✅ Captcha token එක නැතිනම් error එකක් දෙන්න
     if (!captchaToken) {
-      setError('Please complete the security check');
+      setError('Please complete the security check first');
       setCaptchaError(true);
       return;
     }
@@ -122,23 +124,23 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
     setError('');
     
     try {
+      // ✅ Captcha verify කරනවා (අවශ්‍ය නම්)
       const isValidCaptcha = await verifyCaptcha(captchaToken);
       
       if (!isValidCaptcha) {
         setError('Security check failed. Please try again.');
         setCaptchaToken(null);
+        setIsCaptchaVerified(false);
         setLoading(false);
         return;
       }
 
-      // Check if Google library is loaded
       if (typeof google === 'undefined' || !google.accounts) {
         setError('Google sign-in is loading. Please try again in a moment.');
         setLoading(false);
         return;
       }
 
-      // Initialize Google OAuth
       const client = google.accounts.oauth2.initCodeClient({
         client_id: googleClientId,
         scope: 'email profile openid',
@@ -146,7 +148,6 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
         callback: async (response) => {
           if (response.code) {
             try {
-              // Send the code to your backend for processing
               const result = await api.googleAuth({
                 code: response.code,
                 redirect_uri: 'postmessage'
@@ -180,6 +181,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
       setError(err.message || 'Google sign-in failed');
       setLoading(false);
       setCaptchaToken(null);
+      setIsCaptchaVerified(false);
     }
   };
 
@@ -192,15 +194,19 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
     setCaptchaToken(token);
     setCaptchaError(false);
     setError('');
+    setIsCaptchaVerified(true);
+    // ✅ Captcha verify වුනාම Google button එක enable වෙනවා
   };
 
   const onCaptchaExpire = () => {
     setCaptchaToken(null);
+    setIsCaptchaVerified(false);
   };
 
   const onCaptchaError = () => {
     setCaptchaError(true);
     setError('Security check failed. Please try again.');
+    setIsCaptchaVerified(false);
   };
 
   return (
@@ -208,8 +214,14 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
       {/* Background Overlay Click to Close */}
       <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
       
-      <div className="relative w-full h-full sm:h-auto sm:max-w-5xl bg-[#020617] sm:rounded-[2.5rem] overflow-y-auto sm:overflow-hidden shadow-[0_48px_100px_-12px_rgba(0,0,0,1)] animate-scale-in border border-white/10">
+      <div className="relative w-full h-full sm:h-auto sm:max-w-5xl bg-[#212222] sm:rounded-[2.5rem] overflow-y-auto sm:overflow-hidden shadow-[0_48px_100px_-12px_rgba(0,0,0,1)] animate-scale-in border border-white/10 dark:border-white/10">
         
+        {/* Glow Effect Background */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-600/20 rounded-full blur-3xl animate-pulse"></div>
+          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-600/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+        </div>
+
         {/* Premium Success Overlay */}
         {success && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-2xl animate-fade-in">
@@ -239,12 +251,12 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
           <X size={20} />
         </button>
 
-        <div className="flex flex-col lg:flex-row h-full sm:h-auto">
+        <div className="flex flex-col lg:flex-row h-full sm:h-auto relative z-10">
           {/* Brand Side - Desktop Only */}
-          <div className="hidden lg:flex lg:w-5/12 bg-gradient-to-br from-[#020617] via-[#050b1a] to-[#0a1121] border-r border-white/5 flex-col p-12 xl:p-16 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-full opacity-20 mesh-bg">
-              <div className="blob top-0 left-0 bg-blue-600"></div>
-              <div className="blob bottom-0 right-0 bg-indigo-900"></div>
+          <div className="hidden lg:flex lg:w-5/12 bg-gradient-to-br from-[#1a1a1a] via-[#212222] to-[#2a2a2a] border-r border-white/5 flex-col p-12 xl:p-16 relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-full opacity-20">
+              <div className="absolute top-0 left-0 w-64 h-64 bg-blue-600/30 rounded-full blur-3xl animate-pulse"></div>
+              <div className="absolute bottom-0 right-0 w-64 h-64 bg-indigo-600/30 rounded-full blur-3xl animate-pulse delay-1000"></div>
             </div>
             <div className="relative z-10 flex flex-col h-full justify-center">
               <div className="flex items-center gap-2 mb-12 xl:mb-14">
@@ -283,7 +295,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
           </div>
 
           {/* Form Side - Full width on mobile, centered */}
-          <div className="w-full lg:w-7/12 bg-[#050b1a] flex items-center justify-center p-5 sm:p-8 lg:p-12 xl:p-16 min-h-screen sm:min-h-0">
+          <div className="w-full lg:w-7/12 bg-[#212222] flex items-center justify-center p-5 sm:p-8 lg:p-12 xl:p-16 min-h-screen sm:min-h-0">
             <div className="w-full max-w-md mx-auto">
               {/* Mobile Header - Centered */}
               <div className="lg:hidden flex flex-col items-center justify-center mb-8">
@@ -301,8 +313,8 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
                 <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white mb-2 tracking-tighter">
                   Welcome Back
                 </h2>
-                <p className="text-slate-500 font-bold uppercase tracking-[0.2em] text-[10px] sm:text-[11px]">
-                  Login with valid credentials
+                <p className="text-slate-400 font-bold uppercase tracking-[0.2em] text-[10px] sm:text-[11px]">
+                  Continue to dashboard with your valid credentials...
                 </p>
               </div>
 
@@ -315,18 +327,18 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
               <form onSubmit={handleSubmit} className="space-y-5 lg:space-y-6">
                 {/* Email Field */}
                 <div>
-                  <label className="block text-[9px] lg:text-[10px] font-black uppercase tracking-widest text-slate-600 mb-1.5 lg:mb-2 ml-1">
+                  <label className="block text-[9px] lg:text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 lg:mb-2 ml-1">
                     Email
                   </label>
                   <div className="relative">
-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 w-[18px] h-[18px] lg:w-5 lg:h-5" />
+                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 w-[18px] h-[18px] lg:w-5 lg:h-5" />
                     <input
                       required
                       type="email"
                       value={email}
                       onChange={e => setEmail(e.target.value)}
-                      className="w-full h-12 lg:h-14 bg-[#0a1121] border border-white/5 rounded-xl pl-12 pr-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-sm placeholder:text-slate-700"
-                      placeholder="mail@example.com"
+                      className="w-full h-12 lg:h-14 bg-[#2a2a2a] border border-white/5 rounded-xl pl-12 pr-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-sm placeholder:text-slate-600"
+                      placeholder="Enter your Email"
                     />
                   </div>
                 </div>
@@ -334,7 +346,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
                 {/* Password Field */}
                 <div>
                   <div className="flex justify-between items-center px-1 mb-1.5 lg:mb-2">
-                    <label className="text-[9px] lg:text-[10px] font-black uppercase tracking-widest text-slate-600">
+                    <label className="text-[9px] lg:text-[10px] font-black uppercase tracking-widest text-slate-400">
                       Password
                     </label>
                     <button
@@ -346,26 +358,34 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
                     </button>
                   </div>
                   <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 w-[18px] h-[18px] lg:w-5 lg:h-5" />
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 w-[18px] h-[18px] lg:w-5 lg:h-5" />
                     <input
                       required
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      className="w-full h-12 lg:h-14 bg-[#0a1121] border border-white/5 rounded-xl pl-12 pr-12 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-sm placeholder:text-slate-700"
-                      placeholder="••••••••"
+                      className="w-full h-12 lg:h-14 bg-[#2a2a2a] border border-white/5 rounded-xl pl-12 pr-12 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-sm placeholder:text-slate-600"
+                      placeholder="Enter your Password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 hover:text-white transition-colors"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
                     >
                       {showPassword ? <EyeOff size={18} className="lg:w-5 lg:h-5" /> : <Eye size={18} className="lg:w-5 lg:h-5" />}
                     </button>
                   </div>
                 </div>
 
-                {/* Cloudflare Turnstile CAPTCHA */}
+                {/* Remember Me & Forgot Password */}
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-xs text-slate-400">
+                    <input type="checkbox" className="w-4 h-4 rounded border-white/10 bg-[#2a2a2a] text-blue-600 focus:ring-blue-500 focus:ring-offset-0" />
+                    Remember me
+                  </label>
+                </div>
+
+                {/* Cloudflare Turnstile CAPTCHA - Auto verify */}
                 <div className={`flex justify-center my-4 ${captchaError ? 'ring-2 ring-red-500 rounded-lg animate-[shake_0.5s_ease-in-out]' : ''}`}>
                   <Turnstile
                     ref={turnstileRef}
@@ -388,7 +408,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
                   ) : (
                     <>
                       <Shield size={16} className="lg:w-5 lg:h-5" />
-                      Login
+                      Sign In
                     </>
                   )}
                 </button>
@@ -399,31 +419,44 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: {
                   <div className="w-full border-t border-white/5"></div>
                 </div>
                 <div className="relative flex justify-center text-[9px] lg:text-[10px] uppercase font-black">
-                  <span className="bg-[#050b1a] px-4 lg:px-5 text-slate-600 tracking-[0.2em]">OR</span>
+                  <span className="bg-[#212222] px-4 lg:px-5 text-slate-600 tracking-[0.2em]">Or With</span>
                 </div>
               </div>
 
-              <button
-                onClick={handleGoogleLogin}
-                disabled={loading}
-                className="w-full bg-[#0a1121] border border-white/5 h-12 lg:h-14 rounded-xl flex items-center justify-center gap-3 lg:gap-4 font-bold text-white hover:bg-[#0f172a] transition-all text-[11px] lg:text-xs uppercase tracking-wider disabled:opacity-70 disabled:cursor-not-allowed"
-              >
-                <svg className="w-4 h-4 lg:w-5 lg:h-5" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81.63z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                </svg>
-                Sign in with Google
-              </button>
+              {/* Social Login Buttons */}
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={handleGoogleLogin}
+                  disabled={loading || !isCaptchaVerified}
+                  className={`w-full bg-[#2a2a2a] border border-white/5 h-12 lg:h-14 rounded-xl flex items-center justify-center gap-3 font-bold text-white hover:bg-[#333333] transition-all text-xs uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed ${
+                    !isCaptchaVerified ? 'opacity-50 cursor-not-allowed' : ''
+                  }`}
+                >
+                  <svg className="w-4 h-4 lg:w-5 lg:h-5" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81.63z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                  </svg>
+                  Google
+                </button>
+                <button
+                  onClick={() => {}}
+                  disabled={true}
+                  className="w-full bg-[#2a2a2a] border border-white/5 h-12 lg:h-14 rounded-xl flex items-center justify-center gap-3 font-bold text-white hover:bg-[#333333] transition-all text-xs uppercase tracking-wider opacity-50 cursor-not-allowed"
+                >
+                  <Github size={18} />
+                  GitHub
+                </button>
+              </div>
               
-              <p className="mt-8 lg:mt-10 text-center text-slate-600 font-bold text-[10px] lg:text-[11px] uppercase tracking-widest pb-4 lg:pb-0">
+              <p className="mt-8 lg:mt-10 text-center text-slate-500 font-bold text-[10px] lg:text-[11px] uppercase tracking-widest pb-4 lg:pb-0">
                 Don't have an account?{' '}
                 <button
                   onClick={onSwitchToSignup}
                   className="text-blue-500 font-black hover:text-blue-400 hover:underline underline-offset-4 transition-colors"
                 >
-                  CREATE AN ACCOUNT
+                  Sign Up
                 </button>
               </p>
             </div>
