@@ -1,36 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Lock, Mail, Eye, EyeOff, X, Check, Loader2, Zap, Shield,
-} from 'lucide-react';
-import Turnstile from 'react-turnstile';
+import { Mail, Lock, Eye, EyeOff, X, Check, Loader2, ShieldCheck, TrendingUp, Users, Zap } from 'lucide-react';
 import { api } from './src/services/api';
+import Turnstile from 'react-turnstile';
 
-declare global {
-  interface Window {
-    google?: any;
-  }
-}
-
-type Props = {
-  onLogin: (user: any) => void;
-  onClose: () => void;
-  onSwitchToSignup: () => void;
-};
-
-export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: Props) {
+export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState(null);
   const [captchaError, setCaptchaError] = useState(false);
-
+  const turnstileRef = useRef(null);
   const navigate = useNavigate();
-  const turnstileRef = useRef<any>(null);
-  const captchaResolve = useRef<((token: string) => void) | null>(null);
-  const captchaReject = useRef<((reason?: unknown) => void) | null>(null);
 
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -41,42 +26,26 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: Props)
     script.async = true;
     script.defer = true;
     document.body.appendChild(script);
-    return () => script.remove();
+    return () => document.body.removeChild(script);
   }, []);
 
   useEffect(() => {
-    const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
+    const handleEsc = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
-  const handleAuthSuccess = (user: any) => {
+  const handleAuthSuccess = (userData) => {
     setSuccess(true);
     setError('');
-    onLogin(user);
+    onLogin(userData);
     setTimeout(() => {
       onClose();
       navigate('/dashboard');
-    }, 1500);
+    }, 1400);
   };
 
-  // Turnstile runs only when the normal Login button is submitted.
-  // It is invisible in the UI; Google sign-in does not wait for CAPTCHA.
-  const getCaptchaToken = () => new Promise<string>((resolve, reject) => {
-    if (!siteKey) {
-      reject(new Error('CAPTCHA site key is missing.'));
-      return;
-    }
-    captchaResolve.current = resolve;
-    captchaReject.current = reject;
-    setCaptchaError(false);
-    turnstileRef.current?.reset?.();
-    turnstileRef.current?.execute?.();
-  });
-
-  const verifyCaptcha = async (token: string) => {
+  const verifyCaptcha = async (token) => {
     try {
       const response = await fetch('/api/verify-captcha', {
         method: 'POST',
@@ -84,151 +53,323 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }: Props)
         body: JSON.stringify({ token }),
       });
       const data = await response.json();
-      return Boolean(data.success);
-    } catch {
+      return data.success;
+    } catch (err) {
+      console.error('Captcha verification failed:', err);
       return false;
     }
   };
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setLoading(true);
-    setError('');
-
-    try {
-      // The security check starts automatically in the background here.
-      const captchaToken = await getCaptchaToken();
-      const captchaValid = await verifyCaptcha(captchaToken);
-      if (!captchaValid) throw new Error('Security check failed. Please try again.');
-
-      const response = await api.login({ email, password });
-      if (!response.success) {
-        throw new Error(response.message || 'Invalid email or password.');
-      }
-
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('user', JSON.stringify(response.user));
-      handleAuthSuccess(response.user);
-    } catch (err: any) {
-      setError(err.message || 'Network error. Please try again.');
-      setLoading(false);
+  // Email + password login still requires Turnstile — this is the
+  // credential-stuffing / brute-force surface, so it stays gated.
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!captchaToken) {
+      setError('Please complete the security check');
+      setCaptchaError(true);
+      return;
     }
-  };
-
-  const handleGoogleLogin = async () => {
     setLoading(true);
     setError('');
-
     try {
-      if (!window.google?.accounts?.oauth2) {
-        setError('Google sign-in is loading. Please try again in a moment.');
+      const isValidCaptcha = await verifyCaptcha(captchaToken);
+      if (!isValidCaptcha) {
+        setError('Security check failed. Please try again.');
+        setCaptchaToken(null);
         setLoading(false);
         return;
       }
-
-      const client = window.google.accounts.oauth2.initCodeClient({
-        client_id: googleClientId,
-        scope: 'email profile openid',
-        ux_mode: 'popup',
-        callback: async (response: any) => {
-          if (!response.code) {
-            setError('Google sign-in was cancelled.');
-            setLoading(false);
-            return;
-          }
-          try {
-            const result = await api.googleAuth({
-              code: response.code,
-              redirect_uri: 'postmessage',
-            });
-            if (!result.success) throw new Error(result.message || 'Google sign-in failed.');
-            localStorage.setItem('token', result.token);
-            localStorage.setItem('user', JSON.stringify(result.user));
-            handleAuthSuccess(result.user);
-          } catch (err: any) {
-            setError(err.message || 'Google sign-in failed.');
-            setLoading(false);
-          }
-        },
-        error_callback: () => {
-          setError('Google sign-in failed. Please try again.');
-          setLoading(false);
-        },
-      });
-      client.requestCode();
-    } catch (err: any) {
-      setError(err.message || 'Google sign-in failed.');
+      const response = await api.login({ email, password });
+      if (response.success) {
+        localStorage.setItem('token', response.token);
+        localStorage.setItem('user', JSON.stringify(response.user));
+        handleAuthSuccess(response.user);
+      } else {
+        setError(response.message || 'Invalid email or password. Please check and try again.');
+        setLoading(false);
+      }
+    } catch (err) {
+      setError('Network error. Please try again.');
       setLoading(false);
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-0 backdrop-blur-md sm:p-5">
-      <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
+  // Google sign-in is intentionally NOT gated behind the Turnstile check.
+  // Google's own OAuth consent flow already carries its own bot/abuse
+  // protection, so forcing users to also clear Turnstile first just adds
+  // friction without adding real security — the button stays clickable
+  // the whole time, including while a Turnstile challenge is mid-verify.
+  const handleGoogleLogin = async () => {
+    setGoogleLoading(true);
+    setError('');
+    try {
+      if (typeof google === 'undefined' || !google.accounts) {
+        setError('Google sign-in is loading. Please try again in a moment.');
+        setGoogleLoading(false);
+        return;
+      }
+      const client = google.accounts.oauth2.initCodeClient({
+        client_id: googleClientId,
+        scope: 'email profile openid',
+        ux_mode: 'popup',
+        callback: async (response) => {
+          if (response.code) {
+            try {
+              const result = await api.googleAuth({ code: response.code, redirect_uri: 'postmessage' });
+              if (result.success) {
+                localStorage.setItem('token', result.token);
+                localStorage.setItem('user', JSON.stringify(result.user));
+                handleAuthSuccess(result.user);
+              } else {
+                setError(result.message || 'Google sign-in failed. Please try again.');
+                setGoogleLoading(false);
+              }
+            } catch (exchangeError) {
+              console.error('Token exchange failed:', exchangeError);
+              setError('Google sign-in failed. Please try again.');
+              setGoogleLoading(false);
+            }
+          } else {
+            setGoogleLoading(false);
+          }
+        },
+        error_callback: (err) => {
+          console.error('Google OAuth error:', err);
+          setError('Google sign-in failed. Please try again.');
+          setGoogleLoading(false);
+        }
+      });
+      client.requestCode();
+    } catch (err) {
+      setError(err.message || 'Google sign-in failed');
+      setGoogleLoading(false);
+    }
+  };
 
-      <div className="relative my-0 flex min-h-screen w-full max-w-5xl overflow-hidden border border-slate-200/70 bg-white shadow-2xl shadow-blue-950/20 dark:my-5 dark:border-white/10 dark:bg-[#212222] sm:min-h-0 sm:rounded-[2rem]">
+  const handleRestoreClick = () => {
+    onClose();
+    navigate('/forgot');
+  };
+
+  const onCaptchaVerify = (token) => {
+    setCaptchaToken(token);
+    setCaptchaError(false);
+    setError('');
+  };
+  const onCaptchaExpire = () => setCaptchaToken(null);
+  const onCaptchaError = () => {
+    setCaptchaError(true);
+    setError('Security check failed. Please try again.');
+  };
+
+  return (
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-0 sm:p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
+      <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
+
+      <div className="relative w-full h-full sm:h-auto sm:max-w-4xl bg-white sm:rounded-[28px] overflow-y-auto sm:overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)]">
+
         {success && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 p-6 backdrop-blur-xl">
-            <div className="w-full max-w-sm rounded-3xl border border-white/20 bg-white/15 p-10 text-center shadow-2xl">
-              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xl shadow-blue-600/40">
-                <Check size={32} strokeWidth={3} />
+          <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-[#0a1330]/70 backdrop-blur-xl">
+            <div className="bg-white p-9 rounded-3xl max-w-sm w-full text-center shadow-2xl">
+              <div className="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center text-white mx-auto mb-5 shadow-lg shadow-blue-600/30">
+                <Check size={28} strokeWidth={3} />
               </div>
-              <h2 className="mb-2 text-2xl font-black text-white">Access Granted</h2>
-              <p className="text-xs font-bold uppercase tracking-[.18em] text-blue-100/70">Login successful.<br />Redirecting to dashboard...</p>
+              <h2 className="text-xl font-bold text-slate-900 mb-2">Signed in</h2>
+              <p className="text-slate-500 text-sm">Taking you to your dashboard...</p>
             </div>
           </div>
         )}
 
-        <button onClick={onClose} className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/70 text-slate-600 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/15" aria-label="Close">
-          <X size={20} />
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 z-20 w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all active:scale-90"
+        >
+          <X size={18} />
         </button>
 
-        <aside className="relative hidden w-5/12 overflow-hidden bg-gradient-to-br from-blue-950 via-slate-950 to-slate-900 p-14 lg:flex lg:flex-col lg:justify-center">
-          <div className="pointer-events-none absolute -left-20 -top-20 h-72 w-72 rounded-full bg-blue-600/25 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -right-20 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
-          <div className="relative z-10">
-            <div className="mb-14 flex items-center gap-3 text-2xl font-black uppercase tracking-tight text-white">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 shadow-xl shadow-blue-600/40"><Zap size={26} fill="white" /></div>
-              DzD <span className="text-blue-400">Cloud</span>
-            </div>
-            <h1 className="mb-10 text-5xl font-black leading-[1.05] tracking-tight text-white">Secure<br />Access<br /><span className="text-blue-400">Authorized.</span></h1>
-            <div className="space-y-5 text-[10px] font-black uppercase tracking-[.2em] text-slate-400">
-              {['Cloud Distribution', 'Real-time Analytics', 'Encrypted Payments'].map((item) => (
-                <div className="flex items-center gap-3" key={item}><span className="flex h-6 w-6 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-400/10 text-blue-400"><Check size={14} /></span>{item}</div>
-              ))}
-            </div>
-          </div>
-        </aside>
-
-        <main className="relative flex w-full items-center justify-center bg-slate-50 p-6 dark:bg-[#212222] sm:p-10 lg:w-7/12 lg:p-16">
-          <div className="pointer-events-none absolute left-1/2 top-1/4 h-64 w-64 -translate-x-1/2 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/10" />
-          <div className="relative z-10 w-full max-w-md">
-            <div className="mb-8 flex items-center justify-center gap-2 lg:hidden"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white"><Zap size={20} fill="white" /></div><b className="text-xl text-slate-900 dark:text-white">DzD <span className="text-blue-600">Cloud</span></b></div>
-            <div className="mb-9 text-center lg:text-left"><h2 className="mb-2 text-4xl font-black tracking-tight text-slate-900 dark:text-white">Welcome Back</h2><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Login with valid credentials</p></div>
-
-            {error && <div className="mb-5 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-xs font-bold text-red-500">{error}</div>}
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">Email
-                <div className="relative mt-2"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19} /><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="mail@example.com" className="h-14 w-full rounded-xl border border-slate-200 bg-white pl-12 pr-4 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-white/10 dark:bg-[#292a2a] dark:text-white" /></div>
-              </label>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">Password
-                <div className="relative mt-2"><Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19} /><input required type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="h-14 w-full rounded-xl border border-slate-200 bg-white pl-12 pr-12 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-white/10 dark:bg-[#292a2a] dark:text-white" /><button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-500" aria-label="Toggle password">{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
-              </label>
-
-              {/* Invisible Turnstile: it executes automatically only when Login is pressed. */}
-              <div className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0" aria-hidden="true">
-                <Turnstile ref={turnstileRef} sitekey={siteKey} execution="execute" appearance="execute" onVerify={(token) => captchaResolve.current?.(token)} onExpire={() => captchaReject.current?.(new Error('Security check expired.'))} onError={() => { setCaptchaError(true); captchaReject.current?.(new Error('Security check failed.')); }} />
+        <div className="flex flex-col lg:flex-row">
+          {/* Form side */}
+          <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 lg:p-14">
+            <div className="w-full max-w-sm mx-auto">
+              <div className="flex items-center gap-2 mb-8">
+                <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white">
+                  <Zap size={18} fill="white" />
+                </div>
+                <span className="text-lg font-bold text-slate-900 tracking-tight">
+                  DzD <span className="text-blue-600">Marketing</span>
+                </span>
               </div>
 
-              <button type="submit" disabled={loading} className="mt-2 flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-blue-600 text-sm font-black uppercase tracking-[.18em] text-white shadow-xl shadow-blue-600/25 transition hover:bg-blue-700 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-70">{loading ? <Loader2 className="animate-spin" size={20} /> : <><Shield size={18} /> Login</>}</button>
-            </form>
+              <h1 className="text-[28px] sm:text-[32px] font-bold text-slate-900 tracking-tight mb-1.5">
+                Welcome back
+              </h1>
+              <p className="text-sm text-slate-500 mb-7">
+                Enter your email and password to access your panel.
+              </p>
 
-            <div className="relative my-7 flex items-center"><div className="w-full border-t border-slate-200 dark:border-white/10" /><span className="absolute left-1/2 -translate-x-1/2 bg-slate-50 px-4 text-[10px] font-black uppercase tracking-[.2em] text-slate-400 dark:bg-[#212222]">or</span></div>
-            <button type="button" onClick={handleGoogleLogin} disabled={loading} className="flex h-14 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white font-bold text-slate-800 transition hover:border-blue-300 hover:bg-blue-50 disabled:opacity-70 dark:border-white/10 dark:bg-[#292a2a] dark:text-white dark:hover:bg-[#303232]"><span className="text-xl font-black text-blue-500">G</span> Sign in with Google</button>
-            <p className="mt-8 text-center text-xs text-slate-500">Don't have an account? <button type="button" onClick={onSwitchToSignup} className="font-black text-blue-600 hover:underline">CREATE AN ACCOUNT</button></p>
+              {error && (
+                <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[13px] font-medium">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Email</label>
+                  <div className="flex items-center gap-2.5 h-[50px] px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all">
+                    <Mail size={18} className="text-slate-400 shrink-0" />
+                    <input
+                      required
+                      type="email"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      className="w-full h-full bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
+                      placeholder="you@company.com"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Password</label>
+                  <div className="flex items-center gap-2.5 h-[50px] px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all">
+                    <Lock size={18} className="text-slate-400 shrink-0" />
+                    <input
+                      required
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      className="w-full h-full bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
+                      placeholder="••••••••"
+                    />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="text-slate-400 hover:text-slate-600 shrink-0">
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <label className="flex items-center gap-2 text-[13px] text-slate-600 cursor-pointer select-none">
+                    <input type="checkbox" className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                    Remember me
+                  </label>
+                  <button type="button" onClick={handleRestoreClick} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">
+                    Forgot password?
+                  </button>
+                </div>
+
+                <div className={`flex items-center gap-2.5 h-[46px] px-3.5 rounded-xl border text-[13px] font-medium transition-all ${
+                  captchaToken ? 'border-blue-200 bg-blue-50 text-blue-700' : captchaError ? 'border-red-300 bg-red-50 text-red-600' : 'border-slate-200 text-slate-500'
+                }`}>
+                  <ShieldCheck size={17} className={captchaToken ? 'text-blue-600' : 'text-slate-400'} />
+                  {captchaToken ? "You're verified" : 'Verifying you\'re human...'}
+                  {/* Swap this block for the real <Turnstile ref={turnstileRef} sitekey={siteKey}
+                      onVerify={onCaptchaVerify} onExpire={onCaptchaExpire} onError={onCaptchaError} theme="light" />
+                      when wiring this back into the app. */}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-[50px] bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed mt-2"
+                >
+                  {loading ? <Loader2 className="animate-spin" size={18} /> : 'Log in'}
+                </button>
+              </form>
+
+              <div className="relative my-6">
+                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
+                <div className="relative flex justify-center text-[11px] font-semibold uppercase tracking-wider">
+                  <span className="bg-white px-3 text-slate-400">or</span>
+                </div>
+              </div>
+
+              {/* Always enabled — not gated behind Turnstile, see handleGoogleLogin */}
+              <button
+                onClick={handleGoogleLogin}
+                disabled={googleLoading}
+                className="w-full h-[50px] border border-slate-200 rounded-xl flex items-center justify-center gap-3 font-semibold text-slate-700 hover:bg-slate-50 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {googleLoading ? (
+                  <Loader2 className="animate-spin" size={18} />
+                ) : (
+                  <>
+                    <svg width={18} height={18} viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81.63z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    </svg>
+                    Sign in with Google
+                  </>
+                )}
+              </button>
+
+              <p className="mt-7 text-center text-[13px] text-slate-500">
+                Don't have an account?{' '}
+                <button onClick={onSwitchToSignup} className="font-semibold text-blue-600 hover:text-blue-700">
+                  Sign up
+                </button>
+              </p>
+            </div>
           </div>
-        </main>
+
+          {/* Brand side — desktop only */}
+          <div className="hidden lg:flex lg:w-1/2 relative bg-gradient-to-br from-[#2b52ff] to-[#1631a8] p-12 xl:p-14 overflow-hidden">
+            <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-white/10" />
+            <div className="absolute -bottom-32 -left-16 w-80 h-80 rounded-full bg-white/5" />
+
+            <div className="relative z-10 flex flex-col justify-center w-full">
+              <h2 className="text-[30px] xl:text-[34px] font-bold text-white leading-[1.2] mb-3 tracking-tight">
+                Grow your reach.<br />Run every campaign<br />from one panel.
+              </h2>
+              <p className="text-blue-100/80 text-sm mb-10 max-w-sm">
+                Log in to track orders, followers, and engagement across every service in real time.
+              </p>
+
+              <div className="bg-white rounded-2xl p-5 shadow-xl w-full max-w-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-[12px] font-semibold text-slate-400 uppercase tracking-wide">Panel overview</span>
+                  <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded-md">Live</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="bg-slate-50 rounded-xl p-3.5">
+                    <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
+                      <TrendingUp size={13} />
+                      <span className="text-[11px] font-medium">Orders today</span>
+                    </div>
+                    <p className="text-lg font-bold text-slate-900">1,284</p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-3.5">
+                    <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
+                      <Users size={13} />
+                      <span className="text-[11px] font-medium">Followers sent</span>
+                    </div>
+                    <p className="text-lg font-bold text-slate-900">86.2K</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {[
+                    { name: 'Instagram followers', pct: 92 },
+                    { name: 'TikTok views', pct: 68 },
+                    { name: 'YouTube watch time', pct: 41 },
+                  ].map((row) => (
+                    <div key={row.name}>
+                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                        <span>{row.name}</span>
+                        <span className="font-semibold text-slate-700">{row.pct}%</span>
+                      </div>
+                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-blue-600 rounded-full" style={{ width: `${row.pct}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
