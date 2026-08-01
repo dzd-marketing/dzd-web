@@ -20,24 +20,25 @@ const WhatsAppIcon = MessageCircle;
 const InstagramIcon = Instagram;
 const YoutubeIcon = Youtube;
 
+// Swap for your real hosted logo path, e.g. '/assets/logo.png'
+const LOGO_URL = '/dzd-logo.png';
+
 export default function Footer({ user, onSignupClick }: any) {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   const [subscriptionStatus, setSubscriptionStatus] = useState<{
     type: 'success' | 'error' | null;
     message: string;
   }>({ type: null, message: '' });
-
   // Initialize EmailJS with your public key
   useEffect(() => {
     emailjs.init('fCbvtnusxYhjxJUge'); // Replace with npyour Public Key
   }, []);
-
   const handleNavigation = (path: string) => {
     navigate(path);
   };
-
   const handleServicesPage = () => {
     if (user) {
       navigate('/dashboard/services');
@@ -45,7 +46,6 @@ export default function Footer({ user, onSignupClick }: any) {
       onSignupClick?.();
     }
   };
-
   const handleDashboardHome = () => {
     if (user) {
       navigate('/dashboard/home');
@@ -53,7 +53,6 @@ export default function Footer({ user, onSignupClick }: any) {
       onSignupClick?.();
     }
   };
-
   const handleTicketsPage = () => {
     if (user) {
       navigate('/dashboard/tickets');
@@ -61,26 +60,21 @@ export default function Footer({ user, onSignupClick }: any) {
       onSignupClick?.();
     }
   };
-
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-
     setLoading(true);
     setSubscriptionStatus({ type: null, message: '' });
-
     try {
       // Template parameters must match your EmailJS template variables
       const templateParams = {
         user_email: email,
       };
-
       await emailjs.send(
         'service_fv08c4s',   // Replace with your Service ID
         'template_n1soo2o',  // Replace with your Template ID
         templateParams
       );
-
       setSubscriptionStatus({
         type: 'success',
         message: 'Thanks for subscribing! Check your inbox for updates.'
@@ -96,7 +90,6 @@ export default function Footer({ user, onSignupClick }: any) {
       setLoading(false);
     }
   };
-
   return (
     <footer className="bg-white dark:bg-[#050b1a] border-t border-slate-200 dark:border-white/5 pt-12 lg:pt-16 pb-8 relative overflow-hidden">
       {/* Background decorative elements */}
@@ -114,12 +107,23 @@ export default function Footer({ user, onSignupClick }: any) {
               className="flex items-center gap-2 mb-4 lg:mb-5 cursor-pointer" 
               onClick={() => handleNavigation('/')}
             >
-              <div className="w-10 h-10 lg:w-12 lg:h-12 bg-blue-600 rounded-xl lg:rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-600/30">
-                <Zap size={20} className="lg:w-6 lg:h-6" fill="white" />
-              </div>
-              <span className="text-xl lg:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">
-                DzD <span className="text-blue-600">Marketing</span>
-              </span>
+              {!logoFailed ? (
+                <img
+                  src={LOGO_URL}
+                  alt="DzD Marketing"
+                  className="h-10 lg:h-12 w-auto"
+                  onError={() => setLogoFailed(true)}
+                />
+              ) : (
+                <>
+                  <div className="w-10 h-10 lg:w-12 lg:h-12 bg-blue-600 rounded-xl lg:rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-600/30">
+                    <Zap size={20} className="lg:w-6 lg:h-6" fill="white" />
+                  </div>
+                  <span className="text-xl lg:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">
+                    DzD <span className="text-blue-600">Marketing</span>
+                  </span>
+                </>
+              )}
             </div>
             <p className="text-slate-500 dark:text-slate-400 text-sm lg:text-base mb-4 lg:mb-6 leading-relaxed max-w-md">
               The world's fastest and most reliable SMM panel. Trusted by 50,000+ resellers and agencies worldwide.
@@ -275,7 +279,6 @@ export default function Footer({ user, onSignupClick }: any) {
                 {loading ? 'Subscribing...' : 'Subscribe'}
               </button>
             </form>
-
             {/* Subscription status message */}
             {subscriptionStatus.type && (
               <div className={`text-sm mb-4 ${subscriptionStatus.type === 'success' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
