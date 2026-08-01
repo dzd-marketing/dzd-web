@@ -9,6 +9,9 @@ import {
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
+// Swap for your real hosted logo path, e.g. '/assets/logo.png'
+const LOGO_URL = '/dzd-logo.png';
+
 export const ThemeToggle = ({ theme, toggleTheme }: { theme: string, toggleTheme: () => void }) => {
   return (
     <button
@@ -25,15 +28,13 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
   const [isOpen, setIsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-
+  const [logoFailed, setLogoFailed] = useState(false);
   // Live Data States
   const [navBalance, setNavBalance] = useState("0.00");
   const [activeOrdersCount, setActiveOrdersCount] = useState(0);
-
   const dropdownRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-
   // --- API Data Fetching ---
   const fetchLiveStats = async (uid: string) => {
     try {
@@ -45,7 +46,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
       console.error("Navbar sync error:", error);
     }
   };
-
   useEffect(() => {
     if (user?.uid) {
       fetchLiveStats(user.uid);
@@ -53,15 +53,12 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
       return () => clearInterval(interval);
     }
   }, [user]);
-
   useEffect(() => {
     setMounted(true);
   }, []);
-
   useEffect(() => {
     setProfileOpen(false);
   }, [user]);
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -71,7 +68,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -80,21 +76,17 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
     }
     return () => { document.body.style.overflow = 'unset'; };
   }, [isOpen]);
-
   const closeMobileMenu = () => setIsOpen(false);
-
   const handleSignOut = () => {
     setProfileOpen(false);
     setIsOpen(false);
     onLogout();
   };
-
   const handleNavigation = (path: string) => {
     navigate(path);
     closeMobileMenu();
     setProfileOpen(false);
   };
-
   return (
     <nav className="fixed top-0 left-0 w-full z-[100]">
       {/* Header Bar - Catalyst Template Style */}
@@ -103,14 +95,24 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
           <div className="flex items-center justify-between h-16 lg:h-20">
             {/* Logo - Catalyst Style */}
             <Link to="/" className="flex items-center gap-2" onClick={closeMobileMenu}>
-              <div className="w-8 h-8 lg:w-9 lg:h-9 bg-blue-600 rounded-lg flex items-center justify-center text-white">
-                <Zap size={18} className="lg:w-5 lg:h-5" fill="white" />
-              </div>
-              <span className="text-lg lg:text-xl font-extrabold text-[#111111] dark:text-white uppercase tracking-tighter">
-                DzD <span className="text-blue-600">Marketing</span>
-              </span>
+              {!logoFailed ? (
+                <img
+                  src={LOGO_URL}
+                  alt="DzD Marketing"
+                  className="h-8 lg:h-9 w-auto"
+                  onError={() => setLogoFailed(true)}
+                />
+              ) : (
+                <>
+                  <div className="w-8 h-8 lg:w-9 lg:h-9 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+                    <Zap size={18} className="lg:w-5 lg:h-5" fill="white" />
+                  </div>
+                  <span className="text-lg lg:text-xl font-extrabold text-[#111111] dark:text-white uppercase tracking-tighter">
+                    DzD <span className="text-blue-600">Marketing</span>
+                  </span>
+                </>
+              )}
             </Link>
-
             {/* Desktop Navigation - Catalyst Style with Blue Hover + Underline */}
             <div className="hidden md:flex items-center space-x-8 font-medium text-[14px]">
               <NavLink href="/" label="Home" />
@@ -120,9 +122,7 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
               <NavLink href="/privacy-policy" label="Privacy Policy" />
               <NavLink href="/contact" label="Contact" />
               <NavLink href="/blogs" label="Blogs" />
-
             </div>
-
             {/* Desktop Right Section - Catalyst Style */}
             <div className="hidden md:flex items-center gap-4">
               <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
@@ -145,7 +145,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                     </div>
                     <ChevronDown size={14} className={`text-[#999999] transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
                   </button>
-
                   {profileOpen && (
                     <div className="absolute right-0 mt-2 w-64 bg-[#FFFFFF] dark:bg-[#0a0f1c] rounded-[16px] shadow-[0_2px_12px_rgba(0,0,0,0.06)] border border-[#E5E5E5] dark:border-white/10 py-2">
                       <div className="px-4 py-3 border-b border-[#E5E5E5] dark:border-white/5">
@@ -197,7 +196,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                 </>
               )}
             </div>
-
             {/* Mobile Menu Button - Catalyst Style */}
             <div className="md:hidden flex items-center gap-2">
               <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
@@ -211,7 +209,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
           </div>
         </div>
       </div>
-
       {/* Mobile Sidebar */}
       {mounted && (
         <>
@@ -221,7 +218,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
               }`}
             onClick={closeMobileMenu}
           />
-
           {/* Sidebar Drawer */}
           <div
             ref={sidebarRef}
@@ -232,10 +228,21 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
             <div className="px-5 py-6 border-b border-[#E5E5E5] dark:border-white/5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white">
-                    <Zap size={16} fill="white" />
-                  </div>
-                  <span className="text-base font-extrabold text-[#111111] dark:text-white uppercase">DZD Marketing</span>
+                  {!logoFailed ? (
+                    <img
+                      src={LOGO_URL}
+                      alt="DzD Marketing"
+                      className="h-7 w-auto"
+                      onError={() => setLogoFailed(true)}
+                    />
+                  ) : (
+                    <>
+                      <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+                        <Zap size={16} fill="white" />
+                      </div>
+                      <span className="text-base font-extrabold text-[#111111] dark:text-white uppercase">DZD Marketing</span>
+                    </>
+                  )}
                 </div>
                 <button
                   onClick={closeMobileMenu}
@@ -245,7 +252,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                 </button>
               </div>
             </div>
-
             {/* Scrollable Navigation Area */}
             <div className="flex-1 overflow-y-auto px-3 py-4">
               <div className="mb-6">
@@ -262,7 +268,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                   <NavItem icon={<BookOpen size={16} />} label="API" onClick={() => handleNavigation('/api')} />
                 </div>
               </div>
-
               {user && (
                 <div className="mb-6">
                   <p className="text-[11px] font-semibold text-[#999999] uppercase tracking-[0.06em] px-3 mb-2">Dashboard</p>
@@ -277,7 +282,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                 </div>
               )}
             </div>
-
             {/* ACCOUNT SECTION */}
             <div className="border-t border-[#E5E5E5] dark:border-white/5 bg-[#F0F0F0] dark:bg-[#0a0f1c]">
               {user ? (
@@ -295,7 +299,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                       </p>
                     </div>
                   </div>
-
                   <div className="relative p-[1px] rounded-[16px] overflow-hidden mb-4 bg-gradient-to-br from-blue-400/20 via-transparent to-blue-400/20">
                     <div className="bg-gradient-to-br from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-900/10 p-3 rounded-[15px]">
                       <div className="flex items-center justify-between mb-2">
@@ -309,7 +312,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                         </div>
                       </div>
                       <p className="text-lg font-extrabold text-[#111111] dark:text-white mb-3">LKR {navBalance}</p>
-
                       <button
                         onClick={() => handleNavigation('/dashboard/wallet')}
                         className="w-full py-2 bg-blue-600 text-white rounded-[10px] text-[10px] font-semibold uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all"
@@ -318,7 +320,6 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
                       </button>
                     </div>
                   </div>
-
                   <button
                     onClick={handleSignOut}
                     className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-[14px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-[10px] transition-colors"
@@ -342,12 +343,10 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
     </nav>
   );
 }
-
 // Desktop Nav Link Component with Underline Effect
 const NavLink = ({ href, label }: { href: string, label: string }) => {
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
-
   return (
     <Link
       to={href}
@@ -363,7 +362,6 @@ const NavLink = ({ href, label }: { href: string, label: string }) => {
     </Link>
   );
 };
-
 const NavItem = ({ icon, label, onClick, badge }: any) => (
   <button onClick={onClick} className="w-full flex items-center justify-between px-3 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-[10px] transition-colors">
     <span className="flex items-center gap-3">
