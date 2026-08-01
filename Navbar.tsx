@@ -1,439 +1,375 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, X, Check, Loader2, TrendingUp, Users, Clock, Instagram, Music2, Youtube } from 'lucide-react';
-import { api } from './src/services/api';
-import Turnstile from 'react-turnstile';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Zap, ChevronDown, LayoutGrid, User, Settings, LogOut, Menu, X,
+  Moon, Sun, CreditCard, Home, ShoppingCart, History, HelpCircle,
+  BarChart3, Wallet, Activity, Ticket, Info, Book, FileText, Mail, List,
+  ExternalLink, ArrowRight, Shield, Code, BookOpen
+} from 'lucide-react';
 
-const LOGO_URL = '/dzd-logo.png';
+const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
-export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState('');
-  const [captchaToken, setCaptchaToken] = useState(null);
-  const [captchaError, setCaptchaError] = useState(false);
-  const [logoFailed, setLogoFailed] = useState(false);
+export const ThemeToggle = ({ theme, toggleTheme }: { theme: string, toggleTheme: () => void }) => {
+  return (
+    <button
+      onClick={toggleTheme}
+      className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E5E5E5] dark:border-white/10 bg-[#F0F0F0] dark:bg-white/5 text-[#666666] dark:text-slate-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
+      aria-label="Toggle theme"
+    >
+      {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+    </button>
+  );
+};
 
-  const turnstileRef = useRef(null);
+export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClick, onSignupClick }: any) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  // Live Data States
+  const [navBalance, setNavBalance] = useState("0.00");
+  const [activeOrdersCount, setActiveOrdersCount] = useState(0);
+
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  // --- API Data Fetching ---
+  const fetchLiveStats = async (uid: string) => {
+    try {
+      const response = await fetch(`${WORKER_URL}/get-balance?userId=${uid}`);
+      const data = await response.json();
+      setNavBalance(parseFloat(data.total_balance || 0).toFixed(2));
+      setActiveOrdersCount(data.active_orders || 0);
+    } catch (error) {
+      console.error("Navbar sync error:", error);
+    }
+  };
 
   useEffect(() => {
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    document.body.appendChild(script);
-    return () => {
-      if (script.parentNode) script.parentNode.removeChild(script);
-    };
+    if (user?.uid) {
+      fetchLiveStats(user.uid);
+      const interval = setInterval(() => fetchLiveStats(user.uid), 30000);
+      return () => clearInterval(interval);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    setMounted(true);
   }, []);
 
   useEffect(() => {
-    const handleEsc = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
+    setProfileOpen(false);
+  }, [user]);
 
-  const handleAuthSuccess = (userData) => {
-    setSuccess(true);
-    setError('');
-    onLogin(userData);
-    setTimeout(() => {
-      onClose();
-      navigate('/dashboard');
-    }, 1400);
-  };
-
-  const verifyCaptcha = async (token) => {
-    try {
-      const response = await fetch('/api/verify-captcha', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
-      });
-      const data = await response.json();
-      return data.success;
-    } catch (err) {
-      console.error('Captcha verification failed:', err);
-      return false;
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!captchaToken) {
-      setError('Please complete the security check');
-      setCaptchaError(true);
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const isValidCaptcha = await verifyCaptcha(captchaToken);
-      if (!isValidCaptcha) {
-        setError('Security check failed. Please try again.');
-        setCaptchaToken(null);
-        setLoading(false);
-        return;
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setProfileOpen(false);
       }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
-      const response = await api.login({ email, password });
-      if (response.success) {
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('user', JSON.stringify(response.user));
-        handleAuthSuccess(response.user);
-      } else {
-        setError(response.message || 'Invalid email or password. Please check and try again.');
-        setLoading(false);
-      }
-    } catch (err) {
-      setError('Network error. Please try again.');
-      setLoading(false);
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
     }
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [isOpen]);
+
+  const closeMobileMenu = () => setIsOpen(false);
+
+  const handleSignOut = () => {
+    setProfileOpen(false);
+    setIsOpen(false);
+    onLogout();
   };
 
-  const handleGoogleLogin = async () => {
-    setGoogleLoading(true);
-    setError('');
-    try {
-      if (typeof google === 'undefined' || !google.accounts) {
-        setError('Google sign-in is loading. Please try again in a moment.');
-        setGoogleLoading(false);
-        return;
-      }
-
-      const client = google.accounts.oauth2.initCodeClient({
-        client_id: googleClientId,
-        scope: 'email profile openid',
-        ux_mode: 'popup',
-        callback: async (response) => {
-          if (response.code) {
-            try {
-              const result = await api.googleAuth({ code: response.code, redirect_uri: 'postmessage' });
-              if (result.success) {
-                localStorage.setItem('token', result.token);
-                localStorage.setItem('user', JSON.stringify(result.user));
-                handleAuthSuccess(result.user);
-              } else {
-                setError(result.message || 'Google sign-in failed. Please try again.');
-                setGoogleLoading(false);
-              }
-            } catch (exchangeError) {
-              console.error('Token exchange failed:', exchangeError);
-              setError('Google sign-in failed. Please try again.');
-              setGoogleLoading(false);
-            }
-          } else {
-            setGoogleLoading(false);
-          }
-        },
-        error_callback: (err) => {
-          console.error('Google OAuth error:', err);
-          setError('Google sign-in failed. Please try again.');
-          setGoogleLoading(false);
-        }
-      });
-
-      client.requestCode();
-    } catch (err) {
-      setError(err.message || 'Google sign-in failed');
-      setGoogleLoading(false);
-    }
-  };
-
-  const handleRestoreClick = () => {
-    onClose();
-    navigate('/forgot');
-  };
-
-  const onCaptchaVerify = (token) => {
-    setCaptchaToken(token);
-    setCaptchaError(false);
-    setError('');
-  };
-
-  const onCaptchaExpire = () => setCaptchaToken(null);
-  const handleCaptchaError = () => {
-    setCaptchaError(true);
-    setError('Security check failed. Please try again.');
+  const handleNavigation = (path: string) => {
+    navigate(path);
+    closeMobileMenu();
+    setProfileOpen(false);
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
-      <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
-      
-      {/* Modal container: Desktop untouched, mobile compact with zero vertical scrollbars */}
-      <div className="relative w-full max-w-[400px] lg:max-w-5xl bg-white rounded-[24px] lg:rounded-[28px] overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)] flex flex-col lg:block">
-        {success && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-[#0a1330]/70 backdrop-blur-xl">
-            <div className="bg-white p-9 rounded-3xl max-w-sm w-full text-center shadow-2xl">
-              <div className="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center text-white mx-auto mb-5 shadow-lg shadow-blue-600/30">
-                <Check size={28} strokeWidth={3} />
+    <nav className="fixed top-0 left-0 w-full z-[100]">
+      {/* Header Bar - Catalyst Template Style */}
+      <div className="relative z-[110] bg-[rgba(250,250,250,0.8)] dark:bg-[rgba(2,6,23,0.8)] backdrop-blur-xl border-b border-[#E5E5E5] dark:border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 lg:h-20">
+            {/* Logo - Catalyst Style */}
+            <Link to="/" className="flex items-center gap-2" onClick={closeMobileMenu}>
+              <div className="w-8 h-8 lg:w-9 lg:h-9 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+                <Zap size={18} className="lg:w-5 lg:h-5" fill="white" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900 mb-2">Signed in</h2>
-              <p className="text-slate-500 text-sm">Taking you to your dashboard...</p>
+              <span className="text-lg lg:text-xl font-extrabold text-[#111111] dark:text-white uppercase tracking-tighter">
+                DzD <span className="text-blue-600">Marketing</span>
+              </span>
+            </Link>
+
+            {/* Desktop Navigation - Catalyst Style with Blue Hover + Underline */}
+            <div className="hidden md:flex items-center space-x-8 font-medium text-[14px]">
+              <NavLink href="/" label="Home" />
+              <NavLink href="/api" label="API" />
+              <NavLink href="/about-us" label="About Us" />
+              <NavLink href="/guaid" label="How To Use" />
+              <NavLink href="/privacy-policy" label="Privacy Policy" />
+              <NavLink href="/contact" label="Contact" />
+              <NavLink href="/blogs" label="Blogs" />
+
             </div>
-          </div>
-        )}
 
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 lg:top-5 lg:right-5 z-20 w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all active:scale-90"
-        >
-          <X size={18} />
-        </button>
-
-        <div className="flex flex-col lg:flex-row overflow-hidden">
-          {/* Form side */}
-          <div className="w-full lg:w-[40%] flex items-center justify-center p-4 sm:p-6 lg:p-12">
-            <div className="w-full max-w-sm mx-auto">
-              {/* Logo */}
-              <div className="flex items-center gap-2 mb-3 lg:mb-8">
-                {!logoFailed ? (
-                  <img
-                    src={LOGO_URL}
-                    alt="DzD Marketing"
-                    className="h-7 lg:h-9 w-auto"
-                    onError={() => setLogoFailed(true)}
-                  />
-                ) : (
-                  <span className="text-lg font-bold text-slate-900 tracking-tight">
-                    DzD <span className="text-blue-600">Marketing</span>
-                  </span>
-                )}
-              </div>
-
-              <h1 className="text-[22px] sm:text-[26px] lg:text-[30px] font-bold text-slate-900 tracking-tight mb-1">
-                Welcome back
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mb-4 lg:mb-7">
-                Enter your email and password to access your panel.
-              </p>
-
-              {error && (
-                <div className="mb-3 px-3 py-2 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[12px] lg:text-[13px] font-medium">
-                  {error}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-3 lg:space-y-4">
-                <div>
-                  <label className="block text-[12px] lg:text-[13px] font-semibold text-slate-700 mb-1">Email</label>
-                  <div className="flex items-center gap-2 h-[42px] lg:h-[50px] px-3.5 lg:px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
-                    <svg height={16} viewBox="0 0 32 32" width={16} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
-                      <g id="Layer_3" data-name="Layer 3">
-                        <path fill="currentColor" d="m30.853 13.87a15 15 0 0 0 -29.729 4.082 15.1 15.1 0 0 0 12.876 12.918 15.6 15.6 0 0 0 2.016.13 14.85 14.85 0 0 0 7.715-2.145 1 1 0 1 0 -1.031-1.711 13.007 13.007 0 1 1 5.458-6.529 2.149 2.149 0 0 1 -4.158-.759v-10.856a1 1 0 0 0 -2 0v1.726a8 8 0 1 0 .2 10.325 4.135 4.135 0 0 0 7.83.274 15.2 15.2 0 0 0 .823-7.455zm-14.853 8.13a6 6 0 1 1 6-6 6.006 6.006 0 0 1 -6 6z" />
-                      </g>
-                    </svg>
-                    <input
-                      required
-                      type="email"
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      className="w-full h-full bg-transparent outline-none text-[13px] lg:text-[14px] text-slate-900 placeholder:text-slate-400"
-                      placeholder="Enter your Email"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[12px] lg:text-[13px] font-semibold text-slate-700 mb-1">Password</label>
-                  <div className="flex items-center gap-2 h-[42px] lg:h-[50px] px-3.5 lg:px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
-                    <svg height={16} viewBox="-64 0 512 512" width={16} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
-                      <path fill="currentColor" d="m336 512h-288c-26.453125 0-48-21.523438-48-48v-224c0-26.476562 21.546875-48 48-48h288c26.453125 0 48 21.523438 48 48v224c0 26.476562-21.546875 48-48 48zm-288-288c-8.8125 0-16 7.167969-16 16v224c0 8.832031 7.1875 16 16 16h288c8.8125 0 16-7.167969 16-16v-224c0-8.832031-7.1875-16-16-16zm0 0" />
-                      <path fill="currentColor" d="m304 224c-8.832031 0-16-7.167969-16-16v-80c0-52.929688-43.070312-96-96-96s-96 43.070312-96 96v80c0 8.832031-7.167969 16-16 16s-16-7.167969-16-16v-80c0-70.59375 57.40625-128 128-128s128 57.40625 128 128v80c0 8.832031-7.167969 16-16 16zm0 0" />
-                    </svg>
-                    <input
-                      required
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      className="w-full h-full bg-transparent outline-none text-[13px] lg:text-[14px] text-slate-900 placeholder:text-slate-400"
-                      placeholder="Enter your Password"
-                    />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="text-slate-400 hover:text-slate-600 shrink-0">
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-0.5">
-                  <label className="flex items-center gap-2 text-[12px] lg:text-[13px] text-slate-600 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={e => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    Remember me
-                  </label>
-                  <button type="button" onClick={handleRestoreClick} className="text-[12px] lg:text-[13px] font-semibold text-blue-600 hover:text-blue-700">
-                    Forgot password?
+            {/* Desktop Right Section - Catalyst Style */}
+            <div className="hidden md:flex items-center gap-4">
+              <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
+              {user ? (
+                <div className="relative" ref={dropdownRef}>
+                  <button
+                    onClick={() => setProfileOpen(!profileOpen)}
+                    className="flex items-center gap-3 bg-[#F0F0F0] dark:bg-white/5 p-1.5 pr-4 rounded-[10px] border border-[#E5E5E5] dark:border-white/10 hover:border-blue-500 transition-all hover:shadow-[inset_0_1px_0_#FFFFFF]"
+                  >
+                    <div className="w-8 h-8 rounded-[8px] bg-blue-600 flex items-center justify-center text-white font-bold text-xs">
+                      {(user.fullName?.[0] || user.name?.[0] || user.email?.[0] || 'U').toUpperCase()}
+                    </div>
+                    <div className="flex flex-col items-start hidden lg:flex">
+                      <span className="text-[11px] font-semibold text-[#111111] dark:text-white leading-none mb-1">
+                        {user.fullName || user.name || 'Account'}
+                      </span>
+                      <span className="text-[10px] font-medium text-blue-600 leading-none">
+                        LKR {navBalance}
+                      </span>
+                    </div>
+                    <ChevronDown size={14} className={`text-[#999999] transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
                   </button>
+
+                  {profileOpen && (
+                    <div className="absolute right-0 mt-2 w-64 bg-[#FFFFFF] dark:bg-[#0a0f1c] rounded-[16px] shadow-[0_2px_12px_rgba(0,0,0,0.06)] border border-[#E5E5E5] dark:border-white/10 py-2">
+                      <div className="px-4 py-3 border-b border-[#E5E5E5] dark:border-white/5">
+                        <p className="text-[13px] font-medium text-[#111111] dark:text-white truncate">{user.email}</p>
+                        <div className="flex flex-col gap-2 mt-2">
+                          <p className="text-[11px] font-semibold text-blue-600">Balance: LKR {navBalance}</p>
+                          <button
+                            onClick={() => handleNavigation('/dashboard/wallet')}
+                            className="flex items-center justify-center gap-1.5 w-full py-1.5 bg-[#F0F0F0] dark:bg-white/5 text-[#111111] dark:text-white text-[10px] font-semibold rounded-[8px] border border-[#E5E5E5] dark:border-white/10 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all"
+                          >
+                            <Wallet size={12} /> View Wallet
+                          </button>
+                        </div>
+                      </div>
+                      <div className="py-1">
+                        <Link to="/dashboard/home" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <LayoutGrid size={16} /> Dashboard
+                        </Link>
+                        <Link to="/dashboard/services" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <List size={16} /> Services
+                        </Link>
+                        <Link to="/dashboard/orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <History size={16} /> Orders
+                        </Link>
+                        <Link to="/dashboard/wallet" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <Wallet size={16} /> Wallet
+                        </Link>
+                        <Link to="/dashboard/tickets" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <Ticket size={16} /> Tickets
+                        </Link>
+                        <Link to="/dashboard/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                          <User size={16} /> Account
+                        </Link>
+                      </div>
+                      <div className="border-t border-[#E5E5E5] dark:border-white/5 mt-1 pt-1">
+                        <button onClick={handleSignOut} className="flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 w-full text-left transition-colors">
+                          <LogOut size={16} /> Sign Out
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-
-                {/* Cloudflare Turnstile mount point (Compact on mobile) */}
-                <div className={`w-full flex justify-center rounded-xl overflow-hidden bg-slate-50/80 p-1.5 lg:p-2 border border-slate-200/80 ${captchaError ? 'ring-2 ring-red-400 border-red-300' : ''}`}>
-                  <div className="transform scale-[0.78] lg:scale-100 origin-center my-[-4px] lg:my-0">
-                    <Turnstile
-                      ref={turnstileRef}
-                      sitekey={siteKey}
-                      onVerify={onCaptchaVerify}
-                      onExpire={onCaptchaExpire}
-                      onError={handleCaptchaError}
-                      theme="light"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full h-[42px] lg:h-[50px] bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed shadow-lg shadow-blue-600/25 mt-1"
-                >
-                  {loading ? <Loader2 className="animate-spin" size={18} /> : 'Sign In'}
-                </button>
-              </form>
-
-              <div className="relative my-3 lg:my-5">
-                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
-                <div className="relative flex justify-center text-[11px] font-semibold uppercase tracking-wider">
-                  <span className="bg-white px-3 text-slate-400">or</span>
-                </div>
-              </div>
-
-              {/* Google Sign In */}
-              <button
-                onClick={handleGoogleLogin}
-                disabled={googleLoading}
-                className="w-full h-[42px] lg:h-[50px] border border-slate-200 rounded-xl flex items-center justify-center gap-3 font-semibold text-slate-700 hover:bg-slate-50 transition-all disabled:opacity-70 disabled:cursor-not-allowed shadow-sm text-[13px] lg:text-[14px]"
-              >
-                {googleLoading ? (
-                  <Loader2 className="animate-spin" size={18} />
-                ) : (
-                  <>
-                    <svg width={16} height={16} viewBox="0 0 24 24" className="lg:w-[18px] lg:h-[18px]">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81.63z" />
-                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                    </svg>
-                    Sign in with Google
-                  </>
-                )}
-              </button>
-
-              <p className="mt-3 lg:mt-6 text-center text-[12px] lg:text-[13px] text-slate-500">
-                Don't have an account?{' '}
-                <button onClick={onSwitchToSignup} className="font-semibold text-blue-600 hover:text-blue-700">
-                  Sign up
-                </button>
-              </p>
+              ) : (
+                <>
+                  <button onClick={onLoginClick} className="text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Log in</button>
+                  <button onClick={onSignupClick} className="inline-flex items-center justify-center px-5 py-2 bg-blue-600 text-white font-semibold text-[14px] rounded-[10px] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1e40af] active:translate-y-0 active:shadow-[1px_1px_0px_#1e40af]">
+                    Join
+                  </button>
+                </>
+              )}
             </div>
-          </div>
 
-          {/* Brand side — desktop only (Completely untouched) */}
-          <div className="hidden lg:flex lg:w-[60%] relative bg-gradient-to-br from-[#2b52ff] to-[#15298f] p-12 xl:p-16 overflow-hidden">
-            <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-white/10" />
-            <div className="absolute -bottom-32 -left-16 w-96 h-96 rounded-full bg-white/5" />
-            <div className="relative z-10 flex flex-col justify-center w-full">
-              <h2 className="text-[30px] xl:text-[36px] font-bold text-white leading-[1.2] mb-3 tracking-tight max-w-lg">
-                Grow your reach. Run every campaign from one panel.
-              </h2>
-              <p className="text-blue-100/80 text-sm mb-9 max-w-md">
-                Log in to track orders, followers, and engagement across every service in real time.
-              </p>
-
-              <div className="relative w-full max-w-xl">
-                <div className="bg-white rounded-2xl p-5 shadow-xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-[12px] font-semibold text-slate-400 uppercase tracking-wide">Panel overview</span>
-                    <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded-md">Live</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-3 mb-4">
-                    <div className="bg-slate-50 rounded-xl p-3.5">
-                      <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
-                        <TrendingUp size={13} />
-                        <span className="text-[11px] font-medium">Orders today</span>
-                      </div>
-                      <p className="text-lg font-bold text-slate-900">1,284</p>
-                    </div>
-                    <div className="bg-slate-50 rounded-xl p-3.5">
-                      <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
-                        <Users size={13} />
-                        <span className="text-[11px] font-medium">Followers sent</span>
-                      </div>
-                      <p className="text-lg font-bold text-slate-900">86.2K</p>
-                    </div>
-                    <div className="bg-slate-50 rounded-xl p-3.5">
-                      <div className="flex items-center gap-1.5 text-slate-400 mb-1.5">
-                        <Clock size={13} />
-                        <span className="text-[11px] font-medium">Avg delivery</span>
-                      </div>
-                      <p className="text-lg font-bold text-slate-900">00:04:12</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2.5">
-                      {[
-                        { name: 'Instagram followers', pct: 92 },
-                        { name: 'TikTok views', pct: 68 },
-                        { name: 'YouTube watch time', pct: 41 },
-                      ].map((row) => (
-                        <div key={row.name}>
-                          <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                            <span>{row.name}</span>
-                            <span className="font-semibold text-slate-700">{row.pct}%</span>
-                          </div>
-                          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-blue-600 rounded-full" style={{ width: `${row.pct}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="bg-slate-50 rounded-xl p-3.5 space-y-2.5">
-                      {[
-                        { icon: Instagram, name: 'Instagram', status: 'Completed', color: 'text-blue-600' },
-                        { icon: Music2, name: 'TikTok', status: 'In queue', color: 'text-amber-600' },
-                        { icon: Youtube, name: 'YouTube', status: 'Completed', color: 'text-blue-600' },
-                      ].map((row) => (
-                        <div key={row.name} className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <row.icon size={14} className="text-slate-400" />
-                            <span className="text-[12px] text-slate-700">{row.name}</span>
-                          </div>
-                          <span className={`text-[11px] font-semibold ${row.color}`}>{row.status}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Floating overlay card, like the reference design */}
-                <div className="absolute -right-6 -bottom-8 bg-white rounded-2xl p-4 shadow-xl w-44">
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1">Total sales</p>
-                  <p className="text-xl font-bold text-slate-900 mb-2">$18,940</p>
-                  <div className="flex items-end gap-1 h-8">
-                    {[40, 65, 50, 80, 60, 90, 70].map((h, i) => (
-                      <div key={i} className="flex-1 bg-blue-600 rounded-sm" style={{ height: `${h}%`, opacity: 0.5 + i * 0.07 }} />
-                    ))}
-                  </div>
-                </div>
-              </div>
+            {/* Mobile Menu Button - Catalyst Style */}
+            <div className="md:hidden flex items-center gap-2">
+              <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
+              <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-[#F0F0F0] dark:bg-white/5 border border-[#E5E5E5] dark:border-white/10 text-[#111111] dark:text-white hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
+              >
+                {isOpen ? <X size={20} /> : <Menu size={20} />}
+              </button>
             </div>
           </div>
         </div>
       </div>
-    </div>
+
+      {/* Mobile Sidebar */}
+      {mounted && (
+        <>
+          {/* Backdrop */}
+          <div
+            className={`fixed inset-0 bg-black/40 z-[150] md:hidden transition-opacity duration-300 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+              }`}
+            onClick={closeMobileMenu}
+          />
+
+          {/* Sidebar Drawer */}
+          <div
+            ref={sidebarRef}
+            className={`fixed top-0 right-0 h-full w-[280px] bg-[#FAFAFA] dark:bg-[#020617] z-[160] md:hidden shadow-xl transition-transform duration-300 ease-out flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'
+              }`}
+          >
+            {/* Header - Fixed at top */}
+            <div className="px-5 py-6 border-b border-[#E5E5E5] dark:border-white/5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+                    <Zap size={16} fill="white" />
+                  </div>
+                  <span className="text-base font-extrabold text-[#111111] dark:text-white uppercase">DZD Marketing</span>
+                </div>
+                <button
+                  onClick={closeMobileMenu}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] bg-[#F0F0F0] dark:bg-white/5 text-[#666666] dark:text-slate-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white transition-all"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Navigation Area */}
+            <div className="flex-1 overflow-y-auto px-3 py-4">
+              <div className="mb-6">
+                <p className="text-[11px] font-semibold text-[#999999] uppercase tracking-[0.06em] px-3 mb-2">General</p>
+                <div className="space-y-0.5">
+                  <NavItem icon={<Home size={16} />} label="Home" onClick={() => handleNavigation('/')} />
+                  <NavItem icon={<Info size={16} />} label="About Us" onClick={() => handleNavigation('/about-us')} />
+                  <NavItem icon={<Info size={16} />} label="Blogs" onClick={() => handleNavigation('/blogs')} />
+                  <NavItem icon={<FileText size={16} />} label="Terms" onClick={() => handleNavigation('/terms-of-service')} />
+                  <NavItem icon={<Shield size={16} />} label="Privacy" onClick={() => handleNavigation('/privacy-policy')} />
+                  <NavItem icon={<Mail size={16} />} label="Contact" onClick={() => handleNavigation('/contact')} />
+                  <NavItem icon={<Book size={16} />} label="How To Use" onClick={() => handleNavigation('/guaid')} />
+                  <NavItem icon={<HelpCircle size={16} />} label="Support" onClick={() => handleNavigation('/support')} />
+                  <NavItem icon={<BookOpen size={16} />} label="API" onClick={() => handleNavigation('/api')} />
+                </div>
+              </div>
+
+              {user && (
+                <div className="mb-6">
+                  <p className="text-[11px] font-semibold text-[#999999] uppercase tracking-[0.06em] px-3 mb-2">Dashboard</p>
+                  <div className="space-y-0.5">
+                    <NavItem icon={<LayoutGrid size={16} />} label="Dashboard" onClick={() => handleNavigation('/dashboard/home')} />
+                    <NavItem icon={<List size={16} />} label="Services" onClick={() => handleNavigation('/dashboard/services')} />
+                    <NavItem icon={<History size={16} />} label="Orders" onClick={() => handleNavigation('/dashboard/orders')} />
+                    <NavItem icon={<Wallet size={16} />} label="Wallet" onClick={() => handleNavigation('/dashboard/wallet')} />
+                    <NavItem icon={<Ticket size={16} />} label="Tickets" onClick={() => handleNavigation('/dashboard/tickets')} />
+                    <NavItem icon={<User size={16} />} label="Account" onClick={() => handleNavigation('/dashboard/account')} />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* ACCOUNT SECTION */}
+            <div className="border-t border-[#E5E5E5] dark:border-white/5 bg-[#F0F0F0] dark:bg-[#0a0f1c]">
+              {user ? (
+                <div className="p-4">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-[10px] bg-blue-600 flex-shrink-0 flex items-center justify-center text-white font-bold text-sm">
+                      {(user.fullName?.[0] || user.name?.[0] || user.email?.[0] || 'U').toUpperCase()}
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-[14px] font-semibold text-[#111111] dark:text-white leading-tight">
+                        {user.fullName || user.name || 'User'}
+                      </p>
+                      <p className="text-[11px] text-[#666666] dark:text-slate-400 truncate mt-0.5">
+                        {user.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="relative p-[1px] rounded-[16px] overflow-hidden mb-4 bg-gradient-to-br from-blue-400/20 via-transparent to-blue-400/20">
+                    <div className="bg-gradient-to-br from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-900/10 p-3 rounded-[15px]">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <Wallet size={14} className="text-blue-600" />
+                          <span className="text-[10px] font-semibold text-[#666666] uppercase tracking-tight">Balance</span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[8px] font-bold text-green-600 bg-green-100 dark:bg-green-950/30 px-1.5 py-0.5 rounded-full">
+                          <div className="w-1 h-1 bg-green-500 rounded-full animate-pulse" />
+                          LIVE
+                        </div>
+                      </div>
+                      <p className="text-lg font-extrabold text-[#111111] dark:text-white mb-3">LKR {navBalance}</p>
+
+                      <button
+                        onClick={() => handleNavigation('/dashboard/wallet')}
+                        className="w-full py-2 bg-blue-600 text-white rounded-[10px] text-[10px] font-semibold uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all"
+                      >
+                        View Wallet <ArrowRight size={10} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleSignOut}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-[14px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-[10px] transition-colors"
+                  >
+                    <LogOut size={16} className="flex-shrink-0" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="p-4">
+                  <div className="space-y-2">
+                    <button onClick={() => { onLoginClick(); closeMobileMenu(); }} className="w-full px-4 py-2.5 text-[14px] font-semibold text-blue-600 bg-blue-50 dark:bg-blue-950/30 rounded-[10px] hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors">Log in</button>
+                    <button onClick={() => { onSignupClick(); closeMobileMenu(); }} className="w-full px-4 py-2.5 text-[14px] font-semibold text-white bg-blue-600 rounded-[10px] hover:bg-blue-700 transition-colors">Create Account</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </nav>
   );
 }
+
+// Desktop Nav Link Component with Underline Effect
+const NavLink = ({ href, label }: { href: string, label: string }) => {
+  const navigate = useNavigate();
+  const [isHovered, setIsHovered] = useState(false);
+
+  return (
+    <Link
+      to={href}
+      className="relative text-[#666666] dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors py-1"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      {label}
+      <span
+        className={`absolute bottom-0 left-0 h-[2px] bg-blue-600 dark:bg-blue-400 transition-all duration-300 ${isHovered ? 'w-full' : 'w-0'
+          }`}
+      />
+    </Link>
+  );
+};
+
+const NavItem = ({ icon, label, onClick, badge }: any) => (
+  <button onClick={onClick} className="w-full flex items-center justify-between px-3 py-2.5 text-[14px] font-medium text-[#666666] dark:text-slate-400 hover:text-[#111111] dark:hover:text-white hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-[10px] transition-colors">
+    <span className="flex items-center gap-3">
+      <span className="text-[#999999] dark:text-slate-500 flex-shrink-0">{icon}</span>
+      <span className="text-left">{label}</span>
+    </span>
+    {badge && <span className="text-[8px] font-bold bg-[#E5E5E5] dark:bg-white/10 px-1.5 py-0.5 rounded-full flex-shrink-0">{badge}</span>}
+  </button>
+);
