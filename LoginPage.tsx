@@ -25,6 +25,15 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const siteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
+  // Lock body scroll when modal is open and restore on unmount
+  useEffect(() => {
+    const originalStyle = window.getComputedStyle(document.body).overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalStyle;
+    };
+  }, []);
+
   useEffect(() => {
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
@@ -36,8 +45,16 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
     };
   }, []);
 
+  const handleClose = () => {
+    if (typeof onClose === 'function') {
+      onClose();
+    } else {
+      navigate('/');
+    }
+  };
+
   useEffect(() => {
-    const handleEsc = (e) => e.key === 'Escape' && onClose();
+    const handleEsc = (e) => e.key === 'Escape' && handleClose();
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
@@ -45,9 +62,9 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   const handleAuthSuccess = (userData) => {
     setSuccess(true);
     setError('');
-    onLogin(userData);
+    if (onLogin) onLogin(userData);
     setTimeout(() => {
-      onClose();
+      handleClose();
       navigate('/dashboard');
     }, 1400);
   };
@@ -150,7 +167,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   };
 
   const handleRestoreClick = () => {
-    onClose();
+    handleClose();
     navigate('/forgot');
   };
 
@@ -167,11 +184,11 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
-      <div className="fixed inset-0 cursor-pointer" onClick={onClose} />
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-[#050a1a]/80 backdrop-blur-md overflow-hidden">
+      <div className="fixed inset-0 cursor-pointer" onClick={handleClose} />
       
-      {/* Modal container: Keep desktop layout fully intact, mobile fit with zero unwanted vertical scrollbars */}
-      <div className="relative w-full max-w-[400px] lg:max-w-5xl max-h-[92vh] bg-white rounded-[28px] overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)] flex flex-col lg:block">
+      {/* Modal container: Desktop untouched, mobile compact with zero vertical scrollbars */}
+      <div className="relative w-full max-w-[400px] lg:max-w-5xl bg-white rounded-[24px] lg:rounded-[28px] overflow-hidden shadow-[0_40px_90px_-20px_rgba(15,35,120,0.45)] flex flex-col lg:block">
         {success && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-[#0a1330]/70 backdrop-blur-xl">
             <div className="bg-white p-9 rounded-3xl max-w-sm w-full text-center shadow-2xl">
@@ -185,23 +202,23 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
         )}
 
         <button
-          onClick={onClose}
-          className="absolute top-4 right-4 sm:top-5 sm:right-5 z-20 w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all active:scale-90"
+          onClick={handleClose}
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 lg:top-5 lg:right-5 z-20 w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all active:scale-90"
         >
           <X size={18} />
         </button>
 
-        <div className="flex flex-col lg:flex-row overflow-y-auto lg:overflow-visible h-full">
+        <div className="flex flex-col lg:flex-row overflow-hidden">
           {/* Form side */}
-          <div className="w-full lg:w-[40%] flex items-center justify-center p-6 sm:p-10 lg:p-12">
+          <div className="w-full lg:w-[40%] flex items-center justify-center p-4 sm:p-6 lg:p-12">
             <div className="w-full max-w-sm mx-auto">
-              {/* Logo — image with automatic text fallback if it fails to load (Desktop & Mobile) */}
-              <div className="flex items-center gap-2 mb-6 lg:mb-8">
+              {/* Logo */}
+              <div className="flex items-center gap-2 mb-3 lg:mb-8">
                 {!logoFailed ? (
                   <img
                     src={LOGO_URL}
                     alt="DzD Marketing"
-                    className="h-8 lg:h-9 w-auto"
+                    className="h-7 lg:h-9 w-auto"
                     onError={() => setLogoFailed(true)}
                   />
                 ) : (
@@ -211,24 +228,24 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                 )}
               </div>
 
-              <h1 className="text-[26px] sm:text-[30px] font-bold text-slate-900 tracking-tight mb-1.5">
+              <h1 className="text-[22px] sm:text-[26px] lg:text-[30px] font-bold text-slate-900 tracking-tight mb-1">
                 Welcome back
               </h1>
-              <p className="text-sm text-slate-500 mb-6 lg:mb-7">
+              <p className="text-xs sm:text-sm text-slate-500 mb-4 lg:mb-7">
                 Enter your email and password to access your panel.
               </p>
 
               {error && (
-                <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[13px] font-medium">
+                <div className="mb-3 px-3 py-2 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[12px] lg:text-[13px] font-medium">
                   {error}
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-3 lg:space-y-4">
                 <div>
-                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Email</label>
-                  <div className="flex items-center gap-2.5 h-[48px] lg:h-[50px] px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
-                    <svg height={18} viewBox="0 0 32 32" width={18} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
+                  <label className="block text-[12px] lg:text-[13px] font-semibold text-slate-700 mb-1">Email</label>
+                  <div className="flex items-center gap-2 h-[42px] lg:h-[50px] px-3.5 lg:px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
+                    <svg height={16} viewBox="0 0 32 32" width={16} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
                       <g id="Layer_3" data-name="Layer 3">
                         <path fill="currentColor" d="m30.853 13.87a15 15 0 0 0 -29.729 4.082 15.1 15.1 0 0 0 12.876 12.918 15.6 15.6 0 0 0 2.016.13 14.85 14.85 0 0 0 7.715-2.145 1 1 0 1 0 -1.031-1.711 13.007 13.007 0 1 1 5.458-6.529 2.149 2.149 0 0 1 -4.158-.759v-10.856a1 1 0 0 0 -2 0v1.726a8 8 0 1 0 .2 10.325 4.135 4.135 0 0 0 7.83.274 15.2 15.2 0 0 0 .823-7.455zm-14.853 8.13a6 6 0 1 1 6-6 6.006 6.006 0 0 1 -6 6z" />
                       </g>
@@ -238,16 +255,16 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                       type="email"
                       value={email}
                       onChange={e => setEmail(e.target.value)}
-                      className="w-full h-full bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
+                      className="w-full h-full bg-transparent outline-none text-[13px] lg:text-[14px] text-slate-900 placeholder:text-slate-400"
                       placeholder="Enter your Email"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Password</label>
-                  <div className="flex items-center gap-2.5 h-[48px] lg:h-[50px] px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
-                    <svg height={18} viewBox="-64 0 512 512" width={18} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
+                  <label className="block text-[12px] lg:text-[13px] font-semibold text-slate-700 mb-1">Password</label>
+                  <div className="flex items-center gap-2 h-[42px] lg:h-[50px] px-3.5 lg:px-4 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
+                    <svg height={16} viewBox="-64 0 512 512" width={16} xmlns="http://www.w3.org/2000/svg" className="text-slate-400 shrink-0">
                       <path fill="currentColor" d="m336 512h-288c-26.453125 0-48-21.523438-48-48v-224c0-26.476562 21.546875-48 48-48h288c26.453125 0 48 21.523438 48 48v224c0 26.476562-21.546875 48-48 48zm-288-288c-8.8125 0-16 7.167969-16 16v224c0 8.832031 7.1875 16 16 16h288c8.8125 0 16-7.167969 16-16v-224c0-8.832031-7.1875-16-16-16zm0 0" />
                       <path fill="currentColor" d="m304 224c-8.832031 0-16-7.167969-16-16v-80c0-52.929688-43.070312-96-96-96s-96 43.070312-96 96v80c0 8.832031-7.167969 16-16 16s-16-7.167969-16-16v-80c0-70.59375 57.40625-128 128-128s128 57.40625 128 128v80c0 8.832031-7.167969 16-16 16zm0 0" />
                     </svg>
@@ -256,17 +273,17 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      className="w-full h-full bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
+                      className="w-full h-full bg-transparent outline-none text-[13px] lg:text-[14px] text-slate-900 placeholder:text-slate-400"
                       placeholder="Enter your Password"
                     />
                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="text-slate-400 hover:text-slate-600 shrink-0">
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <label className="flex items-center gap-2 text-[13px] text-slate-600 cursor-pointer select-none">
+                <div className="flex items-center justify-between pt-0.5">
+                  <label className="flex items-center gap-2 text-[12px] lg:text-[13px] text-slate-600 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={rememberMe}
@@ -275,14 +292,14 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                     />
                     Remember me
                   </label>
-                  <button type="button" onClick={handleRestoreClick} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">
+                  <button type="button" onClick={handleRestoreClick} className="text-[12px] lg:text-[13px] font-semibold text-blue-600 hover:text-blue-700">
                     Forgot password?
                   </button>
                 </div>
 
-                {/* Cloudflare Turnstile mount point (Perfected & Responsive) */}
-                <div className={`w-full flex justify-center rounded-xl overflow-hidden bg-slate-50/80 p-2 border border-slate-200/80 ${captchaError ? 'ring-2 ring-red-400 border-red-300' : ''}`}>
-                  <div className="transform scale-[0.85] sm:scale-100 origin-center">
+                {/* Cloudflare Turnstile mount point (Compact on mobile) */}
+                <div className={`w-full flex justify-center rounded-xl overflow-hidden bg-slate-50/80 p-1.5 lg:p-2 border border-slate-200/80 ${captchaError ? 'ring-2 ring-red-400 border-red-300' : ''}`}>
+                  <div className="transform scale-[0.78] lg:scale-100 origin-center my-[-4px] lg:my-0">
                     <Turnstile
                       ref={turnstileRef}
                       sitekey={siteKey}
@@ -297,30 +314,30 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-[48px] lg:h-[50px] bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed shadow-lg shadow-blue-600/25 mt-2"
+                  className="w-full h-[42px] lg:h-[50px] bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed shadow-lg shadow-blue-600/25 mt-1"
                 >
                   {loading ? <Loader2 className="animate-spin" size={18} /> : 'Sign In'}
                 </button>
               </form>
 
-              <div className="relative my-5">
+              <div className="relative my-3 lg:my-5">
                 <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
                 <div className="relative flex justify-center text-[11px] font-semibold uppercase tracking-wider">
                   <span className="bg-white px-3 text-slate-400">or</span>
                 </div>
               </div>
 
-              {/* Google Sign In (Single button, full width, blue brand accent) */}
+              {/* Google Sign In */}
               <button
                 onClick={handleGoogleLogin}
                 disabled={googleLoading}
-                className="w-full h-[48px] lg:h-[50px] border border-slate-200 rounded-xl flex items-center justify-center gap-3 font-semibold text-slate-700 hover:bg-slate-50 transition-all disabled:opacity-70 disabled:cursor-not-allowed shadow-sm"
+                className="w-full h-[42px] lg:h-[50px] border border-slate-200 rounded-xl flex items-center justify-center gap-3 font-semibold text-slate-700 hover:bg-slate-50 transition-all disabled:opacity-70 disabled:cursor-not-allowed shadow-sm text-[13px] lg:text-[14px]"
               >
                 {googleLoading ? (
                   <Loader2 className="animate-spin" size={18} />
                 ) : (
                   <>
-                    <svg width={18} height={18} viewBox="0 0 24 24">
+                    <svg width={16} height={16} viewBox="0 0 24 24" className="lg:w-[18px] lg:h-[18px]">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                       <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81.63z" />
@@ -331,7 +348,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
                 )}
               </button>
 
-              <p className="mt-6 text-center text-[13px] text-slate-500">
+              <p className="mt-3 lg:mt-6 text-center text-[12px] lg:text-[13px] text-slate-500">
                 Don't have an account?{' '}
                 <button onClick={onSwitchToSignup} className="font-semibold text-blue-600 hover:text-blue-700">
                   Sign up
@@ -340,7 +357,7 @@ export default function LoginPage({ onLogin, onClose, onSwitchToSignup }) {
             </div>
           </div>
 
-          {/* Brand side — desktop only (Left completely untouched as requested) */}
+          {/* Brand side — desktop only (Completely untouched) */}
           <div className="hidden lg:flex lg:w-[60%] relative bg-gradient-to-br from-[#2b52ff] to-[#15298f] p-12 xl:p-16 overflow-hidden">
             <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-white/10" />
             <div className="absolute -bottom-32 -left-16 w-96 h-96 rounded-full bg-white/5" />
