@@ -305,12 +305,12 @@ export default function SignupPage({ onSignup, onClose, onSwitchToLogin }: {
             </div>
           </div>
 
-          {/* FORM SIDE — Right Side on Signup (Scrollbar visible ONLY on active scroll) */}
+          {/* FORM SIDE — Right Side on Signup (Added top spacing for logo) */}
           <div className="w-full lg:w-[45%] flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-y-auto lg:overflow-visible max-h-[90vh] lg:max-h-none [scrollbar-width:thin] [scrollbar-color:transparent_transparent] hover:[scrollbar-color:rgba(150,150,150,0.4)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full">
-            <div className="w-full max-w-[380px] mx-auto pt-3 sm:pt-4 pb-2">
+            <div className="w-full max-w-[380px] mx-auto pt-8 sm:pt-10 pb-2">
               
-              {/* Logo */}
-              <div className="flex items-center gap-2 mb-3 lg:mb-5">
+              {/* Logo with comfortable top margin */}
+              <div className="flex items-center gap-2 mb-4 lg:mb-5">
                 {!logoFailed ? (
                   <img
                     src={LOGO_URL}
