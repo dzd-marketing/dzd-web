@@ -305,9 +305,9 @@ export default function SignupPage({ onSignup, onClose, onSwitchToLogin }: {
             </div>
           </div>
 
-          {/* FORM SIDE — Right Side on Signup (With custom thin scrollbar on mobile) */}
-          <div className="w-full lg:w-[45%] flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-y-auto lg:overflow-visible max-h-[90vh] lg:max-h-none scrollbar-thin scrollbar-thumb-slate-300 hover:scrollbar-thumb-slate-400 scrollbar-track-transparent">
-            <div className="w-full max-w-[380px] mx-auto py-1">
+          {/* FORM SIDE — Right Side on Signup (Scrollbar visible ONLY on active scroll) */}
+          <div className="w-full lg:w-[45%] flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-y-auto lg:overflow-visible max-h-[90vh] lg:max-h-none [scrollbar-width:thin] [scrollbar-color:transparent_transparent] hover:[scrollbar-color:rgba(150,150,150,0.4)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full">
+            <div className="w-full max-w-[380px] mx-auto pt-3 sm:pt-4 pb-2">
               
               {/* Logo */}
               <div className="flex items-center gap-2 mb-3 lg:mb-5">
@@ -377,7 +377,7 @@ export default function SignupPage({ onSignup, onClose, onSwitchToLogin }: {
                   </div>
                 </div>
 
-                {/* Password field stacked on mobile for clear viewing */}
+                {/* Password field stacked */}
                 <div>
                   <label className="block text-[11px] sm:text-[12px] font-semibold text-slate-700 mb-1">Password</label>
                   <div className="flex items-center gap-2 h-[40px] sm:h-[42px] px-3 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-[1.5px] focus-within:ring-blue-500/30 transition-all bg-white">
@@ -396,7 +396,7 @@ export default function SignupPage({ onSignup, onClose, onSwitchToLogin }: {
                   </div>
                 </div>
 
-                {/* Confirm Password field stacked on mobile */}
+                {/* Confirm Password field stacked */}
                 <div>
                   <label className="block text-[11px] sm:text-[12px] font-semibold text-slate-700 mb-1">Confirm Password</label>
                   <div className={`flex items-center gap-2 h-[40px] sm:h-[42px] px-3 rounded-xl border focus-within:border-blue-500 transition-all bg-white ${confirmPassword && password !== confirmPassword ? 'border-red-400 bg-red-50/50' : 'border-slate-200'}`}>
