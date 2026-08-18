@@ -899,7 +899,7 @@ export default function BillingPageView({ user: propUser }: any) {
                             pointerEvents: 'none', zIndex: 10
                           }} />
                           <img
-                            src="/lanka-qr.jpg"
+                            src="https://plain-apac-prod-public.komododecks.com/202608/18/YFWSmDgBNeKi34sg8cgf/image.jpg"
                             alt="Lanka QR Code"
                             style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '0.75rem' }}
                           />
