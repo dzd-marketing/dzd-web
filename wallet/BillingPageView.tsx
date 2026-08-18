@@ -3,7 +3,7 @@ import {
   CreditCard, Upload, Landmark, Smartphone, ShieldCheck, FileText,
   AlertCircle, Wallet as WalletIcon, History, MessageSquare, 
   ArrowUpRight, Clock, CheckCircle2, Copy, Check, Bell, X, Trash2,
-  Activity, Users
+  Activity, Users, QrCode
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import emailjs from '@emailjs/browser';
@@ -35,7 +35,7 @@ export default function BillingPageView({ user: propUser }: any) {
   const [copied, setCopied] = useState(false);
   const [copiedBOC, setCopiedBOC] = useState(false);
   const [copiedPayId, setCopiedPayId] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'binance' | 'bank'>('binance');
+  const [paymentMethod, setPaymentMethod] = useState<'binance' | 'bank' | 'lankaqr'>('binance');
   const [userBalance, setUserBalance] = useState({ total_balance: "0.00", pending_balance: "0.00" });
   
   const [history, setHistory] = useState<any[]>([]);
@@ -382,6 +382,33 @@ export default function BillingPageView({ user: propUser }: any) {
 
   return (
     <div className="relative animate-fade-in pb-32">
+      <style>{`
+        @keyframes cryptoFloat {
+          0%   { transform: translateY(0px) rotate(0deg); }
+          50%  { transform: translateY(-10px) rotate(0.5deg); }
+          100% { transform: translateY(0px) rotate(0deg); }
+        }
+        @keyframes cryptoOrb1 {
+          from { transform: translate(0, 0) scale(1); }
+          to   { transform: translate(30px, 20px) scale(1.2); }
+        }
+        @keyframes neonPulse {
+          0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(240,185,11,0.5), 0 0 30px rgba(240,185,11,0.2); }
+          50%      { opacity: 0.85; box-shadow: 0 0 20px rgba(240,185,11,0.8), 0 0 50px rgba(240,185,11,0.3); }
+        }
+        @keyframes neonPulseEmerald {
+          0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(16,185,129,0.5), 0 0 30px rgba(16,185,129,0.2); }
+          50%      { opacity: 0.85; box-shadow: 0 0 20px rgba(16,185,129,0.8), 0 0 50px rgba(16,185,129,0.3); }
+        }
+        @keyframes scanLine {
+          0%   { top: 0%; opacity: 0.8; }
+          100% { top: 100%; opacity: 0; }
+        }
+        @keyframes gridShimmer {
+          0%   { background-position: 0% 0%; }
+          100% { background-position: 100% 100%; }
+        }
+      `}</style>
       {/* ─── TOAST SYSTEM ──────────────────────────────────────────────────── */}
       {toast.show && (
         <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[250] w-[90%] max-w-md">
@@ -613,7 +640,7 @@ export default function BillingPageView({ user: propUser }: any) {
 
           {/* ─── PAYMENT METHOD CHOOSE SELECTOR ────────────────────────────── */}
           <div className="flex justify-center my-4">
-            <div className="inline-flex p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-md w-full">
+            <div className="inline-flex p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-xl w-full">
               <button 
                 type="button"
                 onClick={() => setPaymentMethod('binance')}
@@ -624,6 +651,17 @@ export default function BillingPageView({ user: propUser }: any) {
                 }`}
               >
                 <Smartphone size={14} /> Binance Pay
+              </button>
+              <button 
+                type="button"
+                onClick={() => setPaymentMethod('lankaqr')}
+                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                  paymentMethod === 'lankaqr' 
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/20' 
+                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold'
+                }`}
+              >
+                <QrCode size={14} /> Lanka QR Pay
               </button>
               <button 
                 type="button"
@@ -643,8 +681,7 @@ export default function BillingPageView({ user: propUser }: any) {
             
             {/* ── LEFT SIDE: Payment details ────────────────────────────────── */}
             <div className="lg:col-span-5 space-y-6">
-              
-              {paymentMethod === 'binance' ? (
+              {paymentMethod === 'binance' && (
                 /* Binance Pay Section */
                 <div className="relative">
                   <div style={{
@@ -656,30 +693,6 @@ export default function BillingPageView({ user: propUser }: any) {
                       filter: 'blur(40px)', animation: 'cryptoOrb1 6s ease-in-out infinite alternate'
                     }} />
                   </div>
-
-                  <style>{`
-                    @keyframes cryptoFloat {
-                      0%   { transform: translateY(0px) rotate(0deg); }
-                      50%  { transform: translateY(-10px) rotate(0.5deg); }
-                      100% { transform: translateY(0px) rotate(0deg); }
-                    }
-                    @keyframes cryptoOrb1 {
-                      from { transform: translate(0, 0) scale(1); }
-                      to   { transform: translate(30px, 20px) scale(1.2); }
-                    }
-                    @keyframes neonPulse {
-                      0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(240,185,11,0.5), 0 0 30px rgba(240,185,11,0.2); }
-                      50%      { opacity: 0.85; box-shadow: 0 0 20px rgba(240,185,11,0.8), 0 0 50px rgba(240,185,11,0.3); }
-                    }
-                    @keyframes scanLine {
-                      0%   { top: 0%; opacity: 0.8; }
-                      100% { top: 100%; opacity: 0; }
-                    }
-                    @keyframes gridShimmer {
-                      0%   { background-position: 0% 0%; }
-                      100% { background-position: 100% 100%; }
-                    }
-                  `}</style>
 
                   <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono mb-4 flex items-center gap-2">
                     <span style={{ color: '#F0B90B' }}>◈</span> CRYPTO PAY — BINANCE
@@ -784,7 +797,7 @@ export default function BillingPageView({ user: propUser }: any) {
                           onClick={() => copyPayId('1239104509')}
                           style={{
                             display: 'flex', alignItems: 'center', gap: '6px',
-                            padding: '8px 18px', borderRadius: '10px', border: 'none', cursor: 'pointer',
+                            padding: '8px 18px', borderRadius: '10px', cursor: 'pointer',
                             background: copiedPayId ? 'rgba(16,185,129,0.2)' : 'rgba(240,185,11,0.15)',
                             color: copiedPayId ? '#10B981' : '#F0B90B',
                             fontSize: '9px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em',
@@ -801,7 +814,107 @@ export default function BillingPageView({ user: propUser }: any) {
                     </div>
                   </div>
                 </div>
-              ) : (
+              )}
+
+              {paymentMethod === 'lankaqr' && (
+                /* Lanka QR Pay Section */
+                <div className="relative">
+                  <div style={{
+                    position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', borderRadius: '2.5rem'
+                  }}>
+                    <div style={{
+                      position: 'absolute', top: '-40px', left: '10%', width: '300px', height: '300px',
+                      background: 'radial-gradient(circle, rgba(16,185,129,0.15) 0%, transparent 70%)',
+                      filter: 'blur(40px)', animation: 'cryptoOrb1 6s ease-in-out infinite alternate'
+                    }} />
+                  </div>
+
+                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono mb-4 flex items-center gap-2">
+                    <span style={{ color: '#10B981' }}>◈</span> LANKA QR PAY
+                  </h3>
+
+                  <div className="flex flex-col gap-5">
+                    <div
+                      style={{
+                        animation: 'cryptoFloat 5s ease-in-out infinite',
+                        background: 'linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(10,16,32,0.98) 100%)',
+                        border: '1px solid rgba(16,185,129,0.35)',
+                        borderRadius: '2rem',
+                        padding: '1.5rem',
+                        boxShadow: '0 0 0 1px rgba(16,185,129,0.1), 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)',
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      <div style={{
+                        position: 'absolute', inset: 0,
+                        backgroundImage: 'linear-gradient(rgba(16,185,129,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.04) 1px, transparent 1px)',
+                        backgroundSize: '24px 24px',
+                        animation: 'gridShimmer 20s linear infinite',
+                        pointerEvents: 'none'
+                      }} />
+
+                      {[['top-3 left-3 border-t border-l', 'rounded-tl-lg'], ['top-3 right-3 border-t border-r', 'rounded-tr-lg'], ['bottom-3 left-3 border-b border-l', 'rounded-bl-lg'], ['bottom-3 right-3 border-b border-r', 'rounded-br-lg']].map(([pos], i) => (
+                        <div key={i} className={`absolute ${pos} w-5 h-5`} style={{ borderColor: 'rgba(16,185,129,0.6)', borderWidth: '2px', borderStyle: 'solid', borderRadius: '3px' }} />
+                      ))}
+
+                      <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-2">
+                            <div style={{
+                              width: '28px', height: '28px', borderRadius: '8px',
+                              background: 'linear-gradient(135deg, #10B981, #059669)',
+                              display: 'flex', alignItems: 'center', justify: 'center',
+                              boxShadow: '0 0 12px rgba(16,185,129,0.5)'
+                            }}>
+                              <QrCode size={14} className="text-white" />
+                            </div>
+                            <div>
+                              <p style={{ fontSize: '10px', fontWeight: 900, color: '#10B981', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Lanka QR</p>
+                              <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Scan to Pay</p>
+                            </div>
+                          </div>
+                          <div style={{
+                            fontSize: '7px', fontWeight: 900, color: '#10B981',
+                            background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)',
+                            borderRadius: '999px', padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.1em',
+                            animation: 'neonPulseEmerald 2s ease-in-out infinite'
+                          }}>
+                            ● LIVE
+                          </div>
+                        </div>
+
+                        <div style={{
+                          position: 'relative',
+                          background: '#fff',
+                          borderRadius: '1.25rem',
+                          padding: '12px',
+                          boxShadow: '0 0 30px rgba(16,185,129,0.2), 0 0 0 1px rgba(16,185,129,0.15)',
+                          overflow: 'hidden'
+                        }}>
+                          <div style={{
+                            position: 'absolute', left: 0, right: 0, height: '2px',
+                            background: 'linear-gradient(90deg, transparent, rgba(16,185,129,0.8), transparent)',
+                            animation: 'scanLine 2.5s linear infinite',
+                            pointerEvents: 'none', zIndex: 10
+                          }} />
+                          <img
+                            src="/lanka-qr.jpg"
+                            alt="Lanka QR Code"
+                            style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '0.75rem' }}
+                          />
+                        </div>
+
+                        <p style={{ textAlign: 'center', fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.35)', marginTop: '10px', textTransform: 'uppercase', letterSpacing: '0.15em' }}>
+                          Open Bank App → scan & pay
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {paymentMethod === 'bank' && (
                 /* Bank Cards */
                 <>
                   <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono flex items-center gap-2">
@@ -889,7 +1002,7 @@ export default function BillingPageView({ user: propUser }: any) {
             <div className="lg:col-span-7 space-y-6">
               
               {/* Contextual instruction block */}
-              {paymentMethod === 'binance' ? (
+              {paymentMethod === 'binance' && (
                 <div style={{
                   background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
                   border: '1px solid rgba(255,255,255,0.06)',
@@ -919,7 +1032,41 @@ export default function BillingPageView({ user: propUser }: any) {
                     </div>
                   ))}
                 </div>
-              ) : (
+              )}
+
+              {paymentMethod === 'lankaqr' && (
+                <div style={{
+                  background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: '1.75rem',
+                  padding: '1.5rem'
+                }}>
+                  <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.2em', marginBottom: '1rem' }}>How it works (Lanka QR Pay)</p>
+                  {[
+                    { step: '01', icon: <Smartphone size={15} />, title: 'Open Bank App', desc: 'Launch FriMi, Genie, Flash, Solo, Pay+ or any Sri Lankan banking app' },
+                    { step: '02', icon: <QrCode size={15} />, title: 'Scan QR Code', desc: 'Scan the QR code displayed on the left' },
+                    { step: '03', icon: <ArrowUpRight size={15} />, title: 'Confirm & Transfer', desc: 'Enter/confirm payment amount in LKR and complete the transfer' },
+                    { step: '04', icon: <Upload size={15} />, title: 'Upload Slip', desc: 'Enter the exact LKR amount below and upload your transaction slip/screenshot' },
+                  ].map(({ step, icon, title, desc }) => (
+                    <div key={step} className="flex gap-4" style={{ marginBottom: '0.75rem', position: 'relative' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+                        <div style={{
+                          width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
+                          background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10B981'
+                        }}>{icon}</div>
+                        {step !== '04' && <div style={{ width: '1px', flex: 1, minHeight: '10px', background: 'linear-gradient(180deg, rgba(16,185,129,0.25), transparent)', marginTop: '4px' }} />}
+                      </div>
+                      <div style={{ paddingTop: '2px' }}>
+                        <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{title}</p>
+                        <p style={{ fontSize: '8px', fontWeight: 600, color: 'rgba(255,255,255,0.35)' }}>{desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {paymentMethod === 'bank' && (
                 <div style={{
                   background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
                   border: '1px solid rgba(255,255,255,0.06)',
@@ -953,8 +1100,8 @@ export default function BillingPageView({ user: propUser }: any) {
               {/* Deposit Form Card */}
               <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] p-6 md:p-8 border border-slate-200 dark:border-white/5 shadow-sm">
                 <h3 className="text-lg font-black text-slate-900 dark:text-white tracking-tight mb-6 flex items-center gap-2 font-mono uppercase">
-                  <ArrowUpRight size={18} className={paymentMethod === 'binance' ? 'text-amber-500' : 'text-blue-500'} /> 
-                  UPLOAD RECEIPT ({paymentMethod === 'binance' ? 'Binance' : 'Bank'})
+                  <ArrowUpRight size={18} className={paymentMethod === 'binance' ? 'text-amber-500' : paymentMethod === 'lankaqr' ? 'text-emerald-500' : 'text-blue-500'} /> 
+                  UPLOAD RECEIPT ({paymentMethod === 'binance' ? 'Binance' : paymentMethod === 'lankaqr' ? 'Lanka QR' : 'Bank'})
                 </h3>
 
                 <form onSubmit={handleUpload} className="space-y-6">
@@ -1003,6 +1150,8 @@ export default function BillingPageView({ user: propUser }: any) {
                     <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginLeft: '4px', marginTop: '6px' }}>
                       {paymentMethod === 'binance' 
                         ? 'Enter the LKR amount you want to credit — USDT equivalent shown above.' 
+                        : paymentMethod === 'lankaqr'
+                        ? 'Enter the exact LKR amount paid via Lanka QR.'
                         : 'Enter the exact LKR amount specified on your bank transfer slip.'}
                     </p>
                   </div>
@@ -1036,6 +1185,8 @@ export default function BillingPageView({ user: propUser }: any) {
                     className={`w-full text-white py-4 rounded-2xl font-black text-[11px] uppercase tracking-[0.3em] shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 flex items-center justify-center min-h-[56px] ${
                       paymentMethod === 'binance' 
                         ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20' 
+                        : paymentMethod === 'lankaqr'
+                        ? 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
                         : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20'
                     }`}
                   >
