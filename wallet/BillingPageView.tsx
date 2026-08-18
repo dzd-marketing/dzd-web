@@ -640,7 +640,7 @@ export default function BillingPageView({ user: propUser }: any) {
 
           {/* ─── PAYMENT METHOD CHOOSE SELECTOR ────────────────────────────── */}
           <div className="flex justify-center my-4">
-            <div className="inline-flex p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-xl w-full">
+            <div className="flex flex-col sm:flex-row p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-xl w-full gap-1 sm:gap-0">
               <button 
                 type="button"
                 onClick={() => setPaymentMethod('binance')}
@@ -701,7 +701,6 @@ export default function BillingPageView({ user: propUser }: any) {
                   <div className="flex flex-col gap-5">
                     <div
                       style={{
-                        animation: 'cryptoFloat 5s ease-in-out infinite',
                         background: 'linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(10,16,32,0.98) 100%)',
                         border: '1px solid rgba(240,185,11,0.35)',
                         borderRadius: '2rem',
@@ -836,7 +835,6 @@ export default function BillingPageView({ user: propUser }: any) {
                   <div className="flex flex-col gap-5">
                     <div
                       style={{
-                        animation: 'cryptoFloat 5s ease-in-out infinite',
                         background: 'linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(10,16,32,0.98) 100%)',
                         border: '1px solid rgba(16,185,129,0.35)',
                         borderRadius: '2rem',
