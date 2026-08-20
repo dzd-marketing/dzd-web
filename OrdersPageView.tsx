@@ -487,6 +487,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   }, [filteredOrders, usdRate]);
 
 // ── Place order ───────────────────────────────────────────────────────────
+// ── Place order ───────────────────────────────────────────────────────────
 const placeOrder = async (e: React.FormEvent) => {
   e.preventDefault();
   if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
@@ -526,7 +527,8 @@ const placeOrder = async (e: React.FormEvent) => {
   
   setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
   try {
-    // ✅ STEP 1: First deduct user balance and save order as QUEUE
+    const API_BASE_URL = 'https://api.dzd-marketing.site';
+    
     const params: Record<string, string> = { 
       action: 'add', 
       service: selectedServiceId, 
@@ -538,8 +540,8 @@ const placeOrder = async (e: React.FormEvent) => {
     }
     if (usernames) params.usernames = usernames;
     
-    // ✅ STEP 2: Call BACKEND API to save order as QUEUE first
-    const saveOrderRes = await fetch('https://api.dzd-marketing.site/api/orders/create-queue-order', {
+    // ✅ STEP 1: Call Single API Endpoint - Backend decides Normal vs Queue
+    const response = await fetch(`${API_BASE_URL}/api/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -551,43 +553,46 @@ const placeOrder = async (e: React.FormEvent) => {
         charge: finalPrice.toFixed(2),
         currency: 'LKR',
         link,
-        status: 'QUEUE', // ✅ Save as QUEUE first
-        apiParams: params // Store API params for later
+        start_count: 0,
+        remains: finalQuantity,
+        status: 'Pending',
+        apiParams: params,
+        providerCharge: 50.00
       })
     });
     
-    const saveResult = await saveOrderRes.json();
-    if (!saveResult.success) {
-      throw new Error(saveResult.error || 'Failed to save order');
+    const result = await response.json();
+    
+    if (!result.success) {
+      throw new Error(result.error || 'Failed to place order');
     }
     
-    const orderId = saveResult.orderId;
+    const orderId = result.orderId;
+    const isQueue = result.queue_order || false;
     
-    // ✅ STEP 3: Deduct user balance
+    // ✅ STEP 2: Deduct user balance (After order is saved)
     const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
       method: 'POST', 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
         userId: currentUser.uid, 
         amount: finalPrice,
-        description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'} (Queued)`
+        description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}${isQueue ? ' (Queued)' : ''}`
       }),
     });
     const deductResult = await deductRes.json();
     if (!deductResult.success) {
-      // Rollback - delete the queued order
-      await fetch(`https://api.dzd-marketing.site/api/orders/delete-order/${orderId}`, { method: 'DELETE' });
       throw new Error(deductResult.error || 'Failed to deduct from wallet.');
     }
     
     await fetchUserBalance(currentUser.uid);
     
-    // ✅ STEP 4: Show success with QUEUE status
+    // ✅ STEP 3: Show success with appropriate status
     setOrderSuccess({ 
       order: orderId, 
-      message: 'Order queued! Will be processed when provider balance is available.', 
+      message: isQueue ? 'Order queued! Will be processed when provider balance is available.' : 'Order placed successfully!',
       price: finalPrice.toFixed(2),
-      status: 'QUEUE'
+      status: isQueue ? 'QUEUE' : 'PENDING'
     });
     
     // Clear form
@@ -601,7 +606,7 @@ const placeOrder = async (e: React.FormEvent) => {
     setServiceSearch(''); 
     setShowServiceDropdown(false);
     
-    // Reload orders to show QUEUE status
+    // Reload orders
     await loadUserOrders();
     
     setTimeout(() => { 
