@@ -539,7 +539,7 @@ const placeOrder = async (e: React.FormEvent) => {
     if (usernames) params.usernames = usernames;
     
     // ✅ STEP 2: Call BACKEND API to save order as QUEUE first
-    const saveOrderRes = await fetch('/api/orders/create-queue-order', {
+    const saveOrderRes = await fetch('https://api.dzd-marketing.site/api/orders/create-queue-order', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -576,7 +576,7 @@ const placeOrder = async (e: React.FormEvent) => {
     const deductResult = await deductRes.json();
     if (!deductResult.success) {
       // Rollback - delete the queued order
-      await fetch(`/api/orders/delete-order/${orderId}`, { method: 'DELETE' });
+      await fetch(`https://api.dzd-marketing.site/api/orders/delete-order/${orderId}`, { method: 'DELETE' });
       throw new Error(deductResult.error || 'Failed to deduct from wallet.');
     }
     
