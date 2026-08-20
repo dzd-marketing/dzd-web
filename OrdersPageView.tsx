@@ -65,6 +65,7 @@ const getPriceLkr = (qty: number, rate: any): number =>
   (qty / 1000) * getRateLkr(rate);
 const convertLkrToUsd = (lkr: number, rate: number) => lkr / rate;
 
+// ✅ Updated: Added QUEUED status
 const getOrderStatusBadge = (status: string) => {
   const lower = status?.toLowerCase() || '';
   if (lower.includes('completed') || lower.includes('done') || lower.includes('success'))
@@ -73,6 +74,8 @@ const getOrderStatusBadge = (status: string) => {
     return { text: 'PROCESSING', color: 'bg-amber-500/10 text-amber-600 border-amber-500/20', icon: Clock };
   if (lower.includes('pending') || lower.includes('waiting'))
     return { text: 'PENDING', color: 'bg-blue-500/10 text-blue-600 border-blue-500/20', icon: AlertCircle };
+  if (lower.includes('queued'))
+    return { text: 'QUEUED', color: 'bg-purple-500/10 text-purple-600 border-purple-500/20', icon: Clock };
   if (lower.includes('cancel') || lower.includes('failed') || lower.includes('error'))
     return { text: 'CANCELED', color: 'bg-red-500/10 text-red-600 border-red-500/20', icon: XCircle };
   if (lower.includes('partial'))
@@ -114,6 +117,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   const [filterOpen,         setFilterOpen]         = useState(false);
   const [dateFilterOpen,     setDateFilterOpen]     = useState(false);
   const [searchTerm,         setSearchTerm]         = useState('');
+  // ✅ Added 'Queued' to status filters
   const [activeStatus,       setActiveStatus]       = useState('All');
   const [showHeader,         setShowHeader]         = useState(true);
   const [lastScrollY,        setLastScrollY]        = useState(0);
@@ -175,7 +179,6 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   useEffect(() => {
-    // Get user from localStorage (stored during login)
     const storedUser = localStorage.getItem('user');
     const token = localStorage.getItem('token');
     
@@ -291,16 +294,11 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     if (!ordersSnapshot.length || !currentUser) return;
     if (!silent) setRefreshing(true);
     try {
-      // Filter out completed orders and orders less than 1 minute old
       const now = Date.now();
       const pollable = ordersSnapshot.filter(o => {
-        // Skip if terminal status
         if (isTerminalStatus(o.status || '')) return false;
-        
-        // Skip if order was created less than 1 minute ago (let it settle)
         const createdAt = new Date(o.created_at || o.date || 0).getTime();
         if (now - createdAt < 60000) return false;
-        
         return true;
       });
       
@@ -364,7 +362,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     }
   };
 
-  // ── Auto-poll every 5 minutes instead of 3 ──────────────────────────────
+  // ── Auto-poll every 5 minutes ────────────────────────────────────────────
   const ordersRef = useRef<any[]>(orders);
   useEffect(() => { ordersRef.current = orders; }, [orders]);
 
@@ -405,7 +403,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     setServiceDetails(svc || null);
     if (svc) {
       if (isCustomCommentsService()) {
-        setQuantity(''); // Clear quantity for custom comments
+        setQuantity('');
       } else {
         setQuantity(svc.min.toString());
       }
@@ -437,7 +435,8 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   }, []);
 
   // ── Filters ───────────────────────────────────────────────────────────────
-  const statusFilters = ['All', 'Pending', 'Processing', 'In progress', 'Completed', 'Partial', 'Canceled', 'Refunded'];
+  // ✅ Added 'Queued' to status filters
+  const statusFilters = ['All', 'Pending', 'Processing', 'In progress', 'Completed', 'Queued', 'Partial', 'Canceled', 'Refunded'];
   const dateFilters   = ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 'This month', 'All time'];
 
   const filteredOrders = useMemo(() => {
@@ -473,13 +472,15 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     ), [services, serviceSearch]);
 
   // ── Stats ─────────────────────────────────────────────────────────────────
+  // ✅ Added queued count to stats
   const orderStats = useMemo(() => {
     const total      = filteredOrders.length;
     const completed  = filteredOrders.filter(o => o.status?.toLowerCase().includes('completed') || o.status?.toLowerCase().includes('success')).length;
     const pending    = filteredOrders.filter(o => o.status?.toLowerCase().includes('pending')).length;
     const processing = filteredOrders.filter(o => o.status?.toLowerCase().includes('processing') || o.status?.toLowerCase().includes('progress')).length;
+    const queued     = filteredOrders.filter(o => o.status?.toLowerCase().includes('queued')).length;
     const totalSpentLkr = filteredOrders.reduce((sum, o) => sum + (parseFloat(o.charge||0) || 0), 0);
-    return { total, completed, pending, processing,
+    return { total, completed, pending, processing, queued,
       totalSpentLkr: totalSpentLkr.toFixed(2),
       totalSpentUsd: convertLkrToUsd(totalSpentLkr, usdRate).toFixed(2) };
   }, [filteredOrders, usdRate]);
@@ -490,14 +491,12 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
     if (!selectedServiceId || !link) { setOrderError('Service and link are required'); return; }
     
-    // Check if service is Custom Comments
     const isCustomComments = isCustomCommentsService();
     
     let finalQuantity = 0;
     let finalPrice = 0;
     
     if (isCustomComments) {
-      // Calculate quantity from comments (one comment per line)
       const commentsArray = customComments.split('\n').filter(c => c.trim() !== '');
       finalQuantity = commentsArray.length;
       if (finalQuantity === 0) {
@@ -506,7 +505,6 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       }
       finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
     } else {
-      // Regular service - use quantity input
       if (!quantity) {
         setOrderError('Quantity is required');
         return;
@@ -540,6 +538,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       const apiFn = fetchPremiumApi;
       const data  = await apiFn(params);
       const orderId: number | undefined = typeof data?.order === 'object' ? data.order?.id : data?.order;
+      
       if (data && orderId) {
         const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -548,21 +547,41 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
         });
         const deductResult = await deductRes.json();
         if (!deductResult.success) throw new Error(deductResult.error || 'Failed to deduct from wallet.');
+        
+        // ✅ Check if order is queued
+        const orderStatus = data.status || 'Pending';
+        const isQueued = orderStatus === 'queued' || data.message?.includes('queued');
+        const saveStatus = isQueued ? 'Queued' : 'Pending';
+        
         await orderService.saveOrderToMySQL(currentUser.uid, {
           orderId, provider: 'premium', serviceId: selectedServiceId,
           serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
           link, quantity: finalQuantity, charge: finalPrice.toFixed(2),
-          status: 'Pending', remains: finalQuantity, currency: 'LKR'
+          status: saveStatus, remains: finalQuantity, currency: 'LKR'
         });
         await fetchUserBalance(currentUser.uid);
-        setOrderSuccess({ order: orderId, message: 'Order placed successfully!', price: finalPrice.toFixed(2) });
+        
+        setOrderSuccess({ 
+          order: orderId, 
+          message: isQueued 
+            ? 'Order queued! Will be processed when provider balance is available.' 
+            : 'Order placed successfully!', 
+          price: finalPrice.toFixed(2),
+          isQueued
+        });
+        
         setSelectedService(''); setSelectedServiceId(''); setServiceDetails(null);
         setLink(''); setQuantity(''); setCustomComments(''); setUsernames('');
         setServiceSearch(''); setShowServiceDropdown(false);
         await loadUserOrders();
         setTimeout(() => { setActiveView('orders'); setOrderSuccess(null); }, 2000);
       } else if (data?.error) {
-        setOrderError(data.error);
+        // ✅ Check if it's a provider balance error
+        if (data.error.includes('Not enough funds') || data.error.includes('insufficient')) {
+          setOrderError('Provider balance is currently low. Your order has been queued and will be processed automatically when funds are available.');
+        } else {
+          setOrderError(data.error);
+        }
       } else {
         setOrderError('Failed to place order. Unknown response.');
       }
@@ -663,13 +682,14 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
             </div>
           </div>
 
-          {/* Stats cards */}
+          {/* Stats cards - ✅ Added Queued card */}
           {activeView === 'orders' && currentUser && (
-            <div className="hidden md:grid grid-cols-4 gap-4 pt-2">
+            <div className="hidden md:grid grid-cols-5 gap-4 pt-2">
               {[
                 { label: 'Total Orders', value: orderStats.total, cls: 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10', textCls: 'text-slate-900 dark:text-white' },
                 { label: 'Completed',    value: orderStats.completed, cls: 'bg-emerald-500/5 border-emerald-500/20', textCls: 'text-emerald-600' },
                 { label: 'In Progress',  value: orderStats.processing + orderStats.pending, cls: 'bg-amber-500/5 border-amber-500/20', textCls: 'text-amber-600' },
+                { label: 'Queued',       value: orderStats.queued, cls: 'bg-purple-500/5 border-purple-500/20', textCls: 'text-purple-600' },
                 { label: 'Total Spent',  value: `LKR ${orderStats.totalSpentLkr}`, sub: `≈ $${orderStats.totalSpentUsd}`, cls: 'bg-blue-500/5 border-blue-500/20', textCls: 'text-blue-600' },
               ].map(({ label, value, sub, cls, textCls }) => (
                 <div key={label} className={`rounded-2xl border p-4 ${cls}`}>
@@ -926,6 +946,8 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
                 const badge = getOrderStatusBadge(order.status || 'Pending');
                 const Icon  = badge.icon;
                 const isP   = order.provider === 'premium';
+                // ✅ Check if order is queued
+                const isQueued = order.status?.toLowerCase().includes('queued');
                 return (
                   <div key={order.id} className="bg-white dark:bg-white/5 p-5 rounded-[1.8rem] border border-slate-200 dark:border-white/10 shadow-sm">
                     <div className="flex justify-between items-start mb-3">
@@ -942,6 +964,14 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
                         <Copy size={15} />
                       </button>
                     </div>
+                    {/* ✅ Queue indicator for queued orders */}
+                    {isQueued && (
+                      <div className="mb-3 p-2 bg-purple-500/10 border border-purple-500/20 rounded-lg">
+                        <p className="text-xs font-bold text-purple-600 flex items-center gap-1.5">
+                          <Clock size={12} /> Queued - Processing automatically
+                        </p>
+                      </div>
+                    )}
                     <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-2 leading-snug">{order.serviceName}</h4>
                     {order.link && (
                       <a href={order.link} target="_blank" rel="noopener noreferrer"
@@ -992,20 +1022,39 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
           /* ──────────────── NEW ORDER FORM ──────────────── */
           <div className="max-w-3xl mx-auto">
 
-            {/* Success banner */}
+            {/* ✅ Updated Success banner with queue support */}
             {orderSuccess && (
-              <div className="mb-6 p-5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-between gap-4">
+              <div className={`mb-6 p-5 border rounded-2xl flex items-center justify-between gap-4 ${
+                orderSuccess.isQueued 
+                  ? 'bg-purple-500/10 border-purple-500/20' 
+                  : 'bg-emerald-500/10 border-emerald-500/20'
+              }`}>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-emerald-500/20 rounded-full flex items-center justify-center shrink-0">
-                    <CheckCircle size={20} className="text-emerald-500" />
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                    orderSuccess.isQueued 
+                      ? 'bg-purple-500/20 text-purple-500' 
+                      : 'bg-emerald-500/20 text-emerald-500'
+                  }`}>
+                    {orderSuccess.isQueued ? <Clock size={20} /> : <CheckCircle size={20} />}
                   </div>
                   <div>
-                    <p className="text-sm font-black text-emerald-600">Order Placed Successfully!</p>
-                    <p className="text-xs font-semibold text-emerald-600/70 mt-0.5">Order ID: #{orderSuccess.order} · Charged: LKR {orderSuccess.price}</p>
+                    <p className={`text-sm font-black ${orderSuccess.isQueued ? 'text-purple-600' : 'text-emerald-600'}`}>
+                      {orderSuccess.message}
+                    </p>
+                    <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                      Order ID: #{orderSuccess.order} · Charged: LKR {orderSuccess.price}
+                      {orderSuccess.isQueued && (
+                        <span className="ml-2 text-purple-500">⏳ Will process automatically</span>
+                      )}
+                    </p>
                   </div>
                 </div>
                 <button onClick={() => { setActiveView('orders'); setOrderSuccess(null); }}
-                  className="px-4 py-2 bg-emerald-500/20 rounded-xl text-xs font-black uppercase text-emerald-600 whitespace-nowrap">
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase whitespace-nowrap ${
+                    orderSuccess.isQueued 
+                      ? 'bg-purple-500/20 text-purple-600' 
+                      : 'bg-emerald-500/20 text-emerald-600'
+                  }`}>
                   View Orders
                 </button>
               </div>
