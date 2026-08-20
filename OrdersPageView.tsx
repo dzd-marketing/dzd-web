@@ -69,8 +69,6 @@ const getOrderStatusBadge = (status: string) => {
   const lower = status?.toLowerCase() || '';
   if (lower.includes('completed') || lower.includes('done') || lower.includes('success'))
     return { text: 'COMPLETED', color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20', icon: CheckCircle };
-  if (lower.includes('queue') || lower.includes('queued'))
-    return { text: 'QUEUED', color: 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20', icon: Clock };
   if (lower.includes('processing') || lower.includes('in progress'))
     return { text: 'PROCESSING', color: 'bg-amber-500/10 text-amber-600 border-amber-500/20', icon: Clock };
   if (lower.includes('pending') || lower.includes('waiting'))
@@ -439,7 +437,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   }, []);
 
   // ── Filters ───────────────────────────────────────────────────────────────
-  const statusFilters = ['All', 'Queue', 'Pending', 'Processing', 'In progress', 'Completed', 'Partial', 'Canceled', 'Refunded'];
+  const statusFilters = ['All', 'Pending', 'Processing', 'In progress', 'Completed', 'Partial', 'Canceled', 'Refunded'];
   const dateFilters   = ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 'This month', 'All time'];
 
   const filteredOrders = useMemo(() => {
@@ -486,140 +484,94 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       totalSpentUsd: convertLkrToUsd(totalSpentLkr, usdRate).toFixed(2) };
   }, [filteredOrders, usdRate]);
 
-// ── Place order ───────────────────────────────────────────────────────────
-// ── Place order ───────────────────────────────────────────────────────────
-const placeOrder = async (e: React.FormEvent) => {
-  e.preventDefault();
-  if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
-  if (!selectedServiceId || !link) { setOrderError('Service and link are required'); return; }
-  
-  // Check if service is Custom Comments
-  const isCustomComments = isCustomCommentsService();
-  
-  let finalQuantity = 0;
-  let finalPrice = 0;
-  
-  if (isCustomComments) {
-    const commentsArray = customComments.split('\n').filter(c => c.trim() !== '');
-    finalQuantity = commentsArray.length;
-    if (finalQuantity === 0) {
-      setOrderError('Please enter at least one comment');
-      return;
-    }
-    finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
-  } else {
-    if (!quantity) {
-      setOrderError('Quantity is required');
-      return;
-    }
-    finalQuantity = parseInt(quantity) || 0;
-    if (finalQuantity < 1) {
-      setOrderError('Quantity must be at least 1');
-      return;
-    }
-    finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
-  }
-  
-  if (finalPrice > parseFloat(userBalance.total_balance)) {
-    setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
-    return;
-  }
-  
-  setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
-  try {
-    const API_BASE_URL = 'https://api.dzd-marketing.site';
+  // ── Place order ───────────────────────────────────────────────────────────
+  const placeOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
+    if (!selectedServiceId || !link) { setOrderError('Service and link are required'); return; }
     
-    const params: Record<string, string> = { 
-      action: 'add', 
-      service: selectedServiceId, 
-      link, 
-      quantity: finalQuantity.toString() 
-    };
+    // Check if service is Custom Comments
+    const isCustomComments = isCustomCommentsService();
+    
+    let finalQuantity = 0;
+    let finalPrice = 0;
+    
     if (isCustomComments) {
-      params.comments = customComments;
-    }
-    if (usernames) params.usernames = usernames;
-    
-    // ✅ STEP 1: Call Single API Endpoint - Backend decides Normal vs Queue
-    const response = await fetch(`${API_BASE_URL}/api/orders`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: currentUser.uid,
-        serviceId: selectedServiceId,
-        serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
-        provider: 'premium',
-        quantity: finalQuantity,
-        charge: finalPrice.toFixed(2),
-        currency: 'LKR',
-        link,
-        start_count: 0,
-        remains: finalQuantity,
-        status: 'Pending',
-        apiParams: params,
-        providerCharge: 50.00
-      })
-    });
-    
-    const result = await response.json();
-    
-    if (!result.success) {
-      throw new Error(result.error || 'Failed to place order');
+      // Calculate quantity from comments (one comment per line)
+      const commentsArray = customComments.split('\n').filter(c => c.trim() !== '');
+      finalQuantity = commentsArray.length;
+      if (finalQuantity === 0) {
+        setOrderError('Please enter at least one comment');
+        return;
+      }
+      finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
+    } else {
+      // Regular service - use quantity input
+      if (!quantity) {
+        setOrderError('Quantity is required');
+        return;
+      }
+      finalQuantity = parseInt(quantity) || 0;
+      if (finalQuantity < 1) {
+        setOrderError('Quantity must be at least 1');
+        return;
+      }
+      finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
     }
     
-    const orderId = result.orderId;
-    const isQueue = result.queue_order || false;
-    
-    // ✅ STEP 2: Deduct user balance (After order is saved)
-    const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        userId: currentUser.uid, 
-        amount: finalPrice,
-        description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}${isQueue ? ' (Queued)' : ''}`
-      }),
-    });
-    const deductResult = await deductRes.json();
-    if (!deductResult.success) {
-      throw new Error(deductResult.error || 'Failed to deduct from wallet.');
+    if (finalPrice > parseFloat(userBalance.total_balance)) {
+      setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
+      return;
     }
     
-    await fetchUserBalance(currentUser.uid);
-    
-    // ✅ STEP 3: Show success with appropriate status
-    setOrderSuccess({ 
-      order: orderId, 
-      message: isQueue ? 'Order queued! Will be processed when provider balance is available.' : 'Order placed successfully!',
-      price: finalPrice.toFixed(2),
-      status: isQueue ? 'QUEUE' : 'PENDING'
-    });
-    
-    // Clear form
-    setSelectedService(''); 
-    setSelectedServiceId(''); 
-    setServiceDetails(null);
-    setLink(''); 
-    setQuantity(''); 
-    setCustomComments(''); 
-    setUsernames('');
-    setServiceSearch(''); 
-    setShowServiceDropdown(false);
-    
-    // Reload orders
-    await loadUserOrders();
-    
-    setTimeout(() => { 
-      setActiveView('orders'); 
-      setOrderSuccess(null); 
-    }, 3000);
-    
-  } catch (err: any) {
-    setOrderError(err.message || 'Order placement failed. Please try again.');
-  } finally {
-    setOrderLoading(false);
-  }
-};
+    setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
+    try {
+      const params: Record<string, string> = { 
+        action: 'add', 
+        service: selectedServiceId, 
+        link, 
+        quantity: finalQuantity.toString() 
+      };
+      if (isCustomComments) {
+        params.comments = customComments;
+      }
+      if (usernames) params.usernames = usernames;
+      
+      const apiFn = fetchPremiumApi;
+      const data  = await apiFn(params);
+      const orderId: number | undefined = typeof data?.order === 'object' ? data.order?.id : data?.order;
+      if (data && orderId) {
+        const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: currentUser.uid, amount: finalPrice,
+            description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}` }),
+        });
+        const deductResult = await deductRes.json();
+        if (!deductResult.success) throw new Error(deductResult.error || 'Failed to deduct from wallet.');
+        await orderService.saveOrderToMySQL(currentUser.uid, {
+          orderId, provider: 'premium', serviceId: selectedServiceId,
+          serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
+          link, quantity: finalQuantity, charge: finalPrice.toFixed(2),
+          status: 'Pending', remains: finalQuantity, currency: 'LKR'
+        });
+        await fetchUserBalance(currentUser.uid);
+        setOrderSuccess({ order: orderId, message: 'Order placed successfully!', price: finalPrice.toFixed(2) });
+        setSelectedService(''); setSelectedServiceId(''); setServiceDetails(null);
+        setLink(''); setQuantity(''); setCustomComments(''); setUsernames('');
+        setServiceSearch(''); setShowServiceDropdown(false);
+        await loadUserOrders();
+        setTimeout(() => { setActiveView('orders'); setOrderSuccess(null); }, 2000);
+      } else if (data?.error) {
+        setOrderError(data.error);
+      } else {
+        setOrderError('Failed to place order. Unknown response.');
+      }
+    } catch (err: any) {
+      setOrderError(err.message || 'Order placement failed. Please try again.');
+    } finally {
+      setOrderLoading(false);
+    }
+  };
 
   // ── Misc ──────────────────────────────────────────────────────────────────
   const handleLoadMore = () => setVisibleCount(prev => prev + PAGE_SIZE);
@@ -1042,27 +994,22 @@ const placeOrder = async (e: React.FormEvent) => {
 
             {/* Success banner */}
             {orderSuccess && (
-  <div className="mb-6 p-5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-between gap-4">
-    <div className="flex items-center gap-3">
-      <div className="w-10 h-10 bg-emerald-500/20 rounded-full flex items-center justify-center shrink-0">
-        <CheckCircle size={20} className="text-emerald-500" />
-      </div>
-      <div>
-        <p className="text-sm font-black text-emerald-600">Order {orderSuccess.status === 'QUEUE' ? 'Queued' : 'Placed'} Successfully!</p>
-        <p className="text-xs font-semibold text-emerald-600/70 mt-0.5">
-          Order ID: #{orderSuccess.order} · Charged: LKR {orderSuccess.price}
-          {orderSuccess.status === 'QUEUE' && (
-            <span className="ml-2 text-yellow-600">⏳ Waiting for provider balance</span>
-          )}
-        </p>
-      </div>
-    </div>
-    <button onClick={() => { setActiveView('orders'); setOrderSuccess(null); }}
-      className="px-4 py-2 bg-emerald-500/20 rounded-xl text-xs font-black uppercase text-emerald-600 whitespace-nowrap">
-      View Orders
-    </button>
-  </div>
-)}
+              <div className="mb-6 p-5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-emerald-500/20 rounded-full flex items-center justify-center shrink-0">
+                    <CheckCircle size={20} className="text-emerald-500" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-black text-emerald-600">Order Placed Successfully!</p>
+                    <p className="text-xs font-semibold text-emerald-600/70 mt-0.5">Order ID: #{orderSuccess.order} · Charged: LKR {orderSuccess.price}</p>
+                  </div>
+                </div>
+                <button onClick={() => { setActiveView('orders'); setOrderSuccess(null); }}
+                  className="px-4 py-2 bg-emerald-500/20 rounded-xl text-xs font-black uppercase text-emerald-600 whitespace-nowrap">
+                  View Orders
+                </button>
+              </div>
+            )}
 
             {/* Error banner */}
             {orderError && (
