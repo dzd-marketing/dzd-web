@@ -485,93 +485,138 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   }, [filteredOrders, usdRate]);
 
   // ── Place order ───────────────────────────────────────────────────────────
-  const placeOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
-    if (!selectedServiceId || !link) { setOrderError('Service and link are required'); return; }
-    
-    // Check if service is Custom Comments
-    const isCustomComments = isCustomCommentsService();
-    
-    let finalQuantity = 0;
-    let finalPrice = 0;
-    
-    if (isCustomComments) {
-      // Calculate quantity from comments (one comment per line)
-      const commentsArray = customComments.split('\n').filter(c => c.trim() !== '');
-      finalQuantity = commentsArray.length;
-      if (finalQuantity === 0) {
-        setOrderError('Please enter at least one comment');
-        return;
-      }
-      finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
-    } else {
-      // Regular service - use quantity input
-      if (!quantity) {
-        setOrderError('Quantity is required');
-        return;
-      }
-      finalQuantity = parseInt(quantity) || 0;
-      if (finalQuantity < 1) {
-        setOrderError('Quantity must be at least 1');
-        return;
-      }
-      finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
-    }
-    
-    if (finalPrice > parseFloat(userBalance.total_balance)) {
-      setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
+// ── Place order ───────────────────────────────────────────────────────────
+const placeOrder = async (e: React.FormEvent) => {
+  e.preventDefault();
+  if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
+  if (!selectedServiceId || !link) { setOrderError('Service and link are required'); return; }
+  
+  // Check if service is Custom Comments
+  const isCustomComments = isCustomCommentsService();
+  
+  let finalQuantity = 0;
+  let finalPrice = 0;
+  
+  if (isCustomComments) {
+    const commentsArray = customComments.split('\n').filter(c => c.trim() !== '');
+    finalQuantity = commentsArray.length;
+    if (finalQuantity === 0) {
+      setOrderError('Please enter at least one comment');
       return;
     }
-    
-    setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
-    try {
-      const params: Record<string, string> = { 
-        action: 'add', 
-        service: selectedServiceId, 
-        link, 
-        quantity: finalQuantity.toString() 
-      };
-      if (isCustomComments) {
-        params.comments = customComments;
-      }
-      if (usernames) params.usernames = usernames;
-      
-      const apiFn = fetchPremiumApi;
-      const data  = await apiFn(params);
-      const orderId: number | undefined = typeof data?.order === 'object' ? data.order?.id : data?.order;
-      if (data && orderId) {
-        const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: currentUser.uid, amount: finalPrice,
-            description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}` }),
-        });
-        const deductResult = await deductRes.json();
-        if (!deductResult.success) throw new Error(deductResult.error || 'Failed to deduct from wallet.');
-        await orderService.saveOrderToMySQL(currentUser.uid, {
-          orderId, provider: 'premium', serviceId: selectedServiceId,
-          serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
-          link, quantity: finalQuantity, charge: finalPrice.toFixed(2),
-          status: 'Pending', remains: finalQuantity, currency: 'LKR'
-        });
-        await fetchUserBalance(currentUser.uid);
-        setOrderSuccess({ order: orderId, message: 'Order placed successfully!', price: finalPrice.toFixed(2) });
-        setSelectedService(''); setSelectedServiceId(''); setServiceDetails(null);
-        setLink(''); setQuantity(''); setCustomComments(''); setUsernames('');
-        setServiceSearch(''); setShowServiceDropdown(false);
-        await loadUserOrders();
-        setTimeout(() => { setActiveView('orders'); setOrderSuccess(null); }, 2000);
-      } else if (data?.error) {
-        setOrderError(data.error);
-      } else {
-        setOrderError('Failed to place order. Unknown response.');
-      }
-    } catch (err: any) {
-      setOrderError(err.message || 'Order placement failed. Please try again.');
-    } finally {
-      setOrderLoading(false);
+    finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
+  } else {
+    if (!quantity) {
+      setOrderError('Quantity is required');
+      return;
     }
-  };
+    finalQuantity = parseInt(quantity) || 0;
+    if (finalQuantity < 1) {
+      setOrderError('Quantity must be at least 1');
+      return;
+    }
+    finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
+  }
+  
+  if (finalPrice > parseFloat(userBalance.total_balance)) {
+    setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
+    return;
+  }
+  
+  setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
+  try {
+    
+    const params: Record<string, string> = { 
+      action: 'add', 
+      service: selectedServiceId, 
+      link, 
+      quantity: finalQuantity.toString() 
+    };
+    if (isCustomComments) {
+      params.comments = customComments;
+    }
+    if (usernames) params.usernames = usernames;
+    
+    const response = await fetch(`${SMM_PROXY_URL}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: currentUser.uid,
+        serviceId: selectedServiceId,
+        serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
+        provider: 'premium',
+        quantity: finalQuantity,
+        charge: finalPrice.toFixed(2),
+        currency: 'LKR',
+        link,
+        start_count: 0,
+        remains: finalQuantity,
+        status: 'Pending',
+        apiParams: params  
+      })
+    });
+    
+    const result = await response.json();
+    
+    if (!result.success) {
+      throw new Error(result.error || 'Failed to place order');
+    }
+    
+    const orderId = result.orderId;
+    const isQueue = result.queue_order || false;
+    
+    // ✅ STEP 3: Deduct user balance (After order is saved in backend)
+    const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
+      method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        userId: currentUser.uid, 
+        amount: finalPrice,
+        description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}${isQueue ? ' (Queued)' : ''}`
+      }),
+    });
+    const deductResult = await deductRes.json();
+    if (!deductResult.success) {
+      throw new Error(deductResult.error || 'Failed to deduct from wallet.');
+    }
+    
+    await fetchUserBalance(currentUser.uid);
+    
+    // ✅ STEP 4: Show success with appropriate status
+    setOrderSuccess({ 
+      order: orderId, 
+      message: isQueue 
+        ? 'Order queued! Will be processed when provider balance is available.' 
+        : 'Order placed successfully!',
+      price: finalPrice.toFixed(2),
+      status: isQueue ? 'QUEUE' : 'PENDING'
+    });
+    
+    // Clear form
+    setSelectedService(''); 
+    setSelectedServiceId(''); 
+    setServiceDetails(null);
+    setLink(''); 
+    setQuantity(''); 
+    setCustomComments(''); 
+    setUsernames('');
+    setServiceSearch(''); 
+    setShowServiceDropdown(false);
+    
+    // Reload orders
+    await loadUserOrders();
+    
+    setTimeout(() => { 
+      setActiveView('orders'); 
+      setOrderSuccess(null); 
+    }, 3000);
+    
+  } catch (err: any) {
+    setOrderError(err.message || 'Order placement failed. Please try again.');
+  } finally {
+    setOrderLoading(false);
+  }
+};
 
   // ── Misc ──────────────────────────────────────────────────────────────────
   const handleLoadMore = () => setVisibleCount(prev => prev + PAGE_SIZE);
