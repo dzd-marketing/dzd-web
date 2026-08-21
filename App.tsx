@@ -26,6 +26,7 @@ import CheckoutPage from './CheckoutPage';
 import CookieBanner from './CookieBanner';
 import HowToUseView2 from './HowToUse';
 import WhatsAppCollectPopup from './Whatsappcollectpopup';
+import PromoPopup from './PromoPopup';
 import ApiPage from './ApiPage';
 import AccountPage from './AccountPage.tsx';
 import NotFoundPage from './NotFoundPage';
@@ -323,6 +324,7 @@ export default function App() {
             <SignupPage onSignup={handleAuth} onClose={closeModals} onSwitchToLogin={openLogin} />
           )}
           <WhatsAppCollectPopup user={user} />
+          <PromoPopup />
         </div>
       </>
     );
