@@ -7,10 +7,10 @@ export const PROMO_POPUP_ENABLED = true;
 // Set this to true to enable the floating promotional bubble above the chat widget
 export const PROMO_BUBBLE_ENABLED = true;
 
-const GeminiIcon = () => (
+const GeminiIcon = ({ className = "w-5 h-5 fill-purple-400 animate-pulse" }: { className?: string }) => (
   <svg 
     viewBox="0 0 24 24" 
-    className="w-5 h-5 fill-purple-400 animate-pulse" 
+    className={className}
     style={{ animationDuration: '3s' }}
     xmlns="http://www.w3.org/2000/svg"
   >
@@ -159,30 +159,36 @@ const PromoPopup: React.FC = () => {
 
           {/* Centered cinematic showcase wrapper */}
           <div 
-            className="promo-container w-full max-w-4xl h-full max-h-[85vh] flex flex-col items-center justify-center gap-6"
+            className="promo-container w-full max-w-4xl h-full max-h-[85vh] flex flex-col items-center justify-center gap-4"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Header label with Gemini Icon on the left */}
+            <div className="flex items-center gap-2 text-white self-start md:self-center px-1">
+              <GeminiIcon className="w-5 h-5 fill-purple-400 animate-pulse" />
+              <span className="text-xs font-black tracking-[0.2em] text-purple-400 uppercase">
+                GEMINI EXCLUSIVE OFFER
+              </span>
+            </div>
+
             {/* Clickable Image Banner */}
             <div 
-              className="relative overflow-hidden cursor-pointer group rounded-2xl border border-white/10 shadow-2xl bg-[#090d16] flex items-center justify-center max-w-full max-h-[65vh]"
+              className="relative overflow-hidden cursor-pointer group rounded-2xl border border-white/10 shadow-2xl bg-[#090d16] flex items-center justify-center max-w-full max-h-[60vh]"
               onClick={handleRedirect}
             >
               <img 
                 src="/gemini-promo.jpg" 
                 alt="Gemini Pro Promotion" 
-                className="max-w-full max-h-[65vh] object-contain rounded-2xl group-hover:scale-[1.01] transition-transform duration-700 ease-out" 
+                className="max-w-full max-h-[60vh] object-contain rounded-2xl group-hover:scale-[1.01] transition-transform duration-700 ease-out" 
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
             </div>
 
-            {/* Glowing CTA Button below the banner */}
+            {/* Glowing CTA Button with Gemini Icon on the left */}
             <button
               onClick={handleRedirect}
               className="w-full max-w-md py-4 px-8 bg-gradient-to-r from-purple-600 via-pink-600 to-blue-600 text-white font-black text-base uppercase tracking-widest rounded-xl flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-purple-500/40 hover:brightness-110 hover:scale-[1.03] active:scale-[0.98] transition-all duration-200 cursor-pointer shadow-xl shadow-purple-500/10 border border-white/10"
             >
-              <svg viewBox="0 0 24 24" fill="white" className="w-5 h-5 animate-bounce" aria-hidden="true">
-                <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/>
-              </svg>
+              <GeminiIcon className="w-6 h-6 fill-white animate-pulse" />
               GET IT NOW
             </button>
           </div>
@@ -195,7 +201,7 @@ const PromoPopup: React.FC = () => {
           className="bubble-container fixed bottom-24 left-6 z-[9990] flex items-center gap-3 bg-[#0d1322]/95 border border-purple-500/40 text-white pl-4 pr-3 py-2.5 rounded-full cursor-pointer hover:bg-[#131b30] hover:border-purple-400 hover:scale-[1.03] active:scale-[0.98] transition-all duration-300"
           onClick={handleRedirect}
         >
-          {/* Sparkle Icon */}
+          {/* Sparkle Icon on the left */}
           <GeminiIcon />
 
           {/* Text Message */}
