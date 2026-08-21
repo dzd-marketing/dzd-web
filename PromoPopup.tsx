@@ -16,13 +16,7 @@ const PromoPopup: React.FC = () => {
     // If disabled in config and not forced, do not show
     if (!PROMO_POPUP_ENABLED && !forceShow) return;
 
-    // Check if dismissed in the last 24 hours (once per day)
-    const hasSeen = localStorage.getItem('gemini_promo_seen');
-    const today = new Date().toDateString();
-
-    if (hasSeen === today && !forceShow) return;
-
-    // Show popup after 1.5 seconds delay on initial load
+    // Show popup automatically after 1.5 seconds delay on initial load (removed the 24-hour limit)
     const timer = setTimeout(() => {
       setIsOpen(true);
     }, 1500);
@@ -45,8 +39,6 @@ const PromoPopup: React.FC = () => {
   const handleClose = () => {
     if (isClosing) return;
     setIsClosing(true);
-    // Mark as seen for today
-    localStorage.setItem('gemini_promo_seen', new Date().toDateString());
     
     // Allow animation to complete before removing from DOM
     setTimeout(() => {
@@ -113,12 +105,14 @@ const PromoPopup: React.FC = () => {
           title="Gemini Pro Offer"
           aria-label="Open Gemini Pro Offer"
         >
-          {/* Two-star Gemini Icon */}
-          <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 text-white" xmlns="http://www.w3.org/2000/svg">
-            {/* Large Star */}
-            <path d="M12 3c.12 3 .88 3.88 3.88 4-3 .12-3.88.88-4 3.88-.12-3-.88-3.88-3.88-4 3-.12 3.88-.88 4-3.88z" />
-            {/* Small Star */}
-            <path d="M18 13c.06 1.5.44 1.94 1.94 2-1.5.06-1.94.44-2 1.94-.06-1.5-.44-1.94-1.94-2 1.5-.06 1.94-.44 2-1.94z" />
+          {/* Detailed Google Gemini 3-Star SVG Constellation */}
+          <svg viewBox="0 0 24 24" fill="currentColor" className="w-8 h-8 text-white animate-pulse" xmlns="http://www.w3.org/2000/svg">
+            {/* Main large sparkle */}
+            <path d="M12 3c.18 4.09 3.41 7.32 7.5 7.5-4.09.18-7.32 3.41-7.5 7.5-.18-4.09-3.41-7.32-7.5-7.5 4.09-.18 7.32-3.41 7.5-7.5z" />
+            {/* Top-left small sparkle */}
+            <path d="M6 7.5c.09 2.05 1.7 3.66 3.75 3.75-2.05.09-3.66 1.7-3.75 3.75-.09-2.05-1.7-3.66-3.75-3.75 2.05-.09 3.66-1.7 3.75-3.75z" opacity="0.75" />
+            {/* Bottom-right medium sparkle */}
+            <path d="M18 14.5c.07 1.64 1.36 2.93 3 3-1.64.07-2.93 1.36-3 3-.07-1.64-1.36-2.93-3-3 1.64-.07 2.93-1.36 3-3z" opacity="0.85" />
           </svg>
         </button>
 
