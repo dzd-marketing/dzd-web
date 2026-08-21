@@ -582,7 +582,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
     // ─────────────────────────────────────────────
 
     const response = await fetch(
-      `${BACKEND_URL}/api/orders`,
+      `${SMM_PROXY_URL}/api/orders`,
       {
         method: 'POST',
         headers: {
