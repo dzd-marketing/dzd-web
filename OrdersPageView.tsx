@@ -67,6 +67,10 @@ const convertLkrToUsd = (lkr: number, rate: number) => lkr / rate;
 
 const getOrderStatusBadge = (status: string) => {
   const lower = status?.toLowerCase() || '';
+  if (lower.includes('queue') || lower.includes('queued')) {
+    return { text: 'PENDING', color: 'bg-blue-500/10 text-blue-600 border-blue-500/20', icon: AlertCircle };
+  }
+  
   if (lower.includes('completed') || lower.includes('done') || lower.includes('success'))
     return { text: 'COMPLETED', color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20', icon: CheckCircle };
   if (lower.includes('processing') || lower.includes('in progress'))
@@ -484,14 +488,12 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       totalSpentUsd: convertLkrToUsd(totalSpentLkr, usdRate).toFixed(2) };
   }, [filteredOrders, usdRate]);
 
-  // ── Place order ───────────────────────────────────────────────────────────
 // ── Place order ───────────────────────────────────────────────────────────
 const placeOrder = async (e: React.FormEvent) => {
   e.preventDefault();
   if (!currentUser) { setOrderError('You must be logged in to place an order'); return; }
   if (!selectedServiceId || !link) { setOrderError('Service and link are required'); return; }
   
-  // Check if service is Custom Comments
   const isCustomComments = isCustomCommentsService();
   
   let finalQuantity = 0;
@@ -525,7 +527,6 @@ const placeOrder = async (e: React.FormEvent) => {
   
   setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
   try {
-    // ✅ CORRECT: Call BACKEND API, NOT directly to proxy
     const API_BASE_URL = 'https://api.dzd-marketing.site';
     
     // Build API params for backend
@@ -555,13 +556,12 @@ const placeOrder = async (e: React.FormEvent) => {
         start_count: 0,
         remains: finalQuantity,
         status: 'Pending',
-        apiParams: params  // ✅ Backend will use this to call provider
+        apiParams: params  
       })
     });
     
     const result = await response.json();
     
-    // ✅ STEP 2: Check response
     if (!result.success) {
       throw new Error(result.error || 'Failed to place order');
     }
@@ -569,7 +569,6 @@ const placeOrder = async (e: React.FormEvent) => {
     const orderId = result.orderId;
     const isQueue = result.queue_order || false;
     
-    // ✅ STEP 3: Deduct user balance (After order is saved in backend)
     const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
       method: 'POST', 
       headers: { 'Content-Type': 'application/json' },
@@ -581,21 +580,17 @@ const placeOrder = async (e: React.FormEvent) => {
     });
     const deductResult = await deductRes.json();
     if (!deductResult.success) {
-      // ⚠️ Rollback: Delete the order if balance deduction fails
       await fetch(`${API_BASE_URL}/api/orders/${orderId}`, { method: 'DELETE' });
       throw new Error(deductResult.error || 'Failed to deduct from wallet.');
     }
     
     await fetchUserBalance(currentUser.uid);
     
-    // ✅ STEP 4: Show success with appropriate status
     setOrderSuccess({ 
-      order: orderId, 
-      message: isQueue 
-        ? 'Order queued! Will be processed when provider balance is available.' 
-        : 'Order placed successfully!',
-      price: finalPrice.toFixed(2),
-      status: isQueue ? 'QUEUE' : 'PENDING'
+        order: orderId, 
+        message: 'Order placed successfully!',
+        price: finalPrice.toFixed(2),
+        status: 'PENDING'
     });
     
     // Clear form
