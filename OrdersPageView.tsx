@@ -525,7 +525,10 @@ const placeOrder = async (e: React.FormEvent) => {
   
   setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
   try {
+    // ✅ CORRECT: Call BACKEND API, NOT directly to proxy
+    const API_BASE_URL = 'https://api.dzd-marketing.site';
     
+    // Build API params for backend
     const params: Record<string, string> = { 
       action: 'add', 
       service: selectedServiceId, 
@@ -537,7 +540,7 @@ const placeOrder = async (e: React.FormEvent) => {
     }
     if (usernames) params.usernames = usernames;
     
-    const response = await fetch(`${SMM_PROXY_URL}`, {
+    const response = await fetch(`${API_BASE_URL}/api/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -552,12 +555,13 @@ const placeOrder = async (e: React.FormEvent) => {
         start_count: 0,
         remains: finalQuantity,
         status: 'Pending',
-        apiParams: params  
+        apiParams: params  // ✅ Backend will use this to call provider
       })
     });
     
     const result = await response.json();
     
+    // ✅ STEP 2: Check response
     if (!result.success) {
       throw new Error(result.error || 'Failed to place order');
     }
@@ -577,6 +581,8 @@ const placeOrder = async (e: React.FormEvent) => {
     });
     const deductResult = await deductRes.json();
     if (!deductResult.success) {
+      // ⚠️ Rollback: Delete the order if balance deduction fails
+      await fetch(`${API_BASE_URL}/api/orders/${orderId}`, { method: 'DELETE' });
       throw new Error(deductResult.error || 'Failed to deduct from wallet.');
     }
     
@@ -617,7 +623,6 @@ const placeOrder = async (e: React.FormEvent) => {
     setOrderLoading(false);
   }
 };
-
   // ── Misc ──────────────────────────────────────────────────────────────────
   const handleLoadMore = () => setVisibleCount(prev => prev + PAGE_SIZE);
   const scrollToTop = () => {
