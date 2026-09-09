@@ -34,13 +34,14 @@ export default function WhatsAppBoostView({
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
 
-  // තවත් අලුත් Emoji සෙට් එකක් ඇඩ් කළා
-  const allEmojis = [
+  // සියලුම Emojis එකතු කර duplicate ඉවත් කර සකස් කරන ලදී
+  const allEmojis = Array.from(new Set([
     "❤️", "💙", "💚", "💛", "🤍", "🖤", "🧡", "💜", "🤎", "❣️",
     "😂", "🤣", "🤭", "🙈", "😹", "🤪", "😆", "😝", "😭", "😔", "😏", "😃", "😍", "😪", "😒", "😡", "🙄", "🔥", "💯", "🚀", "💎",
     "👍", "👎", "👊", "👌", "🙏", "🤝", "🎉", "✨", "🎀", "🎭", "👑",
-    "🌝", "🌚", "🌈", "⚡", "🌟", "🍀", "🌸", "🍭", "🧿", "👻", "🔥", ""
-  ];
+    "🌝", "🌚", "🌈", "⚡", "🌟", "🍀", "🌸", "🍭", "🧿", "👻",
+    "🫶", "😙", "🙌", "❤️‍🩹", "👀", "🇱🇰", "🫣", "🏏", "🏆", "❤️‍🔥", "😼", "☺️", "🙂‍↔️", "💗", "🩵", "💓", "👏", "🥎", "🤤", "😀", "😌", "😳", "🥺", "💀", "💟", "😸", "🤟", "🫀", "💆‍♂️", "😉", "💞", "💪", "😘", "🫡"
+  ]));
   
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
@@ -140,13 +141,12 @@ if (type === 'react') {
       let signalRes;
       
       if (type === 'subscribe') {
-        // --- Sub React (Subscribe) එකටත් emojiList එක යවනවා ---
         signalRes = await fetch('/api/send-signal?action=addChannel', {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
             channelJid: link.trim(),
-            emojiList: selectedEmojis // Emoji ටික මෙතනට එකතු කළා
+            emojiList: selectedEmojis
           })
         });
       } else {
@@ -250,7 +250,6 @@ if (type === 'react') {
               )}
             </div>
 
-            {/* මෙතනදී type එක react හෝ subscribe දෙකටම Emoji තෝරන්න පුළුවන් විදියට හැදුවා */}
             {(type === 'react' || type === 'subscribe') && (
               <div className="space-y-3 animate-in slide-in-from-top-2 duration-300">
                 <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
@@ -269,7 +268,7 @@ if (type === 'react') {
                 {isEmojiMenuOpen && (
                   <div className="grid grid-cols-6 gap-2 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl max-h-40 overflow-y-auto z-50">
                     {allEmojis.map(emoji => (
-                      <button key={emoji} onClick={() => { if(selectedEmojis.length < 10) setSelectedEmojis([...selectedEmojis, emoji]); setIsEmojiMenuOpen(false); }} className="h-10 flex items-center justify-center text-lg hover:bg-blue-500/10 rounded-lg transition-colors">{emoji}</button>
+                      <button key={emoji} onClick={() => { if(selectedEmojis.length < 10 && !selectedEmojis.includes(emoji)) setSelectedEmojis([...selectedEmojis, emoji]); setIsEmojiMenuOpen(false); }} className="h-10 flex items-center justify-center text-lg hover:bg-blue-500/10 rounded-lg transition-colors">{emoji}</button>
                     ))}
                   </div>
                 )}
