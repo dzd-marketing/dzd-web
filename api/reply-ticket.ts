@@ -24,61 +24,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const supportEmail = 'support@dzd-marketing.site';
-
-    // Create transporter for Zoho Mail
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.zoho.com',
-      port: 465,
-      secure: true,
-      auth: {
-        user: process.env.ZOHO_EMAIL_USER,
-        pass: process.env.ZOHO_EMAIL_PASS,
-      },
-      tls: {
-        rejectUnauthorized: false
-      }
-    });
-
     const isSupportReply = sender === 'support';
-    const recipientEmail = isSupportReply ? userEmail : supportEmail;
+    const recipientEmail = isSupportReply ? (userEmail || supportEmail) : supportEmail;
     const senderName = isSupportReply ? 'DZD Support Team' : (userName || 'Customer');
 
     const mailOptions = {
-      from: `"DZD Support" <${process.env.ZOHO_EMAIL_USER || supportEmail}>`,
+      from: `"DZD Support Team" <${process.env.ZOHO_EMAIL_USER || 'yourownwpbot@gmail.com'}>`,
       to: recipientEmail,
-      replyTo: isSupportReply ? supportEmail : userEmail,
-      subject: `Re: [Ticket #${ticketId}] Support Update`,
+      replyTo: supportEmail,
+      subject: `[Ticket #${ticketId}] Support Answered — DZD Support Team`,
       html: `
         <!DOCTYPE html>
         <html>
         <head>
           <style>
-            body { font-family: 'Inter', Arial, sans-serif; line-height: 1.6; color: #1e293b; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: linear-gradient(135deg, #f97316, #ea580c); color: white; padding: 25px; border-radius: 20px 20px 0 0; }
-            .content { background: #ffffff; padding: 25px; border-radius: 0 0 20px 20px; border: 1px solid #e2e8f0; }
-            .ticket-id { font-size: 18px; font-weight: 900; margin: 0; }
-            .reply-box { background: #f8fafc; padding: 20px; border-radius: 16px; border-left: 4px solid #f97316; margin: 20px 0; }
-            .footer { margin-top: 25px; font-size: 11px; color: #94a3b8; text-align: center; }
+            body { font-family: 'Inter', Arial, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; margin: 0; padding: 20px; }
+            .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+            .header { background: linear-gradient(135deg, #f97316, #ea580c); color: white; padding: 30px 25px; text-align: center; }
+            .ticket-id { font-size: 24px; font-weight: 900; margin: 0; letter-spacing: -0.02em; }
+            .subtitle { font-size: 13px; opacity: 0.95; margin: 6px 0 0 0; font-weight: 600; }
+            .content { padding: 30px 25px; }
+            .greeting { font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 16px; }
+            .reply-box { background: #fff7ed; padding: 20px; border-radius: 16px; border-left: 4px solid #f97316; margin: 20px 0; color: #1e293b; font-size: 14px; line-height: 1.7; }
+            .info-text { font-size: 12px; color: #64748b; margin-top: 20px; line-height: 1.5; }
+            .footer { background: #f8fafc; padding: 20px; font-size: 11px; color: #94a3b8; text-align: center; border-top: 1px solid #f1f5f9; }
           </style>
         </head>
         <body>
           <div class="container">
             <div class="header">
-              <p class="ticket-id">Ticket #${ticketId} Response</p>
-              <p style="font-size: 13px; opacity: 0.95; margin: 4px 0 0 0;">New reply from ${senderName}</p>
+              <p class="ticket-id">Ticket #${ticketId}</p>
+              <p class="subtitle">Your support ticket has been answered by ${senderName}</p>
             </div>
             <div class="content">
-              <p style="font-size: 14px; font-weight: 600;">Hello ${isSupportReply ? (userName || 'Customer') : 'Support Team'},</p>
+              <p class="greeting">Hello ${userName || 'Customer'},</p>
+              <p style="font-size: 13px; color: #475569;">Our support team has provided an update regarding your inquiry:</p>
               <div class="reply-box">
                 ${message.replace(/\n/g, '<br/>')}
               </div>
-              <p style="font-size: 12px; color: #64748b;">
-                ${isSupportReply ? 'You can view this answer and reply directly on your site dashboard under Support Tickets.' : 'Please reply to this email or update the ticket status in admin dashboard.'}
+              <p class="info-text">
+                You can also view this conversation history directly in your user dashboard under <strong>Support Tickets</strong>.
               </p>
             </div>
             <div class="footer">
-              <p>© ${new Date().getFullYear()} DZD Marketing Support • support@dzd-marketing.site</p>
+              <p>© ${new Date().getFullYear()} DZD Marketing Support • ${supportEmail}</p>
             </div>
           </div>
         </body>
@@ -86,7 +75,45 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `
     };
 
-    await transporter.sendMail(mailOptions);
+    // Try primary transporter (Zoho) first, fallback to Gmail transporter
+    let emailSent = false;
+    if (process.env.ZOHO_EMAIL_USER && process.env.ZOHO_EMAIL_PASS) {
+      try {
+        const zohoTransporter = nodemailer.createTransport({
+          host: 'smtp.zoho.com',
+          port: 465,
+          secure: true,
+          auth: {
+            user: process.env.ZOHO_EMAIL_USER,
+            pass: process.env.ZOHO_EMAIL_PASS,
+          },
+          tls: { rejectUnauthorized: false }
+        });
+        await zohoTransporter.sendMail(mailOptions);
+        emailSent = true;
+      } catch (zErr) {
+        console.warn('Zoho Mail send attempt failed, trying fallback:', zErr);
+      }
+    }
+
+    if (!emailSent) {
+      try {
+        const gmailTransporter = nodemailer.createTransport({
+          service: 'gmail',
+          auth: {
+            user: 'yourownwpbot@gmail.com',
+            pass: 'dxll gzvc defa evvk'
+          }
+        });
+        await gmailTransporter.sendMail({
+          ...mailOptions,
+          from: `"DZD Support Team" <yourownwpbot@gmail.com>`
+        });
+        emailSent = true;
+      } catch (gErr) {
+        console.error('Gmail fallback email send error:', gErr);
+      }
+    }
 
     const newReplyId = `RPL-${Date.now()}`;
     const newReplyObj = {
