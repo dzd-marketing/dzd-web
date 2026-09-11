@@ -320,7 +320,9 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
       createdAt: new Date().toISOString()
     };
 
-    const newStatus = updateStatus || (senderRole === 'support' ? 'Resolved' : 'In Progress');
+    const newStatus = (senderRole === 'support' && updateStatus)
+      ? updateStatus
+      : activeTicket.status;
 
     const updatedTicket: TicketItem = {
       ...activeTicket,
