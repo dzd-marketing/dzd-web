@@ -15,20 +15,15 @@ interface Notification {
   color: string;
   timestamp: string;
 }
-
-// 🔥 Service name එකේ short version එක ගන්න
 const getShortServiceName = (fullTitle: string): string => {
   if (!fullTitle) return 'Service';
   
-  // "DzD****ng Purchased TikTok Likes | NON Drop | Instant Start..."
-  // Pattern: "USER Purchased SERVICE_NAME | extra stuff"
   
   const purchasedMatch = fullTitle.match(/Purchased\s+(.+?)(\s*\||$)/i);
   
   if (purchasedMatch && purchasedMatch[1]) {
     const serviceName = purchasedMatch[1].trim();
     
-    // First 2 words විතරක් ගන්න
     const words = serviceName.split(' ').filter(w => w.length > 0);
     
     if (words.length >= 2) {
@@ -38,8 +33,20 @@ const getShortServiceName = (fullTitle: string): string => {
     return words[0] || serviceName;
   }
   
-  // Fallback - first 25 chars
   return fullTitle.slice(0, 25);
+};
+
+const getCurrentUserId = (): string | null => {
+  try {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      const userData = JSON.parse(storedUser);
+      return userData.uid || userData.id || null;
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
 };
 
 const LiveNotification: React.FC = () => {
@@ -49,7 +56,13 @@ const LiveNotification: React.FC = () => {
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('live_notification', (data: Notification) => {
+    socket.on('live_notification', (data: Notification & { userId?: string }) => {
+      const currentUserId = getCurrentUserId();
+      
+      if (data.userId && currentUserId && String(data.userId) === String(currentUserId)) {
+        return;
+      }
+
       setNotifications((prev) => {
         const updated = [...prev, data];
         return updated.slice(-3);
@@ -68,29 +81,31 @@ const LiveNotification: React.FC = () => {
   return (
     <div className="live-notification-container">
       {notifications.map((notif) => {
-        // Short title එක හදන්න
         const shortTitle = getShortServiceName(notif.title);
         
-        // "DzD****ng Purchased TikTok Likes" → "DzD****ng" + "TikTok Likes"
         const userNameMatch = notif.title.match(/^(.+?)\s+Purchased/i);
         const userName = userNameMatch ? userNameMatch[1] : notif.userName;
 
         return (
           <div key={notif.id} className="live-notification-toast">
-            {/* Glass Effect Icon */}
+            {/* Icon */}
             <div className="live-notification-icon-wrapper">
-              <div className="live-notification-icon-glow"></div>
               <div className="live-notification-icon">
                 <ShoppingCart size={18} strokeWidth={2.5} />
               </div>
             </div>
             
             <div className="live-notification-content">
-              <p className="live-notification-title">
+              {/* Line 1: User purchased */}
+              <p className="live-notification-line1">
                 <span className="live-notification-username">{userName}</span>
-                <span className="live-notification-action"> purchased </span>
-                <span className="live-notification-service">{shortTitle}</span>
+                <span className="live-notification-action"> purchased</span>
               </p>
+              
+              {/* Line 2: Service name */}
+              <p className="live-notification-service">{shortTitle}</p>
+              
+              {/* Line 3: Time */}
               <p className="live-notification-time">
                 <span className="live-notification-dot"></span>
                 just now
