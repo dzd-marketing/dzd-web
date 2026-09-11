@@ -143,11 +143,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         };
 
-        const updatedReplies = [...existingReplies, newReplyValue];
-        const newStatus = isSupportReply ? 'Resolved' : 'In Progress';
-
         fields.replies = { arrayValue: { values: updatedReplies } };
-        fields.status = { stringValue: req.body.status || newStatus };
+        if (isSupportReply) {
+          fields.status = { stringValue: req.body.status || 'Resolved' };
+        }
 
         await fetch(docUrl, {
           method: 'PATCH',
