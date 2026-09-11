@@ -17,7 +17,38 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { subject, priority, description, userEmail, userName } = req.body;
+    const { subject, priority, description, userEmail, userName, userId, category, subcategory, orderId } = req.body;
+
+    const supportEmail = 'support@dzd-marketing.site';
+    const ticketId = 'TKT-' + Math.floor(10000 + Math.random() * 90000);
+    const createdAtIso = new Date().toISOString();
+
+    // Persist ticket to Firestore via REST API
+    try {
+      const firestoreUrl = `https://firestore.googleapis.com/v1/projects/dzd-marketing/databases/(default)/documents/tickets/${ticketId}`;
+      await fetch(firestoreUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            id: { stringValue: ticketId },
+            category: { stringValue: category || subject || 'Order Problem' },
+            subcategory: { stringValue: subcategory || '' },
+            orderId: { stringValue: orderId || '' },
+            description: { stringValue: description || '' },
+            priority: { stringValue: priority || 'Medium' },
+            status: { stringValue: 'Open' },
+            createdAt: { stringValue: createdAtIso },
+            userEmail: { stringValue: userEmail || 'guest@dzd.com' },
+            userName: { stringValue: userName || 'Customer' },
+            userId: { stringValue: userId || 'guest' },
+            replies: { arrayValue: { values: [] } }
+          }
+        })
+      });
+    } catch (fsErr) {
+      console.warn('Firestore REST API ticket save warning:', fsErr);
+    }
 
     // Create transporter for Zoho Mail
     const transporter = nodemailer.createTransport({
@@ -33,18 +64,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     });
 
-    const adminEmails = [
-      'educatelux1@gmail.com',
-      'Aadilmax2023@gmail.com',
-      'Uvaktrading@gmail.com'
-    ];
-
-    const ticketId = 'TKT-' + Math.floor(1000 + Math.random() * 9000);
-
     const mailOptions = {
-      from: `"Support System" <${process.env.ZOHO_EMAIL_USER}>`, // Your Zoho email
-      to: adminEmails.join(','),
-      subject: `New Support Ticket: ${ticketId} - ${subject}`,
+      from: `"DZD Support System" <${process.env.ZOHO_EMAIL_USER || supportEmail}>`,
+      to: supportEmail,
+      replyTo: `${userName || 'Customer'} <${userEmail}>`,
+      subject: `[Ticket ${ticketId}] New Ticket: ${subject}`,
       html: `
         <!DOCTYPE html>
         <html>
