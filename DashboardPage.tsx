@@ -6,12 +6,14 @@ import {
 } from 'lucide-react';
 import DashboardHomeView from './DashboardHomeView';
 import ServicesPageView from './ServicesPageView';
+import SriLankaServicesView from './sl/SriLankaServicesView';
 import OrdersPageView from './OrdersPageView';
 import FavouritesPageView from './Favouritespageview';
 import Tickets from './Tickets';
 import WalletPage from './wallet/BillingPageView';
 import AccountPageView from './AccountPage';
 import RefundPageView from './RefundHistoryPage';
+import { SriLankaFlagIcon } from './components/SriLankaFlag';
 
 const API_KEY = import.meta.env.VITE_SMM_API_KEY;
 const BASE_URL = import.meta.env.VITE_SMM_API_URL;
@@ -51,7 +53,7 @@ export default function DashboardPage({ user }: any) {
 
   const getCurrentTabFromPath = () => {
     const path = location.pathname.split('/').pop() || 'home';
-    const validTabs = ['home', 'services', 'orders', 'wallet', 'tickets', 'favourites', 'account', 'refunds'];
+    const validTabs = ['home', 'sl-services', 'services', 'orders', 'wallet', 'tickets', 'favourites', 'account', 'refunds'];
     return validTabs.includes(path) ? path : 'home';
   };
 
@@ -79,6 +81,7 @@ export default function DashboardPage({ user }: any) {
   if (!user) return <Navigate to="/" />;
 
  const menuItems = [
+  { id: 'sl-services', label: 'SL Audience', icon: <SriLankaFlagIcon />, color: 'text-orange-500', path: '/dashboard/sl-services', badge: 'NEW' },
   { id: 'home',        label: 'Dashboard',  icon: <LayoutGrid />, color: 'text-blue-500',   path: '/dashboard/home' },
   { id: 'services',    label: 'Services',    icon: <List />,       color: 'text-indigo-500', path: '/dashboard/services' },
   { id: 'orders',      label: 'Orders',      icon: <History />,    color: 'text-pink-500',   path: '/dashboard/orders' },
@@ -98,6 +101,8 @@ export default function DashboardPage({ user }: any) {
   switch (activeTab) {
     case 'home':
       return <DashboardHomeView user={user} balance={balance} />;
+    case 'sl-services':
+      return <SriLankaServicesView user={user} scrollContainerRef={mainRef} />;
     case 'services':
       return <ServicesPageView scrollContainerRef={mainRef} />;
     case 'orders':
@@ -163,6 +168,18 @@ export default function DashboardPage({ user }: any) {
                 <span className="font-black uppercase tracking-[0.15em] text-[10px] whitespace-nowrap">
                   {item.label}
                 </span>
+              )}
+              {sidebarOpen && (item as any).badge && (
+                <span className={`ml-auto px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wider ${
+                  activeTab === item.id
+                    ? 'bg-white/25 text-white'
+                    : 'bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/30'
+                }`}>
+                  {(item as any).badge}
+                </span>
+              )}
+              {!sidebarOpen && (item as any).badge && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-white dark:ring-[#050b1a]" />
               )}
               {!sidebarOpen && (
                 <div className="absolute left-full ml-4 px-3 py-2 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-all whitespace-nowrap z-50 shadow-2xl">

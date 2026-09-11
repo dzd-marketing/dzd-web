@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useFavourites } from './Usefavourites';
+import { SriLankaFlag } from './components/SriLankaFlag';
 
 // ─── Worker URLs ──────────────────────────────────────────────────────────────
 const SERVICES_WORKER =
@@ -302,6 +303,10 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
     navigate('/wa-boost');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const handleSriLankaServices = () => {
+    navigate('/dashboard/sl-services');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleToggleFav = (service: any, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -542,6 +547,22 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
               );
             })}
 
+            {/* Sri Lankan Audience packages */}
+            <button
+              onClick={handleSriLankaServices}
+              className="flex flex-col items-center gap-1.5 transition-all shrink-0 group"
+            >
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#8d2029] via-[#ff5b00] to-[#ffb700] p-[3px] shadow-lg shadow-orange-600/25 group-hover:scale-110 transition-all">
+                <div className="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden">
+                  <SriLankaFlag size={28} rounded="rounded-full" ring={false} />
+                </div>
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                SL Audience
+              </span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">Packages</span>
+            </button>
+
             {/* WhatsApp Boost */}
             <button
               onClick={handleWhatsAppBoost}
@@ -589,6 +610,13 @@ export default function ServicesPageView({ scrollContainerRef }: any) {
                 </button>
               );
             })}
+            <button
+              onClick={handleSriLankaServices}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black bg-gradient-to-r from-[#8d2029] to-[#ff5b00] text-white shrink-0"
+            >
+              <SriLankaFlag size={13} rounded="rounded-[3px]" />
+              SL Audience
+            </button>
             <button
               onClick={handleWhatsAppBoost}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black bg-green-600 text-white shrink-0"
