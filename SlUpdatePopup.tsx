@@ -5,45 +5,52 @@ import { useLocation, useNavigate } from 'react-router-dom';
  * ─────────────────────────────────────────────────────────────────────────────
  *  🇱🇰 SL AUDIENCE SERVICES — launch poster popup
  *
- *  Shows the marketing poster `public/sl-service-update.png` once per visit:
+ *  Shows the marketing poster `public/sl-service-update.png` the same way the
+ *  Gemini promo used to:
  *
- *   • every NEW visit (new tab / browser session) → poster shows
- *   • navigating between pages in that visit      → never shows again
- *   • hard reload in the same tab                 → never shows again
- *     (sessionStorage flag `dzd_sl_update_poster_v1`)
+ *   • every page load / refresh → poster appears (1.5s after load, pop-in)
+ *   • navigating between pages inside the app → never re-appears, because the
+ *     component is mounted once in App.tsx and an SPA route change doesn't
+ *     remount it — so it can't nag the customer while they browse
+ *   • no sessionStorage / localStorage suppression, nothing to clear
  *
  *  Image only — no headline, no copy, no CTA button. Just the poster + the ✕
  *  close button (backdrop click and Escape close it too).
  *
  *  Clicking the poster:
- *   • logged in      → /dashboard/sl-services
- *   • logged out     → /login, and once the login lands them on /dashboard the
- *                      stored intent carries them on to the SL page (10 min TTL)
+ *   • logged in  → /dashboard/sl-services
+ *   • logged out → /login, and once the login lands them on /dashboard the
+ *                  stored intent carries them on to the SL page (10 min TTL)
  *
  *  Defensive bits:
- *   • if the poster file isn't in /public yet the probe 404s and the popup
- *     stays silent — no broken-image box ever reaches a customer
- *   • never interrupts /login or /dashboard/checkout
- *   • opens at 600ms with z-[10001], i.e. in front of PromoPopup (1500ms,
- *     z-[10000]); closing it reveals the Gemini promo exactly as before
- *   • body scroll is only unlocked on close if no other popup is still open
+ *   • the poster is preloaded first — if the PNG isn't in /public yet the probe
+ *     fails and the popup stays silent (no broken-image box ever ships)
+ *   • never interrupts /login, /dashboard/checkout/*, or the SL page itself
+ *     (no point advertising the page the customer is already on)
+ *   • body scroll is only unlocked on close if another popup is still open
+ *
+ *  Managed separately from the Gemini promo — see the toggles below and
+ *  PROMO_POPUP_ENABLED / PROMO_FLOATING_BUTTON_ENABLED in PromoPopup.tsx
+ *  (both currently false, so this poster owns the screen).
  *
  *  Test it any time with  ?forceslposter=true
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 // ─── CONFIGURATION ───────────────────────────────────────────────────────────
+/** master switch for the SL poster popup */
 export const SL_UPDATE_POPUP_ENABLED = true;
 
 /** the poster — drop it in `DZD MARKETING WEB/public/` */
 const POSTER_SRC = '/sl-service-update.png';
 const SL_PAGE = '/dashboard/sl-services';
 
-const SESSION_KEY = 'dzd_sl_update_poster_v1';  // "shown already this visit"
+/** Gemini-popup timing: appears shortly after the page settles */
+const SHOW_DELAY_MS = 1500;
+const CLOSE_ANIM_MS = 250;
+
 const INTENT_KEY = 'dzd_sl_poster_intent_v1';   // "clicked the poster while logged out"
 const INTENT_TTL_MS = 10 * 60 * 1000;
-const SHOW_DELAY_MS = 600;
-const CLOSE_ANIM_MS = 250;
 
 const safeGet = (k: string) => { try { return window.sessionStorage.getItem(k); } catch { return null; } };
 const safeSet = (k: string, v: string | number) => { try { window.sessionStorage.setItem(k, String(v)); } catch { /* private mode */ } };
@@ -55,14 +62,16 @@ const SlUpdatePopup = ({ user }: { user?: any }) => {
 
   const [isOpen, setIsOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
-  const shownOnce = useRef(false);
+  const shownOnce = useRef(false);   // one appearance per page load, not per route
 
   const forced = new URLSearchParams(window.location.search).get('forceslposter') === 'true';
   const enabled = SL_UPDATE_POPUP_ENABLED || forced;
 
-  // don't interrupt the login screen or a payment flow
+  // don't interrupt the login screen, a payment flow, or the SL page itself
   const blockedRoute =
-    location.pathname === '/login' || location.pathname.startsWith('/dashboard/checkout');
+    location.pathname === '/login' ||
+    location.pathname.startsWith('/dashboard/checkout') ||
+    (!forced && location.pathname.startsWith(SL_PAGE));
 
   const isAuthenticated = useCallback(() => {
     if (user) return true;
@@ -73,18 +82,16 @@ const SlUpdatePopup = ({ user }: { user?: any }) => {
     }
   }, [user]);
 
-  /* ── show once per visit, only after the poster file actually loads ───── */
+  /* ── show on every page load, only after the poster file actually loads ── */
   useEffect(() => {
     if (!enabled || blockedRoute || shownOnce.current) return;
-    if (!forced && safeGet(SESSION_KEY)) return;
 
     let cancelled = false;
     const timer = setTimeout(() => {
       const probe = new Image();          // preload → no broken-image flash
       probe.onload = () => {
-        if (cancelled) return;
+        if (cancelled || shownOnce.current) return;
         shownOnce.current = true;
-        safeSet(SESSION_KEY, Date.now());
         setIsOpen(true);
       };
       probe.onerror = () => { /* poster not uploaded yet → stay silent */ };
@@ -92,7 +99,7 @@ const SlUpdatePopup = ({ user }: { user?: any }) => {
     }, SHOW_DELAY_MS);
 
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [enabled, blockedRoute, forced]);
+  }, [enabled, blockedRoute]);
 
   /* ── finish the journey after a logged-out click → login → dashboard ──── */
   useEffect(() => {
@@ -107,7 +114,7 @@ const SlUpdatePopup = ({ user }: { user?: any }) => {
     }
   }, [isAuthenticated, location.pathname, navigate]);
 
-  /* ── scroll lock (plays nice with PromoPopup / WhatsAppPopup) ─────────── */
+  /* ── scroll lock (plays nice with the other popups) ───────────────────── */
   useEffect(() => {
     if (!isOpen) return;
     document.body.style.overflow = 'hidden';
@@ -135,7 +142,6 @@ const SlUpdatePopup = ({ user }: { user?: any }) => {
 
   /* ── poster click: SL page if logged in, otherwise login (then SL page) ─ */
   const handlePosterClick = () => {
-    safeSet(SESSION_KEY, Date.now());
     setIsOpen(false);
     setIsClosing(false);
     if (isAuthenticated()) {
