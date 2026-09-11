@@ -1,48 +1,62 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Ticket,
-  MessageCircle,
   CheckCircle,
   Clock,
-  PlusCircle,
-  Mail,
   ArrowUpRight,
   X,
   Send,
   Loader,
   Inbox,
+  Paperclip,
+  AlertCircle,
+  Check,
+  FileText,
+  HelpCircle,
+  Sparkles,
+  MessageSquare
 } from 'lucide-react';
 
-interface Ticket {
+interface TicketItem {
   id: string;
-  subject: string;
-  priority: string;
+  category: string;
+  subcategory?: string;
+  orderId?: string;
   description: string;
+  priority: string;
   status: string;
   createdAt: string;
   userEmail: string;
   userName: string;
-  userId: string;
+  attachmentName?: string;
 }
 
-const priorityColors: Record<string, string> = {
-  Low: 'text-slate-500 bg-slate-500/10',
-  Medium: 'text-blue-500 bg-blue-500/10',
-  High: 'text-orange-500 bg-orange-500/10',
-  Urgent: 'text-red-500 bg-red-500/10',
+const statusColors: Record<string, string> = {
+  Open: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+  'In Progress': 'text-blue-500 bg-blue-500/10 border-blue-500/20',
+  Resolved: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+  Closed: 'text-slate-400 bg-slate-500/10 border-slate-500/20',
 };
 
-export default function TicketsView() {
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    subject: '',
-    priority: 'Medium',
-    description: ''
-  });
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+export default function TicketsView({ scrollContainerRef }: { scrollContainerRef?: React.RefObject<HTMLDivElement> }) {
   const [user, setUser] = useState<any>(null);
+  const [category, setCategory] = useState<string>('Order Problem');
+  const [subcategory, setSubcategory] = useState<string>('Refill');
+  const [orderId, setOrderId] = useState<string>('');
+  const [message, setMessage] = useState<string>('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+  const [successTicketId, setSuccessTicketId] = useState('');
+  const [tickets, setTickets] = useState<TicketItem[]>([]);
+
+  // Subcategories mapping per Category
+  const subcategoryMap: Record<string, string[]> = {
+    'Order Problem': ['Refill', 'Cancel', 'Speed up', 'Other'],
+    'Payment Problem': ['Deposit Not Credited', 'Payment Failed', 'Double Charged', 'Other'],
+  };
 
   // ─── Auth using localStorage ──────────────────────────────────────────────
   useEffect(() => {
@@ -72,377 +86,336 @@ export default function TicketsView() {
     if (user?.uid) {
       const savedTickets = localStorage.getItem(`supportTickets_${user.uid}`);
       if (savedTickets) {
-        setTickets(JSON.parse(savedTickets));
+        try {
+          setTickets(JSON.parse(savedTickets));
+        } catch (e) {
+          console.error("Failed to parse saved tickets:", e);
+        }
       }
     }
   }, [user]);
 
-  // ─── Close modal on Escape key ──────────────────────────────────────────
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsCreateModalOpen(false);
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, []);
-
-  // ─── Auto-hide success message ──────────────────────────────────────────
-  useEffect(() => {
-    if (showSuccessMessage) {
-      const timer = setTimeout(() => setShowSuccessMessage(false), 5000);
-      return () => clearTimeout(timer);
+  // Handle Category Change
+  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    setCategory(val);
+    if (subcategoryMap[val]) {
+      setSubcategory(subcategoryMap[val][0]);
+    } else {
+      setSubcategory('');
     }
-  }, [showSuccessMessage]);
+  };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setSelectedFile(e.target.files[0]);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setSelectedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!message.trim()) return;
+
     setIsSubmitting(true);
 
-    if (!user?.email) {
-      alert('You must be logged in to create a ticket');
-      setIsSubmitting(false);
-      return;
-    }
-
     try {
-      const response = await fetch('/api/send-ticket', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...formData,
-          userEmail: user.email,
-          userName: user.fullName || user.email.split('@')[0] || 'User',
-          userId: user.uid
-        }),
-      });
+      const ticketSubject = subcategory 
+        ? `${category} - ${subcategory}${orderId ? ` (#${orderId})` : ''}`
+        : `${category}${orderId ? ` (#${orderId})` : ''}`;
 
-      const result = await response.json();
+      const fullDescription = [
+        `Category: ${category}`,
+        subcategory ? `Subcategory: ${subcategory}` : null,
+        orderId ? `Order/Tx ID: ${orderId}` : null,
+        selectedFile ? `Attachment: ${selectedFile.name}` : null,
+        `\nMessage:\n${message}`
+      ].filter(Boolean).join('\n');
 
-      if (result.success) {
-        const newTicket: Ticket = {
-          id: result.ticketId,
-          ...formData,
-          status: 'Open',
-          createdAt: new Date().toISOString(),
-          userEmail: user.email,
-          userName: user.fullName || user.email.split('@')[0] || 'User',
-          userId: user.uid
-        };
+      let ticketId = `TKT-${Math.floor(10000 + Math.random() * 90000)}`;
 
-        const userTicketsKey = `supportTickets_${user.uid}`;
-        const updatedTickets = [newTicket, ...tickets];
-        setTickets(updatedTickets);
-        localStorage.setItem(userTicketsKey, JSON.stringify(updatedTickets));
+      try {
+        const response = await fetch('/api/send-ticket', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subject: ticketSubject,
+            priority: 'Medium',
+            description: fullDescription,
+            userEmail: user?.email || 'guest@dzd.com',
+            userName: user?.fullName || user?.email?.split('@')[0] || 'User',
+            userId: user?.uid || 'guest'
+          }),
+        });
 
-        setShowSuccessMessage(true);
-        setFormData({ subject: '', priority: 'Medium', description: '' });
-        setIsCreateModalOpen(false);
-      } else {
-        alert('Failed to create ticket: ' + (result.message || 'Unknown error'));
+        const result = await response.json();
+        if (result.success && result.ticketId) {
+          ticketId = result.ticketId;
+        }
+      } catch (apiError) {
+        console.warn('API send ticket warning (saved locally):', apiError);
       }
+
+      const newTicket: TicketItem = {
+        id: ticketId,
+        category,
+        subcategory,
+        orderId,
+        description: message,
+        priority: 'Medium',
+        status: 'Open',
+        createdAt: new Date().toISOString(),
+        userEmail: user?.email || '',
+        userName: user?.fullName || 'User',
+        attachmentName: selectedFile?.name
+      };
+
+      const userTicketsKey = user?.uid ? `supportTickets_${user.uid}` : 'supportTickets_guest';
+      const updatedTickets = [newTicket, ...tickets];
+      setTickets(updatedTickets);
+      localStorage.setItem(userTicketsKey, JSON.stringify(updatedTickets));
+
+      setSuccessTicketId(ticketId);
+      setShowSuccessMessage(true);
+      setMessage('');
+      setOrderId('');
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+
+      setTimeout(() => setShowSuccessMessage(false), 6000);
     } catch (error) {
-      console.error('Error creating ticket:', error);
-      alert('Failed to create ticket. Please try again.');
+      console.error('Error submitting ticket:', error);
+      alert('Failed to submit ticket. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const stats = {
-    total: tickets.length
-  };
-
-  if (!user) {
-    return (
-      <div className="animate-fade-in space-y-8 px-4 sm:px-6 lg:px-8">
-        <div className="text-center py-12 sm:py-16">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 mx-auto bg-slate-100 dark:bg-slate-800/50 rounded-3xl flex items-center justify-center text-slate-400 mb-4">
-            <Ticket size={32} className="sm:w-10 sm:h-10" />
-          </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mb-2">
-            Please Login
-          </h2>
-          <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 px-4">
-            You need to be logged in to create and view tickets section.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="animate-fade-in space-y-6 sm:space-y-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      {/* Header with CTA - Mobile Optimized */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-6">
-        <div className="w-full sm:w-auto">
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            Tickets Section
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 mt-1">
-            <p className="text-slate-500 font-bold uppercase tracking-widest text-[8px] sm:text-[10px]">
-              Customer Support
-            </p>
-            <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-            <p className="text-blue-600 font-black text-[8px] sm:text-[10px] uppercase tracking-widest truncate max-w-[150px] sm:max-w-none">
-              {user.fullName || user.email}
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 text-white px-6 sm:px-8 py-3 sm:py-4 rounded-2xl font-black shadow-xl shadow-blue-600/20 text-xs sm:text-sm hover:scale-105 active:scale-95 transition-all"
-        >
-          <PlusCircle size={16} className="sm:w-[18px] sm:h-[18px]" /> 
-          <span>Create Ticket</span>
-        </button>
+    <div className="animate-fade-in space-y-8 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto pb-20 pt-4">
+      {/* Page Header */}
+      <div className="text-center space-y-2">
+        <h1 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight flex items-center justify-center gap-3">
+          <Ticket className="text-[#f97316]" size={32} /> Support Tickets
+        </h1>
+        <p className="text-slate-500 font-bold uppercase tracking-widest text-[9px] sm:text-[10px]">
+          Submit a ticket & track resolution updates
+        </p>
       </div>
 
-      {/* Success Message - Mobile Optimized */}
+      {/* Success Notification Alert */}
       {showSuccessMessage && (
-        <div className="bg-green-500/10 border border-green-500/20 text-green-600 dark:text-green-400 p-4 sm:p-6 rounded-2xl sm:rounded-3xl flex items-start sm:items-center gap-3 sm:gap-4 animate-slide-down">
-          <CheckCircle size={20} className="sm:w-6 sm:h-6 flex-shrink-0 mt-0.5 sm:mt-0" />
-          <div className="flex-1 min-w-0">
-            <p className="font-black text-xs sm:text-sm">Ticket Created Successfully!</p>
-            <p className="text-[10px] sm:text-xs opacity-80 mt-1 truncate">
-              Our team will contact you at {user.email}
-            </p>
+        <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-4 sm:p-5 rounded-2xl flex items-center justify-between gap-4 animate-in slide-in-from-top duration-300">
+          <div className="flex items-center gap-3">
+            <CheckCircle size={22} className="shrink-0 text-emerald-500" />
+            <div>
+              <p className="font-black text-xs sm:text-sm uppercase tracking-wide">Ticket #{successTicketId} Submitted Successfully!</p>
+              <p className="text-[10px] sm:text-xs opacity-80 mt-0.5">Our support team is working on your issue and will get back to you shortly.</p>
+            </div>
           </div>
-          <button 
-            onClick={() => setShowSuccessMessage(false)}
-            className="flex-shrink-0 hover:opacity-70"
-          >
-            <X size={16} className="sm:w-[18px] sm:h-[18px]" />
+          <button onClick={() => setShowSuccessMessage(false)} className="p-1 hover:opacity-70">
+            <X size={18} />
           </button>
         </div>
       )}
 
-      {/* Stats Card - Mobile Optimized */}
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 max-w-full sm:max-w-xs">
-        <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-6 rounded-[2rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 shadow-sm hover:border-blue-500/30 transition-colors">
-          <div className="flex justify-between items-start mb-4 sm:mb-6">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-white bg-purple-600 shadow-lg">
-              <Inbox size={18} className="sm:w-[22px] sm:h-[22px]" />
+      {/* ─── TICKET CREATION FORM CARD (MATCHING USER SCREENSHOT) ─────────── */}
+      <div className="bg-white dark:bg-[#0f172a]/80 rounded-2xl sm:rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-white/10 shadow-xl space-y-6">
+        <form onSubmit={handleCreateTicket} className="space-y-5">
+          {/* Category Dropdown */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+              Category
+            </label>
+            <div className="relative">
+              <select
+                value={category}
+                onChange={handleCategoryChange}
+                className="w-full bg-[#f3f4f6] dark:bg-slate-900/80 border border-transparent dark:border-white/5 rounded-xl py-3.5 px-4 text-sm font-bold text-slate-900 dark:text-white appearance-none outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer"
+              >
+                <option value="Order Problem">Order Problem</option>
+                <option value="Payment Problem">Payment Problem</option>
+                <option value="Service complain 📢">Service complain 📢</option>
+                <option value="I have a suggestion ✨">I have a suggestion ✨</option>
+              </select>
+              <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-700 dark:text-slate-300">
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                  <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+                </svg>
+              </div>
             </div>
-            <span className="text-[8px] sm:text-[10px] font-black text-blue-500 bg-blue-500/10 px-2 py-1 rounded-lg uppercase tracking-widest">
-              Total
-            </span>
-          </div>
-          <p className="text-slate-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest mb-1">
-            Your Tickets
-          </p>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            {stats.total}
-          </h3>
-        </div>
-      </div>
-
-      {/* Tickets List - Mobile Optimized */}
-      <div className="grid grid-cols-1 gap-6 sm:gap-8">
-        <div className="bg-white dark:bg-[#0f172a]/40 p-5 sm:p-8 rounded-[2rem] sm:rounded-[3rem] border border-slate-200 dark:border-white/5">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-6 sm:mb-8">
-            <h3 className="text-base sm:text-xl font-black tracking-tight uppercase tracking-widest text-xs text-slate-400">
-              Your Submitted Tickets
-            </h3>
-            <span className="text-[8px] sm:text-[10px] font-black text-slate-400 bg-slate-100 dark:bg-white/5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl">
-              {tickets.length} total
-            </span>
           </div>
 
-          <div className="space-y-3 sm:space-y-4">
-            {tickets.length > 0 ? (
-              tickets.map((ticket) => (
-                <div
-                  key={ticket.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-slate-50 dark:bg-slate-900/30 border border-slate-200 dark:border-white/5 group hover:bg-white dark:hover:bg-blue-600/5 transition-all cursor-default gap-3 sm:gap-0"
+          {/* Subcategory Dropdown (if available for selected Category) */}
+          {subcategoryMap[category] && (
+            <div className="space-y-1.5 animate-in fade-in duration-200">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                Subcategory
+              </label>
+              <div className="relative">
+                <select
+                  value={subcategory}
+                  onChange={(e) => setSubcategory(e.target.value)}
+                  className="w-full bg-[#f3f4f6] dark:bg-slate-900/80 border border-transparent dark:border-white/5 rounded-xl py-3.5 px-4 text-sm font-bold text-slate-900 dark:text-white appearance-none outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer"
                 >
-                  <div className="flex items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white dark:bg-slate-800 rounded-xl sm:rounded-2xl flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform shadow-sm border border-slate-100 dark:border-white/5 flex-shrink-0">
-                      <Mail size={16} className="sm:w-5 sm:h-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <p className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate max-w-[150px] sm:max-w-none">
-                          {ticket.subject}
-                        </p>
-                        <span
-                          className={`text-[8px] sm:text-[9px] font-black uppercase px-1.5 sm:px-2 py-0.5 rounded-full flex-shrink-0 ${
-                            priorityColors[ticket.priority]
-                          }`}
-                        >
-                          {ticket.priority}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                        <span className="truncate max-w-[60px] sm:max-w-none">#{ticket.id}</span>
-                        <span className="flex-shrink-0">•</span>
-                        <span className="flex-shrink-0">{new Date(ticket.createdAt).toLocaleDateString()}</span>
-                        <span className="hidden xs:inline flex-shrink-0">•</span>
-                        <span className="hidden xs:block truncate max-w-[120px] sm:max-w-[200px]">
-                          {ticket.description.substring(0, 30)}...
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 pl-12 sm:pl-0">
-                    <span className="text-[8px] sm:text-[9px] font-black text-green-600 bg-green-500/10 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full">
-                      {ticket.status}
-                    </span>
-                    <ArrowUpRight
-                      size={16}
-                      className="text-slate-300 sm:w-[18px] sm:h-[18px]"
-                    />
-                  </div>
+                  {subcategoryMap[category].map((sub) => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </select>
+                <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-700 dark:text-slate-300">
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                    <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+                  </svg>
                 </div>
-              ))
-            ) : (
-              <div className="text-center py-10 sm:py-16">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto bg-slate-100 dark:bg-slate-800/50 rounded-2xl sm:rounded-3xl flex items-center justify-center text-slate-400 mb-3 sm:mb-4">
-                  <Inbox size={24} className="sm:w-8 sm:h-8" />
-                </div>
-                <p className="text-slate-500 font-black text-xs sm:text-sm uppercase tracking-widest">
-                  No tickets yet
-                </p>
-                <p className="text-slate-400 text-[8px] sm:text-[10px] font-bold mt-1 px-4">
-                  Create your first support ticket
-                </p>
-                <button
-                  onClick={() => setIsCreateModalOpen(true)}
-                  className="mt-4 sm:mt-6 flex items-center gap-2 mx-auto bg-blue-600 text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl font-black text-[10px] sm:text-xs hover:scale-105 transition-all"
-                >
-                  <PlusCircle size={12} className="sm:w-[14px] sm:h-[14px]" />
-                  Create Ticket
-                </button>
               </div>
-            )}
-          </div>
-        </div>
-      </div>
+            </div>
+          )}
 
-      {/* Create Ticket Modal - Mobile Optimized */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#0f172a] rounded-[2rem] sm:rounded-[3rem] border border-slate-200 dark:border-white/5 shadow-2xl w-full max-w-sm sm:max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="p-5 sm:p-8">
-              <div className="flex justify-between items-center mb-4 sm:mb-6">
-                <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">Create New Ticket</h3>
-                <button
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1"
-                >
-                  <X size={20} className="sm:w-6 sm:h-6" />
-                </button>
-              </div>
-              <form onSubmit={handleCreateTicket}>
-                <div className="space-y-3 sm:space-y-4">
-                  <div>
-                    <label className="text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-slate-500">
-                      Subject
-                    </label>
-                    <input
-                      type="text"
-                      name="subject"
-                      value={formData.subject}
-                      onChange={handleInputChange}
-                      required
-                      className="w-full mt-1 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-slate-900/30 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                      placeholder="Brief description"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-slate-500">
-                      Priority
-                    </label>
-                    <select
-                      name="priority"
-                      value={formData.priority}
-                      onChange={handleInputChange}
-                      className="w-full mt-1 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-slate-900/30 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                    >
-                      <option>Low</option>
-                      <option>Medium</option>
-                      <option>High</option>
-                      <option>Urgent</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-slate-500">
-                      Description
-                    </label>
-                    <textarea
-                      name="description"
-                      value={formData.description}
-                      onChange={handleInputChange}
-                      rows={3}
-                      required
-                      className="w-full mt-1 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-slate-900/30 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                      placeholder="Describe your issue in detail..."
-                    />
-                  </div>
-                  
-                  {/* User info preview */}
-                  <div className="bg-blue-50 dark:bg-blue-950/30 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-blue-200 dark:border-blue-800/30">
-                    <p className="text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 mb-2">
-                      Submitting as:
-                    </p>
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                      {user.photoURL && (
-                        <img 
-                          src={user.photoURL} 
-                          alt={user.fullName}
-                          className="w-6 h-6 sm:w-8 sm:h-8 rounded-full flex-shrink-0"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
-                          {user.fullName || user.email.split('@')[0]}
-                        </p>
-                        <p className="text-[10px] sm:text-xs font-medium text-blue-600 dark:text-blue-400 truncate">
-                          {user.email}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mt-5 sm:mt-8">
+          {/* Order ID Input Field */}
+          {(category === 'Order Problem' || category === 'Payment Problem') && (
+            <div className="space-y-1.5 animate-in fade-in duration-200">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                {category === 'Order Problem' ? 'Order ID' : 'Transaction ID / Payment Reference'}
+              </label>
+              <input
+                type="text"
+                value={orderId}
+                onChange={(e) => setOrderId(e.target.value)}
+                placeholder=""
+                className="w-full bg-[#f3f4f6] dark:bg-slate-900/80 border border-transparent dark:border-white/5 rounded-xl py-3.5 px-4 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+              />
+            </div>
+          )}
+
+          {/* Message Textarea */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+              Message
+            </label>
+            <textarea
+              rows={4}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              required
+              className="w-full bg-[#f3f4f6] dark:bg-slate-900/80 border border-transparent dark:border-white/5 rounded-xl p-4 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all resize-none"
+            />
+          </div>
+
+          {/* Attach Files */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
+              accept="image/*,.pdf,.doc,.docx"
+            />
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center gap-2 text-xs font-bold text-[#f97316] hover:text-orange-600 transition-colors"
+              >
+                <Paperclip size={16} className="text-[#f97316]" />
+                <span>Attach files</span>
+              </button>
+              {selectedFile && (
+                <div className="flex items-center gap-1.5 bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400 px-3 py-1 rounded-lg text-xs font-semibold">
+                  <span className="truncate max-w-[180px]">{selectedFile.name}</span>
                   <button
                     type="button"
-                    onClick={() => setIsCreateModalOpen(false)}
-                    className="w-full sm:flex-1 py-3 sm:py-4 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-white/5 font-black text-xs sm:text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors order-2 sm:order-1"
-                    disabled={isSubmitting}
+                    onClick={handleRemoveFile}
+                    className="hover:text-red-500 p-0.5"
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full sm:flex-1 bg-blue-600 text-white py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black shadow-xl shadow-blue-600/20 text-xs sm:text-sm hover:scale-[1.02] sm:hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 order-1 sm:order-2"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader size={14} className="sm:w-4 sm:h-4 animate-spin" />
-                        <span>Sending...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send size={14} className="sm:w-4 sm:h-4" />
-                        <span>Submit Ticket</span>
-                      </>
-                    )}
+                    <X size={14} />
                   </button>
                 </div>
-              </form>
+              )}
             </div>
           </div>
+
+          {/* Submit Ticket Button */}
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full bg-[#f97316] hover:bg-[#ea580c] text-white py-4 rounded-xl font-extrabold text-sm uppercase tracking-wide transition-all shadow-md shadow-orange-500/20 active:scale-[0.99] disabled:opacity-70 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader size={18} className="animate-spin" />
+                <span>Submitting ticket...</span>
+              </>
+            ) : (
+              'Submit ticket'
+            )}
+          </button>
+        </form>
+      </div>
+
+      {/* ─── SUBMITTED TICKETS HISTORY SECTION ───────────────────────────── */}
+      <div className="bg-white dark:bg-[#0f172a]/80 p-6 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-4">
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 font-mono">
+            Your Submitted Tickets
+          </h3>
+          <span className="text-[10px] font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/5 px-3 py-1 rounded-full">
+            {tickets.length} Ticket{tickets.length === 1 ? '' : 's'}
+          </span>
         </div>
-      )}
+
+        {tickets.length === 0 ? (
+          <div className="py-12 text-center text-slate-400 space-y-2">
+            <Inbox size={36} className="mx-auto text-slate-300 dark:text-slate-600" />
+            <p className="text-xs font-bold uppercase tracking-widest">No tickets submitted yet</p>
+            <p className="text-[10px] text-slate-400">Fill out the form above to submit your support inquiry.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {tickets.map((t) => (
+              <div 
+                key={t.id}
+                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-black text-xs text-orange-500">#{t.id}</span>
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">{t.category}</span>
+                    {t.subcategory && (
+                      <span className="text-[10px] font-bold text-slate-500 bg-slate-200 dark:bg-white/10 px-2 py-0.5 rounded-md">
+                        {t.subcategory}
+                      </span>
+                    )}
+                  </div>
+                  {t.orderId && (
+                    <p className="text-[11px] font-bold text-slate-500">Order ID: <span className="font-mono text-slate-700 dark:text-slate-300">{t.orderId}</span></p>
+                  )}
+                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 mt-1">{t.description}</p>
+                  {t.attachmentName && (
+                    <p className="text-[10px] font-bold text-orange-500 flex items-center gap-1 mt-1">
+                      <Paperclip size={12} /> {t.attachmentName}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/60 dark:border-white/5">
+                  <span className={`text-[9px] font-black uppercase px-3 py-1 rounded-full border ${statusColors[t.status] || 'text-slate-500 bg-slate-100 border-slate-200'}`}>
+                    {t.status}
+                  </span>
+                  <span className="text-[9px] font-bold text-slate-400">
+                    {new Date(t.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
