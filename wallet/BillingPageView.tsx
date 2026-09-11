@@ -984,7 +984,7 @@ export default function BillingPageView({ user: propUser }: any) {
                             </div>
                             <div>
                               <p style={{ fontSize: '10px', fontWeight: 900, color: '#E11D48', letterSpacing: '0.1em', textTransform: 'uppercase' }}>eZ Cash</p>
-                              <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Dialog / Mobitel / Hutch / Airtel</p>
+                              <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Dialog</p>
                             </div>
                           </div>
                           <div style={{
