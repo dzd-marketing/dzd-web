@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Search, RefreshCw, Check, CheckCheck, Copy, ChevronDown, Info,
   MessageCircle, Package as PackageIcon, SearchX,
@@ -15,9 +15,9 @@ import {
  *  🇱🇰 SRI LANKAN AUDIENCE SERVICES — dashboard page
  *
  *  Design follows the house style of ServicesPageView / OrdersPageView:
- *   • flat full-bleed page header (eyebrow + h1 + subtitle + actions) that
- *     slides away on scroll-down and comes back on scroll-up — no gradient hero
- *     card, no sticky/floating bars, no snap-scroll rows
+ *   • flat full-bleed page header (eyebrow + h1 + subtitle + actions) sitting in
+ *     plain document flow — it scrolls away with the page like everywhere else.
+ *     No gradient hero card, no auto-hide, no sticky/floating bars, no snap rows
  *   • one search field, one platform picker (circular icons), one WhatsApp
  *     button, one Refresh button — nothing duplicated
  *   • categories are plain white/dark containers (rounded-[2.5rem]) with a slim
@@ -230,7 +230,7 @@ const displayWhatsAppNumber = (raw?: string) => {
 };
 
 // ─── Component ───────────────────────────────────────────────────────────────
-export default function SriLankaServicesView({ user, scrollContainerRef }: any) {
+export default function SriLankaServicesView({ user }: any) {
   const [categories, setCategories] = useState<SlCategory[]>([]);
   const [settings, setSettings] = useState<SlSettings>(DEFAULT_SL_DATA.settings);
   const [loading, setLoading] = useState(true);
@@ -240,10 +240,6 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
   const [searchTerm, setSearchTerm] = useState('');
   const [activePlatform, setActivePlatform] = useState('All');
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  // header collapses on scroll-down (same behaviour as ServicesPageView)
-  const [showHeader, setShowHeader] = useState(true);
-  const lastScrollY = useRef(0);
 
   // Admin can switch the whole page off from dzd-admin → SL Packages → Page settings
   const pagePaused = Number(settings.page_active ?? 1) === 0;
@@ -330,26 +326,6 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
   }, []);
 
   useEffect(() => { loadPackages(); }, [loadPackages]);
-
-  // ── Header collapse on scroll (dashboard scrolls inside <main>) ───────────
-  useEffect(() => {
-    const el = scrollContainerRef?.current;
-    const onScroll = (y: number) => {
-      setShowHeader(!(y > lastScrollY.current && y > 80));
-      lastScrollY.current = y;
-    };
-
-    if (el) {
-      const handler = () => onScroll(el.scrollTop);
-      handler();
-      el.addEventListener('scroll', handler, { passive: true });
-      return () => el.removeEventListener('scroll', handler);
-    }
-    const winHandler = () => onScroll(window.scrollY);
-    winHandler();
-    window.addEventListener('scroll', winHandler, { passive: true });
-    return () => window.removeEventListener('scroll', winHandler);
-  }, [scrollContainerRef, loading, categories.length]);
 
   // ── Derived data ─────────────────────────────────────────────────────────
   const platforms = useMemo(() => {
@@ -550,10 +526,8 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="relative animate-fade-in pb-32">
-      {/* ── Main Header (slides away on scroll-down, returns on scroll-up) ── */}
-      <div className={`-mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 pt-6 md:pt-8 pb-6 bg-[#fcfdfe] dark:bg-[#020617] border-b border-slate-200 dark:border-white/5 shadow-sm transition-all duration-300 ${
-        showHeader ? 'translate-y-0 opacity-100 relative' : '-translate-y-full opacity-0 pointer-events-none absolute'
-      }`}>
+      {/* ── Main Header — plain document flow, it scrolls away with the page ── */}
+      <div className="-mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 pt-6 md:pt-8 pb-6 bg-[#fcfdfe] dark:bg-[#020617] border-b border-slate-200 dark:border-white/5 shadow-sm">
         <div className="max-w-6xl mx-auto space-y-4 md:space-y-5">
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
