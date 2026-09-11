@@ -32,7 +32,6 @@ import AccountPage from './AccountPage.tsx';
 import NotFoundPage from './NotFoundPage';
 import BlogsPage from './BlogsPage';
 
-// ─── Protected Route Component ──────────────────────────────────────────
 const ProtectedRoute = ({ children, user }: { children: React.ReactNode, user: any }) => {
   const location = useLocation();
   
