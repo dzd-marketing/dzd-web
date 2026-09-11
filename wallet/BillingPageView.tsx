@@ -35,7 +35,8 @@ export default function BillingPageView({ user: propUser }: any) {
   const [copied, setCopied] = useState(false);
   const [copiedBOC, setCopiedBOC] = useState(false);
   const [copiedPayId, setCopiedPayId] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'binance' | 'bank' | 'lankaqr'>('binance');
+  const [copiedEzCash, setCopiedEzCash] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'binance' | 'bank' | 'lankaqr' | 'ezcash'>('binance');
   const [userBalance, setUserBalance] = useState({ total_balance: "0.00", pending_balance: "0.00" });
   
   const [history, setHistory] = useState<any[]>([]);
@@ -175,6 +176,12 @@ export default function BillingPageView({ user: propUser }: any) {
     navigator.clipboard.writeText(text);
     setCopiedPayId(true);
     setTimeout(() => setCopiedPayId(false), 2000);
+  };
+
+  const copyEzCash = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedEzCash(true);
+    setTimeout(() => setCopiedEzCash(false), 2000);
   };
 
   const clearAll = () => {
@@ -640,7 +647,7 @@ export default function BillingPageView({ user: propUser }: any) {
 
           {/* ─── PAYMENT METHOD CHOOSE SELECTOR ────────────────────────────── */}
           <div className="flex justify-center my-4">
-            <div className="flex flex-col sm:flex-row p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-xl w-full gap-1 sm:gap-0">
+            <div className="flex flex-col sm:flex-row p-1 bg-white dark:bg-[#0f172a]/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-white/5 shadow-xl max-w-2xl w-full gap-1 sm:gap-0">
               <button 
                 type="button"
                 onClick={() => setPaymentMethod('binance')}
@@ -662,6 +669,17 @@ export default function BillingPageView({ user: propUser }: any) {
                 }`}
               >
                 <QrCode size={14} /> Lanka QR Pay
+              </button>
+              <button 
+                type="button"
+                onClick={() => setPaymentMethod('ezcash')}
+                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                  paymentMethod === 'ezcash' 
+                    ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-lg shadow-red-500/20' 
+                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold'
+                }`}
+              >
+                <Smartphone size={14} /> Ez Cash
               </button>
               <button 
                 type="button"
@@ -912,6 +930,118 @@ export default function BillingPageView({ user: propUser }: any) {
                 </div>
               )}
 
+              {paymentMethod === 'ezcash' && (
+                /* Ez Cash Pay Section */
+                <div className="relative">
+                  <div style={{
+                    position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', borderRadius: '2.5rem'
+                  }}>
+                    <div style={{
+                      position: 'absolute', top: '-40px', left: '10%', width: '300px', height: '300px',
+                      background: 'radial-gradient(circle, rgba(225,29,72,0.15) 0%, transparent 70%)',
+                      filter: 'blur(40px)', animation: 'cryptoOrb1 6s ease-in-out infinite alternate'
+                    }} />
+                  </div>
+
+                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1 font-mono mb-4 flex items-center gap-2">
+                    <span style={{ color: '#E11D48' }}>◈</span> EZ CASH PAY
+                  </h3>
+
+                  <div className="flex flex-col gap-5">
+                    <div
+                      style={{
+                        background: 'linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(10,16,32,0.98) 100%)',
+                        border: '1px solid rgba(225,29,72,0.35)',
+                        borderRadius: '2rem',
+                        padding: '1.5rem',
+                        boxShadow: '0 0 0 1px rgba(225,29,72,0.1), 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)',
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      <div style={{
+                        position: 'absolute', inset: 0,
+                        backgroundImage: 'linear-gradient(rgba(225,29,72,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(225,29,72,0.04) 1px, transparent 1px)',
+                        backgroundSize: '24px 24px',
+                        animation: 'gridShimmer 20s linear infinite',
+                        pointerEvents: 'none'
+                      }} />
+
+                      {[['top-3 left-3 border-t border-l', 'rounded-tl-lg'], ['top-3 right-3 border-t border-r', 'rounded-tr-lg'], ['bottom-3 left-3 border-b border-l', 'rounded-bl-lg'], ['bottom-3 right-3 border-b border-r', 'rounded-br-lg']].map(([pos], i) => (
+                        <div key={i} className={`absolute ${pos} w-5 h-5`} style={{ borderColor: 'rgba(225,29,72,0.6)', borderWidth: '2px', borderStyle: 'solid', borderRadius: '3px' }} />
+                      ))}
+
+                      <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-2">
+                            <div style={{
+                              width: '32px', height: '32px', borderRadius: '10px',
+                              background: 'linear-gradient(135deg, #E11D48, #BE123C)',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              boxShadow: '0 0 12px rgba(225,29,72,0.5)'
+                            }}>
+                              <Smartphone size={16} className="text-white" />
+                            </div>
+                            <div>
+                              <p style={{ fontSize: '10px', fontWeight: 900, color: '#E11D48', letterSpacing: '0.1em', textTransform: 'uppercase' }}>eZ Cash</p>
+                              <p style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Dialog / Mobitel / Hutch / Airtel</p>
+                            </div>
+                          </div>
+                          <div style={{
+                            fontSize: '7px', fontWeight: 900, color: '#E11D48',
+                            background: 'rgba(225,29,72,0.1)', border: '1px solid rgba(225,29,72,0.3)',
+                            borderRadius: '999px', padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.1em',
+                            animation: 'neonPulse 2s ease-in-out infinite'
+                          }}>
+                            ● LIVE
+                          </div>
+                        </div>
+
+                        <div style={{
+                          background: 'rgba(15,23,42,0.6)',
+                          border: '1px solid rgba(225,29,72,0.2)',
+                          borderRadius: '1.25rem',
+                          padding: '1.25rem'
+                        }}>
+                          <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(225,29,72,0.7)', textTransform: 'uppercase', letterSpacing: '0.2em', marginBottom: '8px' }}>Ez Cash Mobile Number</p>
+                          <div className="flex items-center justify-between gap-3" style={{ flexWrap: 'wrap' }}>
+                            <p style={{
+                              fontFamily: 'monospace',
+                              fontSize: '32px',
+                              fontWeight: 900,
+                              color: '#F43F5E',
+                              letterSpacing: '0.08em',
+                              lineHeight: 1
+                            }}>0766247995</p>
+                            <button
+                              type="button"
+                              onClick={() => copyEzCash('0766247995')}
+                              style={{
+                                display: 'flex', alignItems: 'center', gap: '6px',
+                                padding: '8px 18px', borderRadius: '10px', cursor: 'pointer',
+                                background: copiedEzCash ? 'rgba(16,185,129,0.2)' : 'rgba(225,29,72,0.15)',
+                                color: copiedEzCash ? '#10B981' : '#F43F5E',
+                                fontSize: '9px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em',
+                                transition: 'all 0.2s',
+                                border: copiedEzCash ? '1px solid rgba(16,185,129,0.35)' : '1px solid rgba(225,29,72,0.3)',
+                                flexShrink: 0
+                              }}
+                            >
+                              {copiedEzCash ? <Check size={14} /> : <Copy size={14} />}
+                              {copiedEzCash ? 'Copied!' : 'Copy Number'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <p style={{ textAlign: 'center', fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.35)', marginTop: '12px', textTransform: 'uppercase', letterSpacing: '0.15em' }}>
+                          Dial *111# or use eZ Cash App → Send Money to 0766247995
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {paymentMethod === 'bank' && (
                 /* Bank Cards */
                 <>
@@ -1064,6 +1194,38 @@ export default function BillingPageView({ user: propUser }: any) {
                 </div>
               )}
 
+              {paymentMethod === 'ezcash' && (
+                <div style={{
+                  background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: '1.75rem',
+                  padding: '1.5rem'
+                }}>
+                  <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.2em', marginBottom: '1rem' }}>How it works (Ez Cash)</p>
+                  {[
+                    { step: '01', icon: <Smartphone size={15} />, title: 'Open eZ Cash App or Dial *111#', desc: 'Open the eZ Cash app on your smartphone or dial *111# on your phone keyboard' },
+                    { step: '02', icon: <CreditCard size={15} />, title: 'Select Send Money', desc: 'Choose Send Money or Merchant Transfer option' },
+                    { step: '03', icon: <ArrowUpRight size={15} />, title: 'Enter Number: 0766247995', desc: 'Enter mobile number 0766247995, enter the LKR amount, and enter PIN to send' },
+                    { step: '04', icon: <Upload size={15} />, title: 'Upload Receipt / SMS', desc: 'Enter the exact LKR amount below and upload screenshot of transaction SMS or app receipt' },
+                  ].map(({ step, icon, title, desc }) => (
+                    <div key={step} className="flex gap-4" style={{ marginBottom: '0.75rem', position: 'relative' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+                        <div style={{
+                          width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
+                          background: 'rgba(225,29,72,0.1)', border: '1px solid rgba(225,29,72,0.25)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#E11D48'
+                        }}>{icon}</div>
+                        {step !== '04' && <div style={{ width: '1px', flex: 1, minHeight: '10px', background: 'linear-gradient(180deg, rgba(225,29,72,0.25), transparent)', marginTop: '4px' }} />}
+                      </div>
+                      <div style={{ paddingTop: '2px' }}>
+                        <p style={{ fontSize: '9px', fontWeight: 900, color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{title}</p>
+                        <p style={{ fontSize: '8px', fontWeight: 600, color: 'rgba(255,255,255,0.35)' }}>{desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {paymentMethod === 'bank' && (
                 <div style={{
                   background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(10,16,32,0.9) 100%)',
@@ -1098,8 +1260,8 @@ export default function BillingPageView({ user: propUser }: any) {
               {/* Deposit Form Card */}
               <div className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] p-6 md:p-8 border border-slate-200 dark:border-white/5 shadow-sm">
                 <h3 className="text-lg font-black text-slate-900 dark:text-white tracking-tight mb-6 flex items-center gap-2 font-mono uppercase">
-                  <ArrowUpRight size={18} className={paymentMethod === 'binance' ? 'text-amber-500' : paymentMethod === 'lankaqr' ? 'text-emerald-500' : 'text-blue-500'} /> 
-                  UPLOAD RECEIPT ({paymentMethod === 'binance' ? 'Binance' : paymentMethod === 'lankaqr' ? 'Lanka QR' : 'Bank'})
+                  <ArrowUpRight size={18} className={paymentMethod === 'binance' ? 'text-amber-500' : paymentMethod === 'lankaqr' ? 'text-emerald-500' : paymentMethod === 'ezcash' ? 'text-rose-500' : 'text-blue-500'} /> 
+                  UPLOAD RECEIPT ({paymentMethod === 'binance' ? 'Binance' : paymentMethod === 'lankaqr' ? 'Lanka QR' : paymentMethod === 'ezcash' ? 'Ez Cash' : 'Bank'})
                 </h3>
 
                 <form onSubmit={handleUpload} className="space-y-6">
@@ -1150,6 +1312,8 @@ export default function BillingPageView({ user: propUser }: any) {
                         ? 'Enter the LKR amount you want to credit — USDT equivalent shown above.' 
                         : paymentMethod === 'lankaqr'
                         ? 'Enter the exact LKR amount paid via Lanka QR.'
+                        : paymentMethod === 'ezcash'
+                        ? 'Enter the exact LKR amount transferred via Ez Cash.'
                         : 'Enter the exact LKR amount specified on your bank transfer slip.'}
                     </p>
                   </div>
@@ -1185,6 +1349,8 @@ export default function BillingPageView({ user: propUser }: any) {
                         ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20' 
                         : paymentMethod === 'lankaqr'
                         ? 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
+                        : paymentMethod === 'ezcash'
+                        ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
                         : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20'
                     }`}
                   >
