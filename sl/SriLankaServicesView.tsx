@@ -16,8 +16,8 @@ import {
  *
  *  Design follows the house style of ServicesPageView / OrdersPageView:
  *   • flat full-bleed page header (eyebrow + h1 + subtitle + actions) that
- *     collapses on scroll-down and is replaced by a slim sticky chip strip —
- *     no gradient hero card, no floating card bars, no snap-scroll rows
+ *     slides away on scroll-down and comes back on scroll-up — no gradient hero
+ *     card, no sticky/floating bars, no snap-scroll rows
  *   • one search field, one platform picker (circular icons), one WhatsApp
  *     button, one Refresh button — nothing duplicated
  *   • categories are plain white/dark containers (rounded-[2.5rem]) with a slim
@@ -441,11 +441,6 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
 
   const clearFilters = () => { setSearchTerm(''); setActivePlatform('All'); };
 
-  const scrollToTop = () => {
-    scrollContainerRef?.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   // ── Sub-components ───────────────────────────────────────────────────────
   const PackageCard = ({ category, pkg, accent }: { category: SlCategory; pkg: SlPackage; accent: Accent }) => {
     const key = `${category.slug}-${pkg.id ?? pkg.title}`;
@@ -555,7 +550,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="relative animate-fade-in pb-32">
-      {/* ── Main Header ────────────────────────────────────────────────────── */}
+      {/* ── Main Header (slides away on scroll-down, returns on scroll-up) ── */}
       <div className={`-mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 pt-6 md:pt-8 pb-6 bg-[#fcfdfe] dark:bg-[#020617] border-b border-slate-200 dark:border-white/5 shadow-sm transition-all duration-300 ${
         showHeader ? 'translate-y-0 opacity-100 relative' : '-translate-y-full opacity-0 pointer-events-none absolute'
       }`}>
@@ -709,47 +704,6 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
           )}
         </div>
       </div>
-
-      {/* ── Sticky Mini Header ──────────────────────────────────────────────── */}
-      {!showHeader && (
-        <div className="sticky top-0 z-30 -mx-4 md:-mx-8 lg:-mx-12 px-4 md:px-8 lg:px-12 py-3 bg-[#fcfdfe]/95 dark:bg-[#020617]/95 backdrop-blur-2xl border-b border-slate-200 dark:border-white/5 shadow-sm">
-          <div className="max-w-6xl mx-auto flex items-center gap-3 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => setActivePlatform('All')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all shrink-0 ${
-                activePlatform === 'All'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white dark:bg-white/5 text-slate-500 border border-slate-200 dark:border-white/10'
-              }`}
-            >
-              All
-            </button>
-            {platforms.map(p => {
-              const isActiveP = activePlatform === p;
-              return (
-                <button
-                  key={p}
-                  onClick={() => setActivePlatform(p)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black transition-all shrink-0 ${
-                    isActiveP
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-white dark:bg-white/5 text-slate-500 border border-slate-200 dark:border-white/10'
-                  }`}
-                >
-                  {p}
-                </button>
-              );
-            })}
-            <button
-              onClick={scrollToTop}
-              className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black bg-white dark:bg-white/5 text-slate-500 border border-slate-200 dark:border-white/10 hover:text-blue-600 transition-all shrink-0"
-            >
-              <ChevronDown size={12} className="rotate-180" />
-              Top
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ── Content ─────────────────────────────────────────────────────────── */}
       <div className="mt-4 pt-1 space-y-4">
