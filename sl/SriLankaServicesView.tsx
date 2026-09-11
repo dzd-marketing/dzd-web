@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Search, RefreshCw, Loader2, Check, Zap, ShieldCheck, Clock, Users,
-  MessageCircle, Sparkles, ChevronUp, Info, Globe, Star, TrendingUp,
+  MessageCircle, Sparkles, ChevronUp, ChevronDown, Info, Globe, Star, TrendingUp,
   BadgeCheck, Wallet, ArrowRight, Copy, CheckCheck, Package
 } from 'lucide-react';
 import WhatsAppIcon from '../components/WhatsAppIcon';
@@ -241,6 +241,55 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
   // Admin can switch the whole page off from dzd-admin → SL Packages → Page settings
   const pagePaused = Number(settings.page_active ?? 1) === 0;
 
+  // ── Mobile accordion ────────────────────────────────────────────────────────
+  // On phones each category header is tappable: it expands / collapses its
+  // packages so the page stays short. Tablet + desktop stay fully expanded.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const apply = () => setIsMobile(!!mq.matches);
+    apply();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', apply);
+      return () => mq.removeEventListener('change', apply);
+    }
+    // Safari < 14
+    mq.addListener?.(apply);
+    return () => mq.removeListener?.(apply);
+  }, []);
+
+  // searching / filtering always reveals every match, even on mobile
+  const filtering = searchTerm.trim().length > 0 || activePlatform !== 'All';
+
+  const isCategoryOpen = (slug: string, index: number) => {
+    if (!isMobile) return true;              // md and up: always expanded
+    if (filtering) return true;              // don't hide search results
+    const stored = collapsed[slug];
+    if (stored !== undefined) return !stored;
+    return index === 0;                      // first category open by default
+  };
+
+  const toggleCategory = (slug: string, index: number) => {
+    if (!isMobile || filtering) return;
+    const nowOpen = isCategoryOpen(slug, index);
+    setCollapsed(prev => ({ ...prev, [slug]: nowOpen }));
+  };
+
+  const expandAll = () => {
+    const next: Record<string, boolean> = {};
+    categories.forEach(c => { next[c.slug] = false; });
+    setCollapsed(next);
+  };
+
+  const collapseAll = () => {
+    const next: Record<string, boolean> = {};
+    categories.forEach(c => { next[c.slug] = true; });
+    setCollapsed(next);
+  };
+
   // ── Load packages ────────────────────────────────────────────────────────
   const loadPackages = useCallback(async (isRefresh = false) => {
     if (isRefresh) setLoading(true);
@@ -342,6 +391,13 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
       .filter(Boolean) as SlCategory[];
   }, [categories, searchTerm, activePlatform]);
 
+  // used by the mobile "Expand all / Collapse all" control
+  const allOpen = useMemo(
+    () => visibleCategories.every((c, i) => isCategoryOpen(c.slug, i)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visibleCategories, isMobile, filtering, collapsed]
+  );
+
   // ── Actions ──────────────────────────────────────────────────────────────
   const currency = settings.currency_symbol || 'Rs.';
   const priceText = (n: number) => `${currency} ${Math.round(toNumber(n)).toLocaleString('en-US')}/=`;
@@ -395,7 +451,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
   const BuyButton = ({ category, pkg }: { category: SlCategory; pkg: SlPackage }) => (
     <button
       onClick={() => handleBuy(category, pkg)}
-      className="group/buy relative w-full flex items-center justify-center gap-2 mt-4 px-4 py-3 rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] text-white font-black text-[11px] uppercase tracking-[0.15em] shadow-lg shadow-emerald-600/25 hover:shadow-xl hover:shadow-emerald-600/40 hover:brightness-110 active:scale-[0.97] transition-all overflow-hidden"
+      className="group/buy relative w-full flex items-center justify-center gap-2 mt-3 sm:mt-4 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] text-white font-black text-[10.5px] sm:text-[11px] uppercase tracking-[0.1em] sm:tracking-[0.15em] shadow-lg shadow-emerald-600/25 hover:shadow-xl hover:shadow-emerald-600/40 hover:brightness-110 active:scale-[0.97] transition-all overflow-hidden"
     >
       <span className="absolute inset-0 bg-white/0 group-hover/buy:bg-white/10 transition-colors" />
       <WhatsAppIcon size={16} className="relative" />
@@ -413,7 +469,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
 
     return (
       <div
-        className={`relative flex flex-col bg-white dark:bg-white/[0.04] border rounded-3xl p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-slate-900/10 dark:hover:shadow-black/40 ${
+        className={`relative flex flex-col bg-white dark:bg-white/[0.04] border rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 transition-all duration-300 sm:hover:-translate-y-1 hover:shadow-xl sm:hover:shadow-2xl hover:shadow-slate-900/10 dark:hover:shadow-black/40 ${
           isTop
             ? 'border-slate-300 dark:border-white/20 ring-1 ring-slate-200 dark:ring-white/10 ' + accent.ring
             : 'border-slate-200 dark:border-white/10 ' + accent.ring
@@ -422,28 +478,29 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
       >
         {badge && (
           <span
-            className={`absolute -top-2.5 left-5 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-[0.14em] shadow-md ${accent.badge}`}
+            className={`absolute -top-2 left-3.5 sm:-top-2.5 sm:left-5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg text-[8px] sm:text-[9px] font-black uppercase tracking-[0.1em] sm:tracking-[0.14em] shadow-md ${accent.badge}`}
           >
             {badge}
           </span>
         )}
 
-        <div className="flex items-start justify-between gap-3 pt-1">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 pt-0.5 sm:pt-1">
           <div className="min-w-0">
-            <p className="text-[9px] font-black uppercase tracking-[0.25em] text-slate-400 dark:text-slate-500 mb-1">
+            <p className="text-[8px] sm:text-[9px] font-black uppercase tracking-[0.16em] sm:tracking-[0.25em] text-slate-400 dark:text-slate-500 mb-0.5 sm:mb-1 truncate">
               {platformLabel(category.platform)} · SL
             </p>
-            <h4 className="text-lg md:text-xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h4 className="text-[13.5px] sm:text-lg md:text-xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
               {pkg.title}
             </h4>
           </div>
-          <div className={`w-10 h-10 rounded-2xl ${accent.iconBg} text-white flex items-center justify-center shadow-md shrink-0`}>
-            <PlatformGlyph platform={category.platform} size={18} />
+          <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl ${accent.iconBg} text-white flex items-center justify-center shadow-md shrink-0`}>
+            <span className="flex sm:hidden"><PlatformGlyph platform={category.platform} size={15} /></span>
+            <span className="hidden sm:flex"><PlatformGlyph platform={category.platform} size={18} /></span>
           </div>
         </div>
 
-        <div className="mt-3 flex items-end gap-2 flex-wrap">
-          <span className="text-2xl md:text-[28px] font-black tracking-tighter text-slate-900 dark:text-white leading-none">
+        <div className="mt-2 sm:mt-3 flex items-end gap-2 flex-wrap">
+          <span className="text-xl sm:text-2xl md:text-[28px] font-black tracking-tighter text-slate-900 dark:text-white leading-none">
             {currency} {Math.round(toNumber(pkg.price)).toLocaleString('en-US')}
             <span className="text-sm font-bold text-slate-400 dark:text-slate-500">/=</span>
           </span>
@@ -455,7 +512,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
         </div>
 
         {features.length > 0 && (
-          <ul className="mt-4 space-y-2 flex-1">
+          <ul className="mt-3 sm:mt-4 space-y-1.5 sm:space-y-2 flex-1">
             {features.map((f, i) => {
               const isBonus = /free/i.test(f);
               return (
@@ -470,7 +527,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
                     <Check size={10} strokeWidth={4} />
                   </span>
                   <span
-                    className={`text-[11px] font-semibold leading-snug ${
+                    className={`text-[10.5px] sm:text-[11px] font-semibold leading-snug ${
                       isBonus
                         ? 'text-emerald-700 dark:text-emerald-300'
                         : 'text-slate-600 dark:text-slate-300'
@@ -485,7 +542,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
         )}
 
         {pkg.note && (
-          <p className="mt-3 text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5 rounded-xl px-3 py-2 leading-relaxed">
+          <p className="mt-2.5 sm:mt-3 text-[9.5px] sm:text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5 rounded-lg sm:rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 leading-relaxed">
             {pkg.note}
           </p>
         )}
@@ -494,7 +551,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
 
         <button
           onClick={() => handleCopy(key, `${pkg.title} — ${priceText(pkg.price)}`)}
-          className="mt-2 w-full flex items-center justify-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+          className="mt-1.5 sm:mt-2 w-full flex items-center justify-center gap-1.5 text-[8.5px] sm:text-[9px] font-bold uppercase tracking-[0.12em] sm:tracking-[0.18em] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
         >
           {copiedId === key ? <CheckCheck size={11} /> : <Copy size={11} />}
           {copiedId === key ? 'Copied' : 'Copy package'}
@@ -504,9 +561,9 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
   };
 
   const TrustPill = ({ icon, label }: { icon: React.ReactNode; label: string }) => (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-sm">
+    <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-sm shrink-0">
       <span className="text-emerald-600 dark:text-emerald-400">{icon}</span>
-      <span className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+      <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.1em] sm:tracking-[0.14em] text-slate-600 dark:text-slate-300 whitespace-nowrap">
         {label}
       </span>
     </div>
@@ -529,11 +586,11 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
 
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <div className="relative animate-fade-in pb-32">
+    <div className="relative animate-fade-in pb-8 md:pb-4">
       {/* ══ HERO ══════════════════════════════════════════════════════════ */}
       <div
         ref={heroRef}
-        className="relative overflow-hidden rounded-[2.5rem] border border-slate-200 dark:border-white/10 bg-gradient-to-br from-[#2a0a12] via-[#131a33] to-[#020617] shadow-2xl shadow-slate-900/20"
+        className="relative overflow-hidden rounded-[1.75rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/10 bg-gradient-to-br from-[#2a0a12] via-[#131a33] to-[#020617] shadow-2xl shadow-slate-900/20"
       >
         {/* flag-coloured glow blobs */}
         <div className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-[#8d2029]/40 blur-3xl" />
@@ -541,70 +598,69 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
         <div className="absolute top-10 right-1/3 w-56 h-56 rounded-full bg-[#005641]/30 blur-3xl" />
         <div className="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:26px_26px] opacity-[0.06]" />
 
-        <div className="relative z-10 p-6 md:p-10 lg:p-12">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-8">
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-4">
-                <SriLankaFlagWide width={42} height={32} />
-                <span className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 backdrop-blur-sm text-[9px] font-black uppercase tracking-[0.22em] text-amber-200">
-                  Sri Lankan Audience Only
+        <div className="relative z-10 px-4 py-5 sm:px-6 sm:py-6 md:p-8 lg:p-10">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3 sm:gap-4 lg:gap-8">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-3 mb-2.5 sm:mb-4">
+                <SriLankaFlagWide width={34} height={26} className="sm:!w-[42px] sm:!h-[32px]" />
+                <span className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-white/10 border border-white/15 backdrop-blur-sm text-[8px] sm:text-[9px] font-black uppercase tracking-[0.16em] sm:tracking-[0.22em] text-amber-200">
+                  Sri Lankan Audience
                 </span>
-                <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-emerald-300">
+                <span className="flex items-center gap-1.5 text-[8px] sm:text-[9px] font-black uppercase tracking-[0.16em] sm:tracking-[0.2em] text-emerald-300 whitespace-nowrap">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live
                 </span>
               </div>
 
-              <h1 className="text-3xl md:text-5xl font-black tracking-tighter text-white leading-[0.95]">
+              <h1 className="text-[26px] sm:text-4xl md:text-5xl font-black tracking-tighter text-white leading-[1.02] sm:leading-[0.95]">
                 {settings.page_title || 'Sri Lanka Audience Services'}
               </h1>
-              <p className="mt-3 text-sm md:text-base font-medium text-slate-300 max-w-2xl leading-relaxed">
+              <p className="mt-2 sm:mt-3 text-[12.5px] sm:text-sm md:text-base font-medium text-slate-300 max-w-2xl leading-snug sm:leading-relaxed">
                 {settings.page_subtitle || DEFAULT_SL_DATA.settings.page_subtitle}
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-4 sm:mt-5 flex items-center gap-2 sm:gap-3">
                 <button
                   onClick={handleGeneralChat}
-                  className="group flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] text-white font-black text-xs uppercase tracking-[0.15em] shadow-xl shadow-emerald-900/40 hover:shadow-emerald-500/40 hover:brightness-110 active:scale-95 transition-all"
+                  className="group flex-1 sm:flex-none flex items-center justify-center gap-2 sm:gap-2.5 px-5 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] text-white font-black text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.15em] shadow-xl shadow-emerald-900/40 hover:shadow-emerald-500/40 hover:brightness-110 active:scale-95 transition-all"
                 >
-                  <WhatsAppIcon size={18} />
+                  <WhatsAppIcon size={17} />
                   <span>Chat on WhatsApp</span>
                 </button>
-                <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
-                  <Wallet size={15} className="text-amber-300" />
-                  <span className="text-[11px] font-bold text-slate-200">
-                    From {currency} {startingPrice ? Math.round(startingPrice).toLocaleString('en-US') : '990'}/=
-                  </span>
-                </div>
                 <button
                   onClick={() => loadPackages(true)}
                   disabled={loading}
-                  className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/[0.07] border border-white/10 text-slate-300 hover:text-white hover:border-white/25 active:scale-95 transition-all backdrop-blur-sm"
+                  aria-label="Refresh packages"
+                  className="flex items-center justify-center gap-2 px-3.5 sm:px-4 py-3 sm:py-3.5 rounded-2xl bg-white/[0.07] border border-white/10 text-slate-300 hover:text-white hover:border-white/25 active:scale-95 transition-all backdrop-blur-sm shrink-0"
                 >
                   <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-                  <span className="text-[10px] font-black uppercase tracking-[0.18em]">Refresh</span>
+                  <span className="hidden sm:inline text-[10px] font-black uppercase tracking-[0.18em]">Refresh</span>
                 </button>
               </div>
 
-              <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                WhatsApp · {settings.whatsapp_label || displayWhatsAppNumber(settings.whatsapp_number)}
+              <p className="mt-2.5 sm:mt-3.5 flex items-center gap-2 flex-wrap text-[10px] font-bold uppercase tracking-[0.14em] sm:tracking-[0.18em] text-slate-400">
+                <span>WhatsApp · {settings.whatsapp_label || displayWhatsAppNumber(settings.whatsapp_number)}</span>
+                <span className="text-slate-600">•</span>
+                <span className="text-amber-300">
+                  From {currency} {startingPrice ? Math.round(startingPrice).toLocaleString('en-US') : '990'}/=
+                </span>
               </p>
             </div>
 
-            {/* quick stats card */}
-            <div className="lg:w-72 shrink-0 rounded-[2rem] bg-white/[0.06] border border-white/10 backdrop-blur-md p-5 space-y-4">
-              <p className="text-[9px] font-black uppercase tracking-[0.25em] text-slate-400">At a glance</p>
+            {/* quick stats — 2×2 grid on mobile, side card on desktop */}
+            <div className="w-full lg:w-72 shrink-0 rounded-[1.5rem] lg:rounded-[2rem] bg-white/[0.06] border border-white/10 backdrop-blur-md px-3.5 py-3 sm:p-5 grid grid-cols-2 gap-x-3 gap-y-2.5 lg:block lg:space-y-4">
+              <p className="hidden lg:block text-[9px] font-black uppercase tracking-[0.25em] text-slate-400">At a glance</p>
               {[
-                { icon: <Package size={16} />, label: 'Packages', value: loading ? '—' : String(totalPackages) },
-                { icon: <Globe size={16} />, label: 'Platforms', value: loading ? '—' : String(platforms.length) },
-                { icon: <Users size={16} />, label: 'Audience', value: '100% SL 🇱🇰' },
-                { icon: <Clock size={16} />, label: 'Start time', value: '1–24 hrs' },
+                { icon: <Package size={14} />, label: 'Packages', value: loading ? '—' : String(totalPackages) },
+                { icon: <Globe size={14} />, label: 'Platforms', value: loading ? '—' : String(platforms.length) },
+                { icon: <Users size={14} />, label: 'Audience', value: '100% SL' },
+                { icon: <Clock size={14} />, label: 'Start time', value: '1–24 hrs' },
               ].map((row, i) => (
-                <div key={i} className="flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-2 text-[11px] font-bold text-slate-300">
+                <div key={i} className="flex items-center justify-between gap-2 lg:gap-3">
+                  <span className="flex items-center gap-1.5 lg:gap-2 text-[10px] lg:text-[11px] font-bold text-slate-300 whitespace-nowrap">
                     <span className="text-amber-300">{row.icon}</span>
                     {row.label}
                   </span>
-                  <span className="text-xs font-black text-white">{row.value}</span>
+                  <span className="text-[11px] lg:text-xs font-black text-white whitespace-nowrap">{row.value}</span>
                 </div>
               ))}
             </div>
@@ -612,9 +668,9 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
 
           {/* notice */}
           {settings.notice && (
-            <div className="mt-8 flex items-start gap-3 rounded-2xl bg-amber-400/10 border border-amber-300/20 px-4 py-3">
-              <Info size={16} className="text-amber-300 shrink-0 mt-0.5" />
-              <p className="text-[11px] md:text-xs font-semibold text-amber-100/90 leading-relaxed">
+            <div className="mt-4 sm:mt-6 flex items-start gap-2.5 sm:gap-3 rounded-2xl bg-amber-400/10 border border-amber-300/20 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <Info size={15} className="text-amber-300 shrink-0 mt-0.5" />
+              <p className="text-[10.5px] sm:text-xs font-semibold text-amber-100/90 leading-relaxed">
                 {settings.notice}
               </p>
             </div>
@@ -623,25 +679,25 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
       </div>
 
       {/* ══ HOW IT WORKS ══════════════════════════════════════════════════ */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-4 sm:mt-6 flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:snap-none">
         {[
           {
             step: '01',
-            icon: <Sparkles size={18} />,
+            icon: <Sparkles size={17} />,
             title: 'Pick a package',
             desc: 'Choose the follower / view / like package that fits your goal.',
             color: 'text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20',
           },
           {
             step: '02',
-            icon: <WhatsAppIcon size={18} />,
+            icon: <WhatsAppIcon size={17} />,
             title: 'WhatsApp opens',
             desc: 'Package name & price are pre-filled — just send your link.',
             color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
           },
           {
             step: '03',
-            icon: <Zap size={18} />,
+            icon: <Zap size={17} />,
             title: 'Pay & we start',
             desc: 'Bank transfer / eZ Cash. Delivery starts within 1–24 hours.',
             color: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
@@ -649,34 +705,36 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
         ].map((s, i) => (
           <div
             key={i}
-            className="group relative bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-3xl p-5 hover:-translate-y-1 hover:shadow-xl transition-all duration-300"
+            className="group relative min-w-[78%] sm:min-w-0 snap-start bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 sm:hover:-translate-y-1 hover:shadow-md sm:hover:shadow-xl transition-all duration-300"
           >
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center ${s.color}`}>{s.icon}</div>
-              <span className="text-[10px] font-black tracking-[0.3em] text-slate-300 dark:text-slate-600">{s.step}</span>
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl border flex items-center justify-center shrink-0 ${s.color}`}>{s.icon}</div>
+              <div className="min-w-0">
+                <h3 className="text-[12px] sm:text-sm font-black uppercase tracking-wide text-slate-900 dark:text-white leading-tight">{s.title}</h3>
+                <span className="text-[9px] font-black tracking-[0.3em] text-slate-300 dark:text-slate-600">STEP {s.step}</span>
+              </div>
             </div>
-            <h3 className="mt-3 text-sm font-black uppercase tracking-wide text-slate-900 dark:text-white">{s.title}</h3>
-            <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-relaxed">{s.desc}</p>
+            <p className="mt-2 sm:mt-3 text-[10.5px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-relaxed">{s.desc}</p>
           </div>
         ))}
       </div>
 
       {/* ══ TRUST STRIP ═══════════════════════════════════════════════════ */}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <TrustPill icon={<SriLankaFlag size={14} rounded="rounded-[3px]" />} label="Real SL Audience" />
-        <TrustPill icon={<ShieldCheck size={14} />} label="Safe & Gradual" />
-        <TrustPill icon={<TrendingUp size={14} />} label="Monetization Friendly" />
-        <TrustPill icon={<MessageCircle size={14} />} label="WhatsApp Support" />
-        <TrustPill icon={<BadgeCheck size={14} />} label="Trusted Panel" />
+      <div className="mt-3 sm:mt-4 flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
+        <TrustPill icon={<SriLankaFlag size={13} rounded="rounded-[3px]" />} label="Real SL Audience" />
+        <TrustPill icon={<ShieldCheck size={13} />} label="Safe & Gradual" />
+        <TrustPill icon={<TrendingUp size={13} />} label="Monetization Friendly" />
+        <TrustPill icon={<MessageCircle size={13} />} label="WhatsApp Support" />
+        <TrustPill icon={<BadgeCheck size={13} />} label="Trusted Panel" />
       </div>
 
       {/* ══ STICKY COMPACT BAR ════════════════════════════════════════════ */}
       <div
-        className={`sticky top-0 z-30 mt-6 transition-all duration-300 ${
+        className={`sticky top-0 z-30 mt-4 sm:mt-6 transition-all duration-300 ${
           showStickyBar ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3 pointer-events-none'
         }`}
       >
-        <div className="rounded-2xl bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 shadow-lg px-4 py-3 flex items-center gap-3 overflow-x-auto no-scrollbar">
+        <div className="rounded-2xl bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 shadow-lg px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
           <SriLankaFlag size={20} className="shrink-0" />
           <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-700 dark:text-white whitespace-nowrap shrink-0">
             SL Audience
@@ -716,25 +774,25 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
       </div>
 
       {/* ══ SEARCH + PLATFORM FILTERS ═════════════════════════════════════ */}
-      <div className="mt-6 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-3">
+      <div className="mt-4 sm:mt-6 space-y-3 sm:space-y-4">
+        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
           <div className="flex-1 relative group">
             <Search
               className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors"
-              size={18}
+              size={17}
             />
             <input
               type="text"
-              placeholder="Search packages (e.g. followers, views, 5K)..."
+              placeholder="Search packages (followers, views, 5K)..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3.5 pl-12 pr-4 font-semibold text-sm focus:border-blue-500 outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400"
+              className="w-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl py-3 sm:py-3.5 pl-11 sm:pl-12 pr-4 font-semibold text-[13px] sm:text-sm focus:border-blue-500 outline-none transition-all text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
             <button
               onClick={() => setActivePlatform('All')}
-              className={`flex items-center gap-2 px-4 py-3 rounded-2xl text-xs font-black uppercase tracking-wider border transition-all shrink-0 ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-black uppercase tracking-wider border transition-all shrink-0 ${
                 activePlatform === 'All'
                   ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-600/25'
                   : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-500 hover:border-blue-400'
@@ -783,19 +841,30 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
               </span>
             )}
           </p>
-          {(searchTerm || activePlatform !== 'All') && (
-            <button
-              onClick={() => { setSearchTerm(''); setActivePlatform('All'); }}
-              className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              Clear filters
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {(searchTerm || activePlatform !== 'All') && (
+              <button
+                onClick={() => { setSearchTerm(''); setActivePlatform('All'); }}
+                className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Clear filters
+              </button>
+            )}
+            {isMobile && !filtering && !loading && visibleCategories.length > 1 && (
+              <button
+                onClick={allOpen ? collapseAll : expandAll}
+                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+              >
+                {allOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                {allOpen ? 'Collapse all' : 'Expand all'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {/* ══ PACKAGE SECTIONS ══════════════════════════════════════════════ */}
-      <div className="mt-5 space-y-6">
+      <div className="mt-3.5 sm:mt-5 space-y-3 sm:space-y-5">
         {loading ? (
           <Skeleton />
         ) : pagePaused ? (
@@ -843,58 +912,91 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
         ) : (
           visibleCategories.map((category, ci) => {
             const accent = getAccent(category.accent);
+            const open = isCategoryOpen(category.slug, ci);
+            const collapsible = isMobile && !filtering;
             return (
               <section
                 key={category.id ?? category.slug}
                 id={`sl-cat-${category.slug}`}
-                className="bg-white dark:bg-[#0f172a]/40 rounded-[2.5rem] border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm hover:shadow-xl transition-shadow duration-300"
+                className="bg-white dark:bg-[#0f172a]/40 rounded-[1.75rem] sm:rounded-[2.5rem] border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm hover:shadow-xl transition-shadow duration-300"
               >
-                {/* category header */}
-                <div className={`relative overflow-hidden bg-gradient-to-r ${accent.gradient} px-5 md:px-7 py-5`}>
+                {/* category header — tappable accordion on mobile */}
+                <button
+                  type="button"
+                  onClick={() => toggleCategory(category.slug, ci)}
+                  aria-expanded={open}
+                  aria-controls={`sl-cat-body-${category.slug}`}
+                  className={`relative block w-full text-left overflow-hidden bg-gradient-to-r ${accent.gradient} px-3.5 sm:px-7 py-3 sm:py-5 ${
+                    collapsible ? 'cursor-pointer active:brightness-95' : 'cursor-default'
+                  } transition-[filter]`}
+                >
                   <div className={`absolute -top-16 -right-10 w-52 h-52 rounded-full ${accent.glow} blur-2xl`} />
                   <div className="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:22px_22px] opacity-10" />
-                  <div className="relative z-10 flex items-start md:items-center gap-4 flex-col md:flex-row">
-                    <div className="w-12 h-12 rounded-2xl bg-white/20 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white shrink-0 shadow-lg">
-                      <PlatformGlyph platform={category.platform} size={22} />
+                  <div className="relative z-10 flex items-center gap-2.5 sm:gap-4">
+                    <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-white/20 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white shrink-0 shadow-lg">
+                      <span className="sm:hidden flex"><PlatformGlyph platform={category.platform} size={17} /></span>
+                      <span className="hidden sm:flex"><PlatformGlyph platform={category.platform} size={22} /></span>
                     </div>
+
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-base md:text-xl font-black uppercase tracking-tight text-white leading-tight">
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <h2 className="text-[13px] sm:text-xl font-black uppercase tracking-tight text-white leading-tight">
                           {category.title}
                         </h2>
-                        {category.emoji && <span className="text-lg leading-none">{category.emoji}</span>}
-                        <SriLankaFlag size={16} rounded="rounded-[3px]" />
+                        {category.emoji && <span className="text-sm sm:text-lg leading-none">{category.emoji}</span>}
+                        <SriLankaFlag size={13} rounded="rounded-[3px]" className="hidden sm:inline-block" />
                       </div>
                       {category.tagline && (
-                        <p className="text-[11px] md:text-xs font-semibold text-white/80 mt-1">{category.tagline}</p>
+                        <p className="text-[10px] sm:text-xs font-semibold text-white/80 mt-0.5 sm:mt-1 truncate sm:whitespace-normal">
+                          {category.tagline}
+                        </p>
                       )}
                     </div>
-                    <span className="px-3 py-1.5 rounded-xl bg-white/20 border border-white/25 text-[10px] font-black uppercase tracking-[0.16em] text-white backdrop-blur-sm shrink-0">
+
+                    <span className="hidden sm:inline-block px-3 py-1.5 rounded-xl bg-white/20 border border-white/25 text-[10px] font-black uppercase tracking-[0.16em] text-white backdrop-blur-sm shrink-0">
                       {category.packages.length} Packages
                     </span>
-                  </div>
-                </div>
+                    <span className="sm:hidden flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-lg bg-white/20 border border-white/25 text-[10px] font-black text-white backdrop-blur-sm shrink-0">
+                      {category.packages.length}
+                    </span>
 
-                {/* category note */}
-                {category.note && (
-                  <div className="px-5 md:px-7 pt-4">
-                    <div className="flex items-start gap-2 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5 px-4 py-3">
-                      <Star size={13} className={`${accent.text} shrink-0 mt-0.5`} />
-                      <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {category.note}
-                      </p>
+                    {collapsible && (
+                      <span className="sm:hidden w-7 h-7 rounded-full bg-white/15 border border-white/20 flex items-center justify-center text-white shrink-0">
+                        <ChevronDown
+                          size={15}
+                          strokeWidth={3}
+                          className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+                        />
+                      </span>
+                    )}
+                  </div>
+                </button>
+
+                {/* collapsible body */}
+                {open && (
+                  <div id={`sl-cat-body-${category.slug}`} className="animate-slide-up">
+                    {/* category note */}
+                    {category.note && (
+                      <div className="px-3.5 sm:px-7 pt-3 sm:pt-4">
+                        <div className="flex items-start gap-2 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5 px-3 sm:px-4 py-2.5 sm:py-3">
+                          <Star size={13} className={`${accent.text} shrink-0 mt-0.5`} />
+                          <p className="text-[10.5px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {category.note}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* package grid */}
+                    <div className="p-3 sm:p-5 md:p-7">
+                      <div className="grid gap-3 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {category.packages.map((pkg, i) => (
+                          <PackageCard key={pkg.id ?? `${category.slug}-${i}`} category={category} pkg={pkg} accent={accent} index={i + ci} />
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
-
-                {/* package grid */}
-                <div className="p-5 md:p-7">
-                  <div className="grid gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {category.packages.map((pkg, i) => (
-                      <PackageCard key={pkg.id ?? `${category.slug}-${i}`} category={category} pkg={pkg} accent={accent} index={i + ci} />
-                    ))}
-                  </div>
-                </div>
               </section>
             );
           })
@@ -902,17 +1004,17 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
       </div>
 
       {/* ══ PAYMENT / SUPPORT FOOTER CARD ═════════════════════════════════ */}
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
-        <div className="bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-[2rem] p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+      <div className="mt-5 sm:mt-8 grid gap-3 sm:gap-4 lg:grid-cols-2">
+        <div className="bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-[1.5rem] sm:rounded-[2rem] p-4 sm:p-6">
+          <div className="flex items-center gap-3 mb-3 sm:mb-4">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Wallet size={18} />
             </div>
-            <h3 className="text-sm font-black uppercase tracking-wide text-slate-900 dark:text-white">
+            <h3 className="text-[13px] sm:text-sm font-black uppercase tracking-wide text-slate-900 dark:text-white">
               Payments & Delivery
             </h3>
           </div>
-          <ul className="space-y-2.5">
+          <ul className="space-y-2 sm:space-y-2.5">
             {[
               'Bank transfer, eZ Cash / FriMi — details sent on WhatsApp',
               'Orders are confirmed manually, no wallet balance needed',
@@ -923,7 +1025,7 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
                 <span className="mt-0.5 w-4 h-4 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <Check size={10} strokeWidth={4} />
                 </span>
-                <span className="text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                <span className="text-[10.5px] sm:text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
                   {t}
                 </span>
               </li>
@@ -931,27 +1033,27 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
           </ul>
         </div>
 
-        <div className="relative overflow-hidden rounded-[2rem] border border-emerald-500/20 bg-gradient-to-br from-emerald-600 to-[#0b6b4f] p-6 shadow-xl shadow-emerald-900/20">
+        <div className="relative overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] border border-emerald-500/20 bg-gradient-to-br from-emerald-600 to-[#0b6b4f] p-4 sm:p-6 shadow-xl shadow-emerald-900/20">
           <div className="absolute -bottom-16 -right-10 w-52 h-52 rounded-full bg-white/10 blur-2xl" />
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-2xl bg-white/20 border border-white/25 flex items-center justify-center text-white">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-white/20 border border-white/25 flex items-center justify-center text-white shrink-0">
                 <WhatsAppIcon size={20} />
               </div>
               <div>
-                <h3 className="text-sm font-black uppercase tracking-wide text-white">Order on WhatsApp</h3>
+                <h3 className="text-[13px] sm:text-sm font-black uppercase tracking-wide text-white">Order on WhatsApp</h3>
                 <p className="text-[11px] font-bold text-emerald-100/80">
                   {settings.whatsapp_label || displayWhatsAppNumber(settings.whatsapp_number)}
                 </p>
               </div>
             </div>
-            <p className="text-xs font-medium text-emerald-50/90 leading-relaxed">
+            <p className="text-[11px] sm:text-xs font-medium text-emerald-50/90 leading-relaxed">
               Tap BUY on any package and WhatsApp opens with the package name, price and your details
               already typed. Send your page / profile link and we'll take it from there.
             </p>
             <button
               onClick={handleGeneralChat}
-              className="mt-4 w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-white text-emerald-700 font-black text-xs uppercase tracking-[0.15em] hover:bg-emerald-50 active:scale-[0.98] transition-all shadow-lg"
+              className="mt-3 sm:mt-4 w-full flex items-center justify-center gap-2 px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl bg-white text-emerald-700 font-black text-[11px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.15em] hover:bg-emerald-50 active:scale-[0.98] transition-all shadow-lg"
             >
               <WhatsAppIcon size={16} />
               Message us now
@@ -959,18 +1061,6 @@ export default function SriLankaServicesView({ user, scrollContainerRef }: any) 
           </div>
         </div>
       </div>
-
-      {/* ══ FLOATING WHATSAPP (mobile) ════════════════════════════════════ */}
-      <button
-        onClick={handleGeneralChat}
-        title="Chat on WhatsApp"
-        className="md:hidden fixed bottom-24 right-5 w-14 h-14 rounded-full bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white flex items-center justify-center shadow-2xl shadow-emerald-600/40 z-40 active:scale-90 transition-transform"
-      >
-        <WhatsAppIcon size={26} />
-        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-amber-400 border-2 border-white text-[8px] font-black text-slate-900 flex items-center justify-center">
-          !
-        </span>
-      </button>
 
       {/* ══ SCROLL TO TOP (desktop) ═══════════════════════════════════════ */}
       {showStickyBar && (
