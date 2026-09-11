@@ -14,8 +14,18 @@ import {
   FileText,
   HelpCircle,
   Sparkles,
-  MessageSquare
+  MessageSquare,
+  ChevronRight,
+  User,
+  ShieldCheck
 } from 'lucide-react';
+
+interface ReplyItem {
+  id: string;
+  sender: 'user' | 'support';
+  text: string;
+  createdAt: string;
+}
 
 interface TicketItem {
   id: string;
@@ -29,6 +39,7 @@ interface TicketItem {
   userEmail: string;
   userName: string;
   attachmentName?: string;
+  replies?: ReplyItem[];
 }
 
 const statusColors: Record<string, string> = {
@@ -51,6 +62,11 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
   const [successTicketId, setSuccessTicketId] = useState('');
   const [tickets, setTickets] = useState<TicketItem[]>([]);
+
+  // Selected Ticket for Thread / Reply Modal
+  const [activeTicket, setActiveTicket] = useState<TicketItem | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [isSendingReply, setIsSendingReply] = useState(false);
 
   // Subcategories mapping per Category
   const subcategoryMap: Record<string, string[]> = {
@@ -94,6 +110,12 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
       }
     }
   }, [user]);
+
+  const saveTicketsState = (updatedList: TicketItem[]) => {
+    setTickets(updatedList);
+    const key = user?.uid ? `supportTickets_${user.uid}` : 'supportTickets_guest';
+    localStorage.setItem(key, JSON.stringify(updatedList));
+  };
 
   // Handle Category Change
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -173,13 +195,12 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
         createdAt: new Date().toISOString(),
         userEmail: user?.email || '',
         userName: user?.fullName || 'User',
-        attachmentName: selectedFile?.name
+        attachmentName: selectedFile?.name,
+        replies: []
       };
 
-      const userTicketsKey = user?.uid ? `supportTickets_${user.uid}` : 'supportTickets_guest';
       const updatedTickets = [newTicket, ...tickets];
-      setTickets(updatedTickets);
-      localStorage.setItem(userTicketsKey, JSON.stringify(updatedTickets));
+      saveTicketsState(updatedTickets);
 
       setSuccessTicketId(ticketId);
       setShowSuccessMessage(true);
@@ -197,6 +218,49 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
     }
   };
 
+  // Handle Ticket Reply Send
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTicket || !replyText.trim()) return;
+
+    setIsSendingReply(true);
+    const newReplyText = replyText.trim();
+
+    try {
+      await fetch('/api/reply-ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticketId: activeTicket.id,
+          userEmail: activeTicket.userEmail || user?.email || 'customer@dzd.com',
+          userName: activeTicket.userName || user?.fullName || 'Customer',
+          message: newReplyText,
+          sender: 'user'
+        })
+      });
+    } catch (err) {
+      console.warn('Reply email warning:', err);
+    }
+
+    const createdReply: ReplyItem = {
+      id: `RPL-${Date.now()}`,
+      sender: 'user',
+      text: newReplyText,
+      createdAt: new Date().toISOString()
+    };
+
+    const updatedTicket: TicketItem = {
+      ...activeTicket,
+      replies: [...(activeTicket.replies || []), createdReply]
+    };
+
+    const updatedList = tickets.map(t => t.id === activeTicket.id ? updatedTicket : t);
+    saveTicketsState(updatedList);
+    setActiveTicket(updatedTicket);
+    setReplyText('');
+    setIsSendingReply(false);
+  };
+
   return (
     <div className="animate-fade-in space-y-8 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto pb-20 pt-4">
       {/* Page Header */}
@@ -205,7 +269,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
           <Ticket className="text-[#f97316]" size={32} /> Support Tickets
         </h1>
         <p className="text-slate-500 font-bold uppercase tracking-widest text-[9px] sm:text-[10px]">
-          Submit a ticket & track resolution updates
+          Submit a ticket to support@dzd-marketing.site & track answers
         </p>
       </div>
 
@@ -216,7 +280,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
             <CheckCircle size={22} className="shrink-0 text-emerald-500" />
             <div>
               <p className="font-black text-xs sm:text-sm uppercase tracking-wide">Ticket #{successTicketId} Submitted Successfully!</p>
-              <p className="text-[10px] sm:text-xs opacity-80 mt-0.5">Our support team is working on your issue and will get back to you shortly.</p>
+              <p className="text-[10px] sm:text-xs opacity-80 mt-0.5">Sent to support@dzd-marketing.site. Replies will appear here & in your inbox.</p>
             </div>
           </div>
           <button onClick={() => setShowSuccessMessage(false)} className="p-1 hover:opacity-70">
@@ -380,7 +444,8 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
             {tickets.map((t) => (
               <div 
                 key={t.id}
-                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                onClick={() => setActiveTicket(t)}
+                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-white/5 hover:border-orange-500/40 hover:bg-orange-500/5 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
               >
                 <div className="space-y-1 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -389,6 +454,11 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                     {t.subcategory && (
                       <span className="text-[10px] font-bold text-slate-500 bg-slate-200 dark:bg-white/10 px-2 py-0.5 rounded-md">
                         {t.subcategory}
+                      </span>
+                    )}
+                    {t.replies && t.replies.length > 0 && (
+                      <span className="text-[9px] font-black text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <MessageSquare size={10} /> {t.replies.length} Answer{t.replies.length > 1 ? 's' : ''}
                       </span>
                     )}
                   </div>
@@ -404,9 +474,12 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                 </div>
 
                 <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/60 dark:border-white/5">
-                  <span className={`text-[9px] font-black uppercase px-3 py-1 rounded-full border ${statusColors[t.status] || 'text-slate-500 bg-slate-100 border-slate-200'}`}>
-                    {t.status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[9px] font-black uppercase px-3 py-1 rounded-full border ${statusColors[t.status] || 'text-slate-500 bg-slate-100 border-slate-200'}`}>
+                      {t.status}
+                    </span>
+                    <ChevronRight size={16} className="text-slate-400 group-hover:text-orange-500 transition-colors" />
+                  </div>
                   <span className="text-[9px] font-bold text-slate-400">
                     {new Date(t.createdAt).toLocaleDateString()}
                   </span>
@@ -416,6 +489,115 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
           </div>
         )}
       </div>
+
+      {/* ─── TICKET DETAILS & REPLY THREAD MODAL ─────────────────────────── */}
+      {activeTicket && (
+        <div className="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-[#0f172a] rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95">
+            {/* Modal Header */}
+            <div className="p-6 border-b border-slate-100 dark:border-white/5 flex items-center justify-between bg-slate-50 dark:bg-white/5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-black text-sm text-orange-500">#{activeTicket.id}</span>
+                  <span className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full border ${statusColors[activeTicket.status]}`}>
+                    {activeTicket.status}
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white mt-1">
+                  {activeTicket.category} {activeTicket.subcategory ? `— ${activeTicket.subcategory}` : ''}
+                </h3>
+              </div>
+              <button 
+                onClick={() => setActiveTicket(null)}
+                className="p-2 hover:bg-slate-200 dark:hover:bg-white/10 rounded-full transition-colors"
+              >
+                <X size={20} className="dark:text-white" />
+              </button>
+            </div>
+
+            {/* Modal Body - Conversation Thread */}
+            <div className="p-6 overflow-y-auto flex-1 space-y-4">
+              {/* Original Issue Card */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5">
+                <div className="flex justify-between items-start mb-2">
+                  <div className="flex items-center gap-2">
+                    <User size={14} className="text-orange-500" />
+                    <span className="text-xs font-black text-slate-900 dark:text-white">{activeTicket.userName || 'You'}</span>
+                    <span className="text-[10px] text-slate-400">({activeTicket.userEmail})</span>
+                  </div>
+                  <span className="text-[9px] font-bold text-slate-400">{new Date(activeTicket.createdAt).toLocaleString()}</span>
+                </div>
+                {activeTicket.orderId && (
+                  <p className="text-xs font-bold text-slate-500 mb-2">Order ID: <span className="font-mono text-slate-700 dark:text-slate-300">{activeTicket.orderId}</span></p>
+                )}
+                <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">{activeTicket.description}</p>
+                {activeTicket.attachmentName && (
+                  <p className="text-[10px] font-bold text-orange-500 flex items-center gap-1 mt-3 pt-2 border-t border-slate-200/50 dark:border-white/5">
+                    <Paperclip size={12} /> {activeTicket.attachmentName}
+                  </p>
+                )}
+              </div>
+
+              {/* Replies Thread */}
+              {activeTicket.replies && activeTicket.replies.length > 0 ? (
+                activeTicket.replies.map((reply) => (
+                  <div 
+                    key={reply.id}
+                    className={`p-4 rounded-2xl border ${
+                      reply.sender === 'support'
+                        ? 'bg-blue-500/10 border-blue-500/20 text-slate-900 dark:text-white ml-4'
+                        : 'bg-slate-50 dark:bg-white/5 border-slate-100 dark:border-white/5 mr-4'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center mb-2">
+                      <div className="flex items-center gap-2">
+                        {reply.sender === 'support' ? (
+                          <>
+                            <ShieldCheck size={16} className="text-blue-500" />
+                            <span className="text-xs font-black text-blue-600 dark:text-blue-400">DZD Support Team</span>
+                          </>
+                        ) : (
+                          <>
+                            <User size={14} className="text-orange-500" />
+                            <span className="text-xs font-black text-slate-900 dark:text-white">You</span>
+                          </>
+                        )}
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-400">{new Date(reply.createdAt).toLocaleString()}</span>
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">{reply.text}</p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-6 text-slate-400 text-xs font-semibold">
+                  No replies yet. Our support team will respond to support@dzd-marketing.site and answer your ticket here.
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer - Reply Form */}
+            <div className="p-4 border-t border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-white/5">
+              <form onSubmit={handleSendReply} className="flex gap-2">
+                <input
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Type a follow-up reply..."
+                  className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 text-xs font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                />
+                <button
+                  type="submit"
+                  disabled={isSendingReply || !replyText.trim()}
+                  className="bg-[#f97316] hover:bg-[#ea580c] text-white px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                >
+                  {isSendingReply ? <Loader size={14} className="animate-spin" /> : <Send size={14} />}
+                  <span>Reply</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
