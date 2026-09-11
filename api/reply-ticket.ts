@@ -88,15 +88,54 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     await transporter.sendMail(mailOptions);
 
+    const newReplyId = `RPL-${Date.now()}`;
+    const newReplyObj = {
+      id: newReplyId,
+      sender: sender || 'user',
+      text: message,
+      createdAt: new Date().toISOString()
+    };
+
+    // Update Firestore document with new reply via REST API
+    try {
+      const docUrl = `https://firestore.googleapis.com/v1/projects/dzd-marketing/databases/(default)/documents/tickets/${ticketId}`;
+      const getDocRes = await fetch(docUrl);
+      if (getDocRes.ok) {
+        const docData = await getDocRes.json();
+        const fields = docData.fields || {};
+        const existingReplies = fields.replies?.arrayValue?.values || [];
+        
+        const newReplyValue = {
+          mapValue: {
+            fields: {
+              id: { stringValue: newReplyObj.id },
+              sender: { stringValue: newReplyObj.sender },
+              text: { stringValue: newReplyObj.text },
+              createdAt: { stringValue: newReplyObj.createdAt }
+            }
+          }
+        };
+
+        const updatedReplies = [...existingReplies, newReplyValue];
+        const newStatus = isSupportReply ? 'Resolved' : 'In Progress';
+
+        fields.replies = { arrayValue: { values: updatedReplies } };
+        fields.status = { stringValue: req.body.status || newStatus };
+
+        await fetch(docUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fields })
+        });
+      }
+    } catch (fsErr) {
+      console.warn('Firestore REST API reply update warning:', fsErr);
+    }
+
     return res.status(200).json({
       success: true,
       message: 'Reply sent successfully',
-      reply: {
-        id: `RPL-${Date.now()}`,
-        sender: sender || 'user',
-        text: message,
-        createdAt: new Date().toISOString()
-      }
+      reply: newReplyObj
     });
   } catch (error: any) {
     console.error('Error sending reply email:', error);
