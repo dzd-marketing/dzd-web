@@ -40,7 +40,7 @@ import { useLocation } from 'react-router-dom';
 const STYLE_ID = 'tawk-mobile-offset';
 
 /** dashboard bottom nav = h-16 (64px) → same clearance as the app's own mobile FABs (bottom-24) */
-const MOBILE_CLEARANCE = 96;
+const MOBILE_CLEARANCE = 91;
 
 const WIDGET_CSS = `
 /* Phones only — the dashboard bottom tab bar doesn't exist from 768px up */
