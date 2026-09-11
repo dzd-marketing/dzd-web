@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 
 // ─── CONFIGURATION TOGGLE ──────────────────────────────────────────────────
 // Set this to true to enable the popup and the floating button, or false to disable them completely.
-export const PROMO_POPUP_ENABLED = false;
+export const PROMO_POPUP_ENABLED = true;
 
 const PromoPopup: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);

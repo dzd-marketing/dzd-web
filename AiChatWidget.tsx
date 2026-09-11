@@ -12,9 +12,10 @@ import { useLocation } from 'react-router-dom';
  *  its chat bubble bottom-right with `z-index: 1000000000`, so on mobile the
  *  bubble covered that bar and hid its last tab buttons.
  *
- *  The bubble is lifted to **96px** — the same clearance the app already uses
- *  for its own mobile FABs (`fixed bottom-24 right-6` in OrdersPageView /
- *  Favouritespageview / ServicesPageView).
+ *  The bubble floats **MOBILE_CLEARANCE px** above the bottom edge (91px right
+ *  now — a touch below the app's own mobile FABs, which use `bottom-24` = 96px
+ *  in OrdersPageView / Favouritespageview / ServicesPageView). One constant
+ *  drives every layer, so re-tuning the height is a single edit.
  *
  *  Three independent layers, because Tawk's DOM differs between embed versions
  *  and it keeps re-writing its own inline styles:
@@ -39,8 +40,24 @@ import { useLocation } from 'react-router-dom';
 
 const STYLE_ID = 'tawk-mobile-offset';
 
-/** dashboard bottom nav = h-16 (64px) → same clearance as the app's own mobile FABs (bottom-24) */
-const MOBILE_CLEARANCE = 75;
+/**
+ * How far above the bottom edge the chat bubble floats on phones.
+ *
+ * ┌─ TUNE ME ─────────────────────────────────────────────────────────────┐
+ * │ This single number feeds every layer below (Tawk's customStyle yOffset │
+ * │ AND the CSS `bottom`), so change it here only.                        │
+ * │                                                                       │
+ * │   96 → sits level with the app's own mobile FABs (bottom-24)          │
+ * │   91 → 5px lower  ← current                                            │
+ * │   84 → 12px lower, still a comfortable 20px gap above the nav         │
+ * │   72 → tight: only 8px of daylight above the nav                      │
+ * │   64 → bubble touches the nav — don't go below this                   │
+ * │                                                                       │
+ * │ The dashboard bottom tab bar is 64px tall (`h-16`, DashboardPage.tsx), │
+ * │ so anything under ~64px starts covering it again.                     │
+ * └───────────────────────────────────────────────────────────────────────┘
+ */
+const MOBILE_CLEARANCE = 91;
 
 const WIDGET_CSS = `
 /* Phones only — the dashboard bottom tab bar doesn't exist from 768px up */

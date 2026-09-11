@@ -27,13 +27,13 @@ import CookieBanner from './CookieBanner';
 import HowToUseView2 from './HowToUse';
 import WhatsAppCollectPopup from './Whatsappcollectpopup';
 import PromoPopup from './PromoPopup';
+import SlUpdatePopup from './SlUpdatePopup';
 import ApiPage from './ApiPage';
 import AccountPage from './AccountPage.tsx';
 import NotFoundPage from './NotFoundPage';
 import BlogsPage from './BlogsPage';
-import { SocketProvider } from './context/SocketContext';
-import LiveNotification from './components/LiveNotification'; // Karima import 
 
+// ─── Protected Route Component ──────────────────────────────────────────
 const ProtectedRoute = ({ children, user }: { children: React.ReactNode, user: any }) => {
   const location = useLocation();
   
@@ -326,17 +326,16 @@ useEffect(() => {
           )}
           <WhatsAppCollectPopup user={user} />
           <PromoPopup />
-          <LiveNotification />
+          {/* 🇱🇰 SL Audience launch poster — once per visit, image only */}
+          <SlUpdatePopup user={user} />
         </div>
       </>
     );
   };
 
   return (
-    <SocketProvider>
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
-    </SocketProvider>
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }

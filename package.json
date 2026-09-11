@@ -23,8 +23,7 @@
     "jspdf": "^4.2.0",
     "html2canvas": "^1.4.1",
     "firebase-admin": "^13.6.1",
-    "libphonenumber-js": "^1.12.40",
-    "socket.io-client": "^4.8.3"
+    "libphonenumber-js": "^1.12.40"
   },
   "devDependencies": {
     "@emailjs/browser": "^4.4.1",

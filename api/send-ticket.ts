@@ -33,14 +33,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     });
 
-    const supportEmail = 'support@dzd-marketing.site';
-    const ticketId = 'TKT-' + Math.floor(10000 + Math.random() * 90000);
+    const adminEmails = [
+      'educatelux1@gmail.com',
+      'Aadilmax2023@gmail.com',
+      'Uvaktrading@gmail.com'
+    ];
+
+    const ticketId = 'TKT-' + Math.floor(1000 + Math.random() * 9000);
 
     const mailOptions = {
-      from: `"DZD Support System" <${process.env.ZOHO_EMAIL_USER || supportEmail}>`,
-      to: supportEmail,
-      replyTo: `${userName || 'Customer'} <${userEmail}>`,
-      subject: `[Ticket ${ticketId}] New Ticket: ${subject}`,
+      from: `"Support System" <${process.env.ZOHO_EMAIL_USER}>`, // Your Zoho email
+      to: adminEmails.join(','),
+      subject: `New Support Ticket: ${ticketId} - ${subject}`,
       html: `
         <!DOCTYPE html>
         <html>

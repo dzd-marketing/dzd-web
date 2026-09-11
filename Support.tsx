@@ -181,7 +181,7 @@ export default function SupporView({ onSignupClick }: { onSignupClick?: () => vo
     },
     {
       question: 'What payment methods do you accept?',
-      answer: 'We accept PayPal, credit/debit cards (via Stripe), Bitcoin, USDT (TRC20/ERC20), eZ Cash, Lanka QR, and bank transfers. All payments are processed securely.'
+      answer: 'We accept PayPal, credit/debit cards (via Stripe), Bitcoin, USDT (TRC20/ERC20), and bank transfers. All payments are processed securely.'
     },
     {
       question: 'Can I get a refund?',

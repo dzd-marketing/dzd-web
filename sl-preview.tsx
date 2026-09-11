@@ -17,8 +17,10 @@ import ReactDOM from 'react-dom/client';
 import {
   LayoutGrid, List, History, Heart, Wallet, Ticket, User, HandCoins, Moon, Sun,
 } from 'lucide-react';
+import { MemoryRouter } from 'react-router-dom';
 import SriLankaServicesView from './sl/SriLankaServicesView';
 import { SriLankaFlagIcon } from './components/SriLankaFlag';
+import AIChatWidget from './AiChatWidget';
 
 const mockUser = { uid: 'preview-user', username: 'Preview Customer', email: 'preview@dzd-marketing.site' };
 
@@ -122,6 +124,13 @@ function PreviewApp() {
           );
         })}
       </nav>
+
+      {/* Real Tawk.to bubble. Mounted under a /dashboard path so you can check
+          the mobile offset: on phones it must float ABOVE the fake bottom nav
+          instead of covering its last buttons. (AiChatWidget.tsx does this.) */}
+      <MemoryRouter initialEntries={['/dashboard/sl-services']}>
+        <AIChatWidget />
+      </MemoryRouter>
     </div>
   );
 }
