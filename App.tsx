@@ -31,6 +31,8 @@ import ApiPage from './ApiPage';
 import AccountPage from './AccountPage.tsx';
 import NotFoundPage from './NotFoundPage';
 import BlogsPage from './BlogsPage';
+import { SocketProvider } from './context/SocketContext';
+import LiveNotification from './components/LiveNotification'; // Karima import 
 
 const ProtectedRoute = ({ children, user }: { children: React.ReactNode, user: any }) => {
   const location = useLocation();
@@ -324,14 +326,17 @@ useEffect(() => {
           )}
           <WhatsAppCollectPopup user={user} />
           <PromoPopup />
+          <LiveNotification />
         </div>
       </>
     );
   };
 
   return (
-    <BrowserRouter>
-      <AppContent />
-    </BrowserRouter>
+    <SocketProvider>
+      <BrowserRouter>
+        <AppContent />
+      </BrowserRouter>
+    </SocketProvider>
   );
 }
