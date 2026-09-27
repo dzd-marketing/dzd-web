@@ -121,7 +121,7 @@ function useNavigationLoader(delay = 300) {
 }
 
 export default function App() {
-  const MAINTENANCE_MODE = false;
+  const MAINTENANCE_MODE = true;
   const [theme, setTheme] = useState('dark');
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
