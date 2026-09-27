@@ -10,7 +10,8 @@ import {
   X,
   Target,
   Lock,
-  Rss 
+  Rss,
+  ChevronDown 
 } from 'lucide-react';
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
@@ -29,12 +30,17 @@ export default function WhatsAppBoostView({
   const [loading, setLoading] = useState({ balance: false, executing: false, sessions: false });
   const [link, setLink] = useState('');
   const [type, setType] = useState<'follow' | 'react' | 'subscribe'>('follow');
-  const [quantity, setQuantity] = useState<string>("0"); 
+  
+  // 🎯 Quantity options (Drop-down)
+  const [quantityOptions, setQuantityOptions] = useState<number[]>([]);
+  const [selectedQuantity, setSelectedQuantity] = useState<number>(0);
+  const [totalSessions, setTotalSessions] = useState<number>(0);
+  
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>(["❤️"]);
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
 
-  // සියලුම Emojis එකතු කර duplicate ඉවත් කර සකස් කරන ලදී
+  // All emojis
   const allEmojis = Array.from(new Set([
     "❤️", "💙", "💚", "💛", "🤍", "🖤", "🧡", "💜", "🤎", "❣️",
     "😂", "🤣", "🤭", "🙈", "😹", "🤪", "😆", "😝", "😭", "😔", "😏", "😃", "😍", "😪", "😒", "😡", "🙄", "🔥", "💯", "🚀", "💎",
@@ -45,13 +51,51 @@ export default function WhatsAppBoostView({
   
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
 
+  // 🎯 USERS_PER_APP constant (Bot script එකට match වෙන්න ඕන)
+  const USERS_PER_APP = 55;
+
+  // ═══════════════════════════════════════════
+  // 🎯 GENERATE DROP-DOWN OPTIONS
+  // ═══════════════════════════════════════════
+  const generateQuantityOptions = (totalCount: number): number[] => {
+    if (totalCount <= 0) return [0];
+    
+    const options: number[] = [];
+    let remaining = totalCount;
+    
+    while (remaining > 0) {
+      const batchSize = Math.min(remaining, USERS_PER_APP);
+      options.push(batchSize);
+      remaining -= batchSize;
+    }
+    
+    return options;
+  };
+
+  // ═══════════════════════════════════════════
+  // 🎯 FETCH SESSIONS & GENERATE OPTIONS
+  // ═══════════════════════════════════════════
   const fetchSessionData = useCallback(async () => {
     setLoading(prev => ({ ...prev, sessions: true }));
     try {
       const response = await fetch('/api/send-signal?action=sessions'); 
       const data = await response.json();
+      
       if (data.success) {
-        setQuantity(data.count.toString());
+        const totalCount = parseInt(data.count) || 0;
+        setTotalSessions(totalCount);
+        
+        // 🎯 Generate drop-down options
+        const options = generateQuantityOptions(totalCount);
+        setQuantityOptions(options);
+        
+        // 🎯 Default: first option (55)
+        if (options.length > 0) {
+          setSelectedQuantity(options[0]);
+        }
+        
+        console.log(`📊 Total Sessions: ${totalCount}`);
+        console.log(`📋 Quantity Options: [${options.join(', ')}]`);
       }
     } catch (error) {
       console.error("Session Fetch Error:", error);
@@ -60,14 +104,13 @@ export default function WhatsAppBoostView({
     }
   }, []);
 
-  const currentQty = parseInt(quantity) || 0;
+  // 🎯 Cost calculation
+  const currentQty = selectedQuantity || 0;
   let totalCost = 0;
   if (type === 'follow') {
     totalCost = (currentQty * 35) / 100;
   } else if (type === 'subscribe') {
     totalCost = 150;
-  } else {
-    totalCost = 0;
   }
 
   const refreshBalance = useCallback(async (uid: string) => {
@@ -90,6 +133,9 @@ export default function WhatsAppBoostView({
     }
   }, [user?.uid, refreshBalance, fetchSessionData]);
 
+  // ═══════════════════════════════════════════
+  // 🎯 HANDLE EXECUTE
+  // ═══════════════════════════════════════════
   const handleExecute = async () => {
     if (type === 'subscribe') {
         if (!link.includes('@newsletter')) {
@@ -103,23 +149,22 @@ export default function WhatsAppBoostView({
         }
     }
 
-if (type === 'react') {
-    setLoading(prev => ({ ...prev, executing: true }));
-    const res = await fetch(`/api/reactValidation?url=${encodeURIComponent(link)}`);
-    const data = await res.json();
-    
-    if (!data.success) {
-        setStatus({ type: 'error', msg: 'ACCESS DENIED: CHANNEL DESCRIPTION MUST CONTAIN "REACT"' });
-        setLoading(prev => ({ ...prev, executing: false }));
-        return;
+    if (type === 'react') {
+      setLoading(prev => ({ ...prev, executing: true }));
+      const res = await fetch(`/api/reactValidation?url=${encodeURIComponent(link)}`);
+      const data = await res.json();
+      
+      if (!data.success) {
+          setStatus({ type: 'error', msg: 'ACCESS DENIED: CHANNEL DESCRIPTION MUST CONTAIN "REACT"' });
+          setLoading(prev => ({ ...prev, executing: false }));
+          return;
+      }
     }
-}
 
     if (parseFloat(totalBalance) < totalCost) {
       setStatus({ type: 'error', msg: 'INSUFFICIENT BALANCE' });
       return;
     }
-
 
     setLoading(prev => ({ ...prev, executing: true }));
     setStatus(null);
@@ -150,6 +195,9 @@ if (type === 'react') {
           })
         });
       } else {
+        // ═══════════════════════════════════════
+        // 🎯 BUILD SIGNAL PAYLOAD (with selected quantity)
+        // ═══════════════════════════════════════
         const signalPayload: any = {
             type: type,
             targetJid: link.trim(),
@@ -157,15 +205,18 @@ if (type === 'react') {
             timestamp: Date.now()
         };
 
-        const USERS_PER_APP = 50;
-        let remaining = currentQty; 
+        // 🎯 Split SELECTED quantity into APP_IDs
+        let remaining = currentQty;
         let appIdCounter = 1;
+        
         while (remaining > 0) {
             const batchSize = Math.min(remaining, USERS_PER_APP);
             signalPayload[`APP_ID_${appIdCounter}`] = batchSize.toString(); 
             remaining -= batchSize;
             appIdCounter++;
         }
+
+        console.log('📤 Sending Signal:', signalPayload);
 
         signalRes = await fetch('/api/send-signal', {
           method: "POST", 
@@ -275,15 +326,44 @@ if (type === 'react') {
               </div>
             )}
 
+            {/* ═══════════════════════════════════════════ */}
+            {/* 🎯 QUANTITY DROP-DOWN (NEW) */}
+            {/* ═══════════════════════════════════════════ */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
                         {type === 'subscribe' ? 'Status' : 'Active Users'}
                     </label>
-                    <div className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white flex items-center justify-between h-[52px]">
-                        <span>{type === 'subscribe' ? 'MONTH' : (loading.sessions ? "..." : quantity)}</span>
-                        <Lock size={12} className="text-slate-500 opacity-50" />
-                    </div>
+                    
+                    {type === 'subscribe' ? (
+                        <div className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white flex items-center justify-between h-[52px]">
+                            <span>MONTH</span>
+                            <Lock size={12} className="text-slate-500 opacity-50" />
+                        </div>
+                    ) : (
+                        <div className="relative">
+                            <select
+                                value={selectedQuantity}
+                                onChange={(e) => setSelectedQuantity(parseInt(e.target.value))}
+                                disabled={loading.sessions}
+                                className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white outline-none focus:ring-2 ring-blue-500/20 appearance-none cursor-pointer pr-10 h-[52px]"
+                            >
+                                {loading.sessions ? (
+                                    <option>Loading...</option>
+                                ) : (
+                                    quantityOptions.map((qty, idx) => (
+                                        <option key={idx} value={qty}>
+                                            {qty} Users
+                                        </option>
+                                    ))
+                                )}
+                            </select>
+                            <ChevronDown 
+                                size={16} 
+                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                            />
+                        </div>
+                    )}
                 </div>
                 <div className="space-y-1.5">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Total Cost</label>
@@ -295,9 +375,16 @@ if (type === 'react') {
                 </div>
             </div>
 
+            {/* 🎯 Total Sessions Info */}
+            {!loading.sessions && totalSessions > 0 && (
+                <div className="text-center text-[8px] font-bold text-slate-400 uppercase tracking-widest opacity-70">
+                    Total Sessions: {totalSessions} | Nodes: {quantityOptions.length}
+                </div>
+            )}
+
             <button
               onClick={handleExecute}
-              disabled={loading.executing || !link || ( (type === 'react' || type === 'subscribe') && selectedEmojis.length === 0) || (type !== 'subscribe' && quantity === "0")}
+              disabled={loading.executing || !link || ( (type === 'react' || type === 'subscribe') && selectedEmojis.length === 0) || (type !== 'subscribe' && selectedQuantity === 0)}
               className={`w-full py-5 rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] transition-all active:scale-[0.98] disabled:opacity-20 text-white shadow-xl ${
                 type === 'subscribe' ? 'bg-gradient-to-r from-emerald-600 to-teal-800' : 'bg-gradient-to-r from-blue-600 to-blue-800'
               }`}
