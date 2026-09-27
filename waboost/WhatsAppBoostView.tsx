@@ -40,7 +40,6 @@ export default function WhatsAppBoostView({
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
 
-  // All emojis
   const allEmojis = Array.from(new Set([
     "❤️", "💙", "💚", "💛", "🤍", "🖤", "🧡", "💜", "🤎", "❣️",
     "😂", "🤣", "🤭", "🙈", "😹", "🤪", "😆", "😝", "😭", "😔", "😏", "😃", "😍", "😪", "😒", "😡", "🙄", "🔥", "💯", "🚀", "💎",
@@ -55,18 +54,18 @@ export default function WhatsAppBoostView({
   const USERS_PER_APP = 55;
 
   // ═══════════════════════════════════════════
-  // 🎯 GENERATE DROP-DOWN OPTIONS
+  // 🎯 GENERATE DROP-DOWN OPTIONS (CUMULATIVE)
+  // 260 → [55, 110, 165, 220, 260]
   // ═══════════════════════════════════════════
   const generateQuantityOptions = (totalCount: number): number[] => {
     if (totalCount <= 0) return [0];
     
     const options: number[] = [];
-    let remaining = totalCount;
+    let current = 0;
     
-    while (remaining > 0) {
-      const batchSize = Math.min(remaining, USERS_PER_APP);
-      options.push(batchSize);
-      remaining -= batchSize;
+    while (current < totalCount) {
+      current = Math.min(current + USERS_PER_APP, totalCount);
+      options.push(current);
     }
     
     return options;
@@ -85,7 +84,7 @@ export default function WhatsAppBoostView({
         const totalCount = parseInt(data.count) || 0;
         setTotalSessions(totalCount);
         
-        // 🎯 Generate drop-down options
+        // 🎯 Generate drop-down options (CUMULATIVE)
         const options = generateQuantityOptions(totalCount);
         setQuantityOptions(options);
         
@@ -205,7 +204,8 @@ export default function WhatsAppBoostView({
             timestamp: Date.now()
         };
 
-        // 🎯 Split SELECTED quantity into APP_IDs
+        // 🎯 Split SELECTED quantity into APP_IDs (cumulative → batches)
+        // Example: 260 → APP_ID_1: 55, APP_ID_2: 55, APP_ID_3: 55, APP_ID_4: 55, APP_ID_5: 40
         let remaining = currentQty;
         let appIdCounter = 1;
         
@@ -327,7 +327,7 @@ export default function WhatsAppBoostView({
             )}
 
             {/* ═══════════════════════════════════════════ */}
-            {/* 🎯 QUANTITY DROP-DOWN (NEW) */}
+            {/* 🎯 QUANTITY DROP-DOWN (CUMULATIVE) */}
             {/* ═══════════════════════════════════════════ */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
