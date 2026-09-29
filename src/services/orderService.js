@@ -33,7 +33,8 @@ export const orderService = {
         remains: order.remains,
         status: order.status,
         created_at: order.created_at,
-        updated_at: order.updated_at
+        updated_at: order.updated_at,
+        refundedAmount: order.refunded_amount
       }));
     } catch (error) {
       console.error('Error fetching orders:', error);
@@ -66,7 +67,8 @@ export const orderService = {
         remains: order.remains,
         status: order.status,
         created_at: order.created_at,
-        updated_at: order.updated_at
+        updated_at: order.updated_at,
+        refundedAmount: order.refunded_amount
       };
     } catch (error) {
       console.error('Error fetching order:', error);
@@ -157,7 +159,8 @@ export const orderService = {
         remains: order.remains,
         status: order.status,
         created_at: order.created_at,
-        updated_at: order.updated_at
+        updated_at: order.updated_at,
+        refundedAmount: order.refunded_amount
       }));
     } catch (error) {
       console.error('Error fetching recent orders:', error);
