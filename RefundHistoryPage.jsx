@@ -28,7 +28,7 @@ export default function RefundHistoryPage({ user }) {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE_URL}/api/orders/refunds/user/${user.uid}`);
+      const response = await fetch(`${API_BASE_URL}/orders/refunds/user/${user.uid}`);
       const data = await response.json();
       
       if (data.success) {
