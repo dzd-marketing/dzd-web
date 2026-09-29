@@ -372,6 +372,39 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   const ordersRef = useRef<any[]>(orders);
   useEffect(() => { ordersRef.current = orders; }, [orders]);
 
+  const processedRefundsRef = useRef<Set<number>>(new Set());
+
+  // ── Process Missing Refunds ───────────────────────────────────────────────
+  useEffect(() => {
+    if (!orders.length || !currentUser) return;
+    const processMissingRefunds = async () => {
+      const unrefundedOrders = orders.filter(o => {
+        const s = (o.status || '').toLowerCase();
+        const isCanceled = s.includes('cancel') || s.includes('failed') || s.includes('error');
+        const isPartial = s.includes('partial');
+        const hasNoRefund = !o.refundedAmount || parseFloat(o.refundedAmount) <= 0;
+        return (isCanceled || isPartial) && hasNoRefund && !processedRefundsRef.current.has(o.orderId);
+      });
+      if (unrefundedOrders.length > 0) {
+        let refundedAny = false;
+        for (const order of unrefundedOrders) {
+          processedRefundsRef.current.add(order.orderId);
+          try {
+            await processRefund(order, order.status, order.remains !== undefined ? parseInt(order.remains) : undefined);
+            refundedAny = true;
+          } catch (e) {
+            console.error("Missed refund failed:", e);
+          }
+        }
+        if (refundedAny) {
+          const userOrders = await orderService.getUserOrders(currentUser.uid);
+          setOrders(userOrders);
+        }
+      }
+    };
+    processMissingRefunds();
+  }, [orders, currentUser]);
+
   useEffect(() => {
     if (!currentUser || activeView !== 'orders') return;
     const runPoll = () => refreshOrderStatuses(true, ordersRef.current);
