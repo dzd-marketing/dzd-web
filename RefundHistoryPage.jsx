@@ -28,12 +28,28 @@ export default function RefundHistoryPage({ user }) {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE_URL}/orders/refunds/user/${user.uid}`);
+      const response = await fetch(`${API_BASE_URL}/orders/user/${user.uid}`);
       const data = await response.json();
       
-      if (data.success) {
-        setRefunds(data.refunds || []);
-        setTotalRefunded(parseFloat(data.total_refunded) || 0);
+      if (Array.isArray(data)) {
+        const refundedOrders = data.filter(order => parseFloat(order.refunded_amount || 0) > 0);
+        
+        const mappedRefunds = refundedOrders.map(order => ({
+          order_id: order.order_id,
+          status: order.status,
+          refund_processed_at: order.updated_at,
+          service_name: order.service_name,
+          original_charge: order.charge,
+          order_date: order.created_at,
+          amount: order.refunded_amount
+        }));
+
+        mappedRefunds.sort((a, b) => new Date(b.refund_processed_at).getTime() - new Date(a.refund_processed_at).getTime());
+
+        const totalRefunded = mappedRefunds.reduce((sum, r) => sum + parseFloat(r.amount), 0);
+
+        setRefunds(mappedRefunds);
+        setTotalRefunded(totalRefunded);
       } else {
         setError('Failed to load refund history');
       }
