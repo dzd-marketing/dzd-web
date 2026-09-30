@@ -284,7 +284,7 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
       });
       const refundResult = await refundRes.json();
       if (refundResult.success) {
-        await orderService.updateOrderStatus(order.orderId, { refundedAmount: refundAmount.toFixed(2) });
+        await orderService.updateOrderStatus(order.orderId, { refunded_amount: refundAmount.toFixed(2) });
         await fetchUserBalance(currentUser.uid);
       }
     } catch { /* silent */ }
