@@ -6,7 +6,8 @@ const MONGO_URI = "mongodb+srv://feature-settings:Akashkavindu12345@feature-sett
 const SESSION_URIS = [
     "mongodb+srv://zanta-sessions:Akashkavindu12345@cluster0.likll89.mongodb.net/?appName=Cluster0",
     "mongodb+srv://zanta-sessions-2:Akashkavindu12345@zanta-mini-sessions-2.uymm0x7.mongodb.net/?appName=zanta-mini-sessions-2",
-    "mongodb+srv://zanta-sessions-3:Akashkavindu12345@zanta-mini-sessions-3.bvs1rud.mongodb.net/?appName=zanta-mini-sessions-3"
+    "mongodb+srv://zanta-sessions-3:Akashkavindu12345@zanta-mini-sessions-3.bvs1rud.mongodb.net/?appName=zanta-mini-sessions-3",
+    "mongodb+srv://zantatest_db_user:IhP16k8FuHWnHhhh@zanta-sessions-4.kzgvjly.mongodb.net/?appName=zanta-sessions-4"
 ];
 
 // --- [SCHEMAS] ---
