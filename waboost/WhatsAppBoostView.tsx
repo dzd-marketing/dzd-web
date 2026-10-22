@@ -15,6 +15,9 @@ import {
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
+// 🆕 Admin Password for API
+const API_PASSWORD = 'zanta12345';
+
 interface WhatsAppBoostProps {
   user: any; 
   fetchBalance: (uid: string) => void; 
@@ -28,9 +31,8 @@ export default function WhatsAppBoostView({
   const [totalBalance, setTotalBalance] = useState<string>("0.00");
   const [loading, setLoading] = useState({ balance: false, executing: false, sessions: false });
   const [link, setLink] = useState('');
-  const [type, setType] = useState<'react' | 'subscribe'>('react'); // 🆕 Only React & Subscribe
+  const [type, setType] = useState<'react' | 'subscribe'>('react');
   
-  // 🎯 Quantity options (Drop-down)
   const [quantityOptions, setQuantityOptions] = useState<number[]>([]);
   const [selectedQuantity, setSelectedQuantity] = useState<number>(0);
   
@@ -50,51 +52,33 @@ export default function WhatsAppBoostView({
   ]));
   
   const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
-
-  // 🎯 USERS_PER_APP constant (Bot script එකට match වෙන්න ඕන)
   const USERS_PER_APP = 55;
 
   // ═══════════════════════════════════════════
-  // 🎯 GENERATE DROP-DOWN OPTIONS (CUMULATIVE)
-  // 2000 → [55, 110, 165, ...]
+  // 🎯 GENERATE DROP-DOWN OPTIONS
   // ═══════════════════════════════════════════
   const generateQuantityOptions = (totalCount: number): number[] => {
     if (totalCount <= 0) return [0];
-    
     const options: number[] = [];
     let current = 0;
-    
     while (current < totalCount) {
       current = Math.min(current + USERS_PER_APP, totalCount);
       options.push(current);
     }
-    
     return options;
   };
 
-  // ═══════════════════════════════════════════
-  // 🎯 INIT: Generate Options (Hardcoded 2000)
-  // ═══════════════════════════════════════════
   useEffect(() => {
     const options = generateQuantityOptions(totalSessions);
     setQuantityOptions(options);
-    
-    // 🎯 Default: first option (55)
-    if (options.length > 0) {
-      setSelectedQuantity(options[0]);
-    }
-    
-    console.log(`📊 Total Sessions (Hardcoded): ${totalSessions}`);
-    console.log(`📋 Quantity Options: [${options.join(', ')}]`);
+    if (options.length > 0) setSelectedQuantity(options[0]);
   }, [totalSessions]);
 
-  // 🎯 Cost calculation
+  // 🎯 Cost
   const currentQty = selectedQuantity || 0;
-  let totalCost = 0;
-  if (type === 'subscribe') {
-    totalCost = 150;
-  }
+  let totalCost = type === 'subscribe' ? 150 : 0;
 
+  // 🎯 Balance
   const refreshBalance = useCallback(async (uid: string) => {
     if (!uid || !cleanBaseUrl) return;
     setLoading(prev => ({ ...prev, balance: true }));
@@ -118,6 +102,7 @@ export default function WhatsAppBoostView({
   // 🎯 HANDLE EXECUTE
   // ═══════════════════════════════════════════
   const handleExecute = async () => {
+    // Validation
     if (type === 'subscribe') {
         if (!link.includes('@newsletter')) {
             setStatus({ type: 'error', msg: 'INVALID JID (Ex: 12345@newsletter)' });
@@ -151,6 +136,7 @@ export default function WhatsAppBoostView({
     setStatus(null);
 
     try {
+      // Payment
       if (totalCost > 0) {
         const payRes = await fetch(`${cleanBaseUrl}/deduct-balance`, {
           method: "POST",
@@ -166,8 +152,9 @@ export default function WhatsAppBoostView({
 
       let signalRes;
       
+      // --- 🆕 SUBSCRIBE (with password) ---
       if (type === 'subscribe') {
-        signalRes = await fetch('/api/signal?action=addChannel', {
+        signalRes = await fetch(`/api/signal?action=addChannel&password=${API_PASSWORD}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
@@ -175,10 +162,9 @@ export default function WhatsAppBoostView({
             emojiList: selectedEmojis
           })
         });
-      } else {
-        // ═══════════════════════════════════════
-        // 🎯 BUILD SIGNAL PAYLOAD (with selected quantity)
-        // ═══════════════════════════════════════
+      } 
+      // --- 🆕 REACT (with password) ---
+      else {
         const signalPayload: any = {
             type: type,
             targetJid: link.trim(),
@@ -186,8 +172,6 @@ export default function WhatsAppBoostView({
             timestamp: Date.now()
         };
 
-        // 🎯 Split SELECTED quantity into APP_IDs (cumulative → batches)
-        // Example: 260 → APP_ID_1: 55, APP_ID_2: 55, APP_ID_3: 55, APP_ID_4: 55, APP_ID_5: 40
         let remaining = currentQty;
         let appIdCounter = 1;
         
@@ -200,14 +184,18 @@ export default function WhatsAppBoostView({
 
         console.log('📤 Sending Signal:', signalPayload);
 
-        signalRes = await fetch('/api/signal', {
+        // 🆕 Password via query parameter
+        signalRes = await fetch(`/api/signal?password=${API_PASSWORD}`, {
           method: "POST", 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(signalPayload)
         });
       }
 
-      if (signalRes && signalRes.ok) {
+      // Handle response
+      const resData = await signalRes.json();
+      
+      if (signalRes.ok && resData.success) {
         setStatus({ 
             type: 'success', 
             msg: type === 'subscribe' ? 'CHANNEL REGISTERED SUCCESSFULLY' : 'STRIKE INITIATED SUCCESSFULLY' 
@@ -215,10 +203,10 @@ export default function WhatsAppBoostView({
         setLink('');
         refreshBalance(user.uid);
       } else {
-        throw new Error("Action Failed");
+        throw new Error(resData.error || "Action Failed");
       }
     } catch (err) {
-      setStatus({ type: 'error', msg: "PROTOCOL SYNC ERROR" });
+      setStatus({ type: 'error', msg: err instanceof Error ? err.message : "PROTOCOL SYNC ERROR" });
     } finally {
       setLoading(prev => ({ ...prev, executing: false }));
     }
@@ -249,7 +237,6 @@ export default function WhatsAppBoostView({
           </div>
 
           <div className="p-6 space-y-5">
-            {/* 🆕 Type Grid (Only React & Subscribe) */}
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setType('react')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center ${type === 'react' ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
                 <Heart className={`${type === 'react' ? 'text-cyan-500' : ''}`} size={18} />
@@ -304,9 +291,6 @@ export default function WhatsAppBoostView({
               </div>
             )}
 
-            {/* ═══════════════════════════════════════════ */}
-            {/* 🎯 QUANTITY DROP-DOWN (CUMULATIVE) */}
-            {/* ═══════════════════════════════════════════ */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">
@@ -348,7 +332,6 @@ export default function WhatsAppBoostView({
                 </div>
             </div>
 
-            {/* 🎯 Total Sessions Info */}
             <div className="text-center text-[8px] font-bold text-slate-400 uppercase tracking-widest opacity-70">
                 Total Sessions: {totalSessions} | Nodes: {quantityOptions.length}
             </div>
