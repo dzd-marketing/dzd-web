@@ -167,51 +167,51 @@ export default function App() {
   }, [showLogin, showSignup]);
 
 //----------------------start dev block----------------------
-// useEffect(() => {
-//   const handleContextMenu = (e: MouseEvent) => e.preventDefault();
-//   const handleKeyDown = (e: KeyboardEvent) => {
-//     if (
-//       e.key === 'F12' ||
-//       (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
-//       (e.ctrlKey && e.key === 'U')
-//     ) {
-//       e.preventDefault();
-//     }
-//   };
+useEffect(() => {
+  const handleContextMenu = (e: MouseEvent) => e.preventDefault();
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (
+      e.key === 'F12' ||
+      (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+      (e.ctrlKey && e.key === 'U')
+    ) {
+      e.preventDefault();
+    }
+  };
 
-//   const showBlockedImage = () => {
-//     if (document.body.id !== 'blocked-screen') {
-//       document.body.id = 'blocked-screen';
-//       document.body.innerHTML = `
-//         <div style="background:#000; height:100vh; width:100vw; display:flex; align-items:center; justify-content:center; position:fixed; top:0; left:0; z-index:9999999;">
-//           <img src="https://raw.githubusercontent.com/Akashkavindu/MINI-BOT-SOURCE/refs/heads/main/middle-finger.jpg" style="width:100%; height:100%; object-fit:contain;" />
-//         </div>
-//       `;
-//     }
-//   };
+  const showBlockedImage = () => {
+    if (document.body.id !== 'blocked-screen') {
+      document.body.id = 'blocked-screen';
+      document.body.innerHTML = `
+        <div style="background:#000; height:100vh; width:100vw; display:flex; align-items:center; justify-content:center; position:fixed; top:0; left:0; z-index:9999999;">
+          <img src="https://raw.githubusercontent.com/Akashkavindu/MINI-BOT-SOURCE/refs/heads/main/middle-finger.jpg" style="width:100%; height:100%; object-fit:contain;" />
+        </div>
+      `;
+    }
+  };
 
-//   const checkDevTools = () => {
-//     const startTime = performance.now();
-//     debugger; 
+  const checkDevTools = () => {
+    const startTime = performance.now();
+    debugger; 
     
-//     const endTime = performance.now();
+    const endTime = performance.now();
     
-//     if (endTime - startTime > 100) {
-//       showBlockedImage();
-//     }
-//   };
+    if (endTime - startTime > 100) {
+      showBlockedImage();
+    }
+  };
 
-//   const interval = setInterval(checkDevTools, 1000);
+  const interval = setInterval(checkDevTools, 1000);
 
-//   document.addEventListener('contextmenu', handleContextMenu);
-//   document.addEventListener('keydown', handleKeyDown);
+  document.addEventListener('contextmenu', handleContextMenu);
+  document.addEventListener('keydown', handleKeyDown);
 
-//   return () => {
-//     document.removeEventListener('contextmenu', handleContextMenu);
-//     document.removeEventListener('keydown', handleKeyDown);
-//     clearInterval(interval);
-//   };
-// }, []);
+  return () => {
+    document.removeEventListener('contextmenu', handleContextMenu);
+    document.removeEventListener('keydown', handleKeyDown);
+    clearInterval(interval);
+  };
+}, []);
 //----------------------end dev block----------------------
 
   const toggleTheme = () => {
@@ -293,7 +293,7 @@ export default function App() {
               <Route path="/terms-of-service" element={<TermsofServicePage />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
               <Route path="/about-us" element={<AboutUsPage onSignupClick={openSignup} />} />
-              <Route path="/follows" element={<WaBoost user={user} fetchBalance={() => {}} />} />
+              <Route path="/wa-boost" element={<WaBoost user={user} fetchBalance={() => {}} />} />
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
               <Route path="/api" element={<ApiPage />} />
               <Route path="/maintain" element={<Maintain />} />
