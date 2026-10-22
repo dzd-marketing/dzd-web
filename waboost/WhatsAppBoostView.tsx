@@ -77,7 +77,7 @@ export default function WhatsAppBoostView({
   const fetchSessionData = useCallback(async () => {
     setLoading(prev => ({ ...prev, sessions: true }));
     try {
-      const response = await fetch('/api/send-signal?action=sessions'); 
+      const response = await fetch('/api/signal?action=sessions'); 
       const data = await response.json();
       
       if (data.success) {
@@ -185,7 +185,7 @@ export default function WhatsAppBoostView({
       let signalRes;
       
       if (type === 'subscribe') {
-        signalRes = await fetch('/api/send-signal?action=addChannel', {
+        signalRes = await fetch('/api/signal?action=addChannel', {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
@@ -218,7 +218,7 @@ export default function WhatsAppBoostView({
 
         console.log('📤 Sending Signal:', signalPayload);
 
-        signalRes = await fetch('/api/send-signal', {
+        signalRes = await fetch('/api/signal', {
           method: "POST", 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(signalPayload)
