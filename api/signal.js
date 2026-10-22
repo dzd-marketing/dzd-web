@@ -105,7 +105,6 @@ export default async function handler(req, res) {
                     targetJid: String(targetJid).trim(),
                     serverId: String(serverId),
                     emojiList: Array.isArray(emojiList) ? emojiList : [],
-                    selectedQuantity: currentQty
                 };
 
                 let remaining = selectedQuantity;
