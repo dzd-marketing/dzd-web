@@ -1,23 +1,22 @@
 import mongoose from 'mongoose';
 
-const MONGO_URI = "mongodb+srv://feature-settings:Akashkavindu12345@feature-settings.stfrtvq.mongodb.net/?appName=feature-settings";
+// ============================================================
+// 🔧 CONFIG
+// ============================================================
+const MONGO_URI = process.env.FEATURES_MONGO_URI || "mongodb+srv://feature-settings:Akashkavindu12345@feature-settings.stfrtvq.mongodb.net/?appName=feature-settings";
+const ADMIN_PASSWORD = process.env.DELETE_PASSWORD || "zanta12345"; // 🆕 Default password changed
+const USERS_PER_APP = 55; // 🆕 එක App එකකට උපරිම bots
 
-// --- 🔄 MULTI-DB SESSIONS FOR COUNTING ---
-const SESSION_URIS = [
-    "mongodb+srv://zanta-sessions:Akashkavindu12345@cluster0.likll89.mongodb.net/?appName=Cluster0",
-    "mongodb+srv://zanta-sessions-2:Akashkavindu12345@zanta-mini-sessions-2.uymm0x7.mongodb.net/?appName=zanta-mini-sessions-2",
-    "mongodb+srv://zanta-sessions-3:Akashkavindu12345@zanta-mini-sessions-3.bvs1rud.mongodb.net/?appName=zanta-mini-sessions-3",
-    "mongodb+srv://zantatest_db_user:IhP16k8FuHWnHhhh@zanta-sessions-4.kzgvjly.mongodb.net/?appName=zanta-sessions-4"
-];
-
-// --- [SCHEMAS] ---
+// ============================================================
+// 📦 SCHEMAS
+// ============================================================
 const SignalSchema = new mongoose.Schema({
-    type: String,
-    targetJid: String,
-    serverId: String,
-    emojiList: Array,
-    createdAt: { type: Date, default: Date.now, expires: 60 }
-}, { strict: false });
+    type: { type: String, required: true }, // only 'react'
+    targetJid: { type: String, required: true },
+    serverId: { type: String, default: "100" },
+    emojiList: { type: [String], default: [] },
+    createdAt: { type: Date, default: Date.now }
+}, { strict: false }); 
 
 const ChannelReactSchema = new mongoose.Schema({
     jid: { type: String, required: true, unique: true },
@@ -26,10 +25,15 @@ const ChannelReactSchema = new mongoose.Schema({
     addedAt: { type: Date, default: Date.now }
 }, { collection: "channel_reacts" });
 
+// Models
 const Signal = mongoose.models.Signal || mongoose.model("Signal", SignalSchema);
 const ChannelReact = mongoose.models.ChannelReact || mongoose.model("ChannelReact", ChannelReactSchema);
 
+// ============================================================
+// 🚀 HANDLER
+// ============================================================
 export default async function handler(req, res) {
+    // CORS
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS'); 
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -37,58 +41,91 @@ export default async function handler(req, res) {
     if (req.method === 'OPTIONS') return res.status(200).end();
 
     try {
-        // ප්‍රධාන කනෙක්ෂන් එක (Signals & Channel Reacts සඳහා)
+        // MongoDB Connection
         if (mongoose.connection.readyState !== 1) {
             await mongoose.connect(MONGO_URI);
         }
 
-        const { action } = req.query;
+        const { action, password } = req.query; // 🆕 Password from query
 
-        // --- 1. GET Request 
-        if (req.method === 'GET') {
+        // ============================================================
+        // 🔐 AUTH CHECK (All POST and DELETE requests require password)
+        // ============================================================
+        if (req.method !== 'GET' || action === 'delete') { // We'll handle delete below
+            // For any non-GET request, require password in query OR header
+            const providedPassword = password || req.headers['x-admin-password'];
             
-            // --- 📊 MULTI-DB SESSION COUNTING LOGIC ---
-            if (action === 'sessions') {
-                let totalSessions = 0;
-
-                // ඩේටාබේස් 3ටම එකවර parallel ව සම්බන්ධ වී ගණන් කිරීම (Fast Performance)
-                await Promise.all(SESSION_URIS.map(async (uri, index) => {
-                    let tempConn;
-                    try {
-                        // ස්වාධීන තාවකාලික කනෙක්ෂන් එකක් සාදා ගැනීම
-                        tempConn = await mongoose.createConnection(uri, {
-                            serverSelectionTimeoutMS: 4000
-                        }).asPromise();
-
-                        const db = tempConn.db;
-                        // 'sessions' collection එකේ documents ගණන සෙවීම
-                        const count = await db.collection('sessions').countDocuments();
-                        totalSessions += count;
-                        
-                        console.log(`🔹 DB ${index + 1} Count: ${count}`);
-                    } catch (dbErr) {
-                        console.error(`❌ Error counting DB ${index + 1}:`, dbErr.message);
-                    } finally {
-                        if (tempConn) {
-                            await tempConn.close(); // මතකය ඉතිරි කර ගැනීමට කනෙක්ෂන් එක වසා දැමීම
-                        }
-                    }
-                }));
-
-                return res.status(200).json({ success: true, count: totalSessions });
+            if (providedPassword !== ADMIN_PASSWORD) {
+                return res.status(401).json({ 
+                    success: false, 
+                    error: "Unauthorized: Invalid or missing password" 
+                });
             }
-            
+        }
+
+        // ============================================================
+        // 1. GET Requests (Channels List - No auth needed for viewing)
+        // ============================================================
+        if (req.method === 'GET') {
             if (action === 'channels') {
                 const channels = await ChannelReact.find({}).sort({ addedAt: -1 });
                 return res.status(200).json({ success: true, channels });
             }
+            return res.status(400).json({ success: false, error: "Invalid action" });
         }
 
-        // --- 2. POST Request 
+        // ============================================================
+        // 2. POST Requests (Send React Signal or Add Channel)
+        // ============================================================
         if (req.method === 'POST') {
+            
+            // --- 🆕 (A) Send React Signal ---
+            if (!action) {
+                const { type, targetJid, serverId, emojiList, selectedQuantity } = req.body;
+
+                // Validation
+                if (type !== 'react') {
+                    return res.status(400).json({ success: false, error: "Only 'react' type is supported" });
+                }
+                if (!targetJid || !targetJid.includes('whatsapp.com/channel/')) {
+                    return res.status(400).json({ success: false, error: "Invalid channel link" });
+                }
+                if (!selectedQuantity || selectedQuantity <= 0) {
+                    return res.status(400).json({ success: false, error: "Quantity required" });
+                }
+
+                // 🆕 APP_ID Splitting (55 per app)
+                const payload = {
+                    type: 'react',
+                    targetJid: String(targetJid).trim(),
+                    serverId: String(serverId || "100"),
+                    emojiList: Array.isArray(emojiList) ? emojiList : [],
+                };
+
+                let remaining = parseInt(selectedQuantity);
+                let appCounter = 1;
+                
+                while (remaining > 0) {
+                    const batch = Math.min(remaining, USERS_PER_APP);
+                    payload[`APP_ID_${appCounter}`] = batch;
+                    remaining -= batch;
+                    appCounter++;
+                }
+
+                const newSignal = new Signal(payload);
+                await newSignal.save();
+
+                return res.status(200).json({ 
+                    success: true, 
+                    message: "React Signal Sent Successfully",
+                    distributed: payload
+                });
+            }
+
+            // --- (B) Add React Channel ---
             if (action === 'addChannel') {
                 const { channelJid, emojiList } = req.body; 
-                if (!channelJid) return res.status(400).json({ error: "JID is required" });
+                if (!channelJid) return res.status(400).json({ success: false, error: "JID is required" });
                 
                 const updateData = { jid: channelJid, enabled: true };
                 if (emojiList && Array.isArray(emojiList) && emojiList.length > 0) {
@@ -102,24 +139,20 @@ export default async function handler(req, res) {
                 );
                 return res.status(200).json({ success: true, message: "Channel Added Successfully", data: newChannel });
             }
-
-            // (B) සාමාන්‍ය Signal (ප්‍රධාන MONGO_URI එකෙන්ම සිදු වේ)
-            const signalData = req.body;
-            const newSignal = new Signal(signalData);
-            await newSignal.save();
-            return res.status(200).json({ success: true, message: "Strike Deployed Successfully" });
         }
 
-        // --- 3. DELETE Request
+        // ============================================================
+        // 3. DELETE Request (Auth already checked)
+        // ============================================================
         if (req.method === 'DELETE') {
             const { channelJid } = req.query;
-            if (!channelJid) return res.status(400).json({ error: "JID is required" });
+            if (!channelJid) return res.status(400).json({ success: false, error: "JID is required" });
 
             await ChannelReact.deleteOne({ jid: channelJid });
             return res.status(200).json({ success: true, message: "Channel Removed Successfully" });
         }
 
-        return res.status(405).json({ error: "Method not allowed" });
+        return res.status(405).json({ success: false, error: "Method not allowed" });
 
     } catch (error) {
         console.error("DB Error:", error);
