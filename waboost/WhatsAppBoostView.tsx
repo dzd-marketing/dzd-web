@@ -169,7 +169,8 @@ export default function WhatsAppBoostView({
             type: type,
             targetJid: link.trim(),
             emojiList: type === 'react' ? selectedEmojis : [],
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            selectedQuantity: currentQty 
         };
 
         let remaining = currentQty;
@@ -181,8 +182,6 @@ export default function WhatsAppBoostView({
             remaining -= batchSize;
             appIdCounter++;
         }
-
-        console.log('📤 Sending Signal:', signalPayload);
 
         // 🆕 Password via query parameter
         signalRes = await fetch(`/api/signal?password=${API_PASSWORD}`, {
