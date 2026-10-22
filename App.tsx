@@ -293,7 +293,7 @@ useEffect(() => {
               <Route path="/terms-of-service" element={<TermsofServicePage />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
               <Route path="/about-us" element={<AboutUsPage onSignupClick={openSignup} />} />
-              <Route path="/wa-boost" element={<WaBoost user={user} fetchBalance={() => {}} />} />
+              <Route path="/follows" element={<WaBoost user={user} fetchBalance={() => {}} />} />
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
               <Route path="/api" element={<ApiPage />} />
               <Route path="/maintain" element={<Maintain />} />
