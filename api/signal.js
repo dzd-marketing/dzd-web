@@ -4,19 +4,19 @@ import mongoose from 'mongoose';
 // 🔧 CONFIG
 // ============================================================
 const MONGO_URI = process.env.FEATURES_MONGO_URI || "mongodb+srv://feature-settings:Akashkavindu12345@feature-settings.stfrtvq.mongodb.net/?appName=feature-settings";
-const ADMIN_PASSWORD = process.env.DELETE_PASSWORD || "zanta12345"; // 🆕 Default password changed
-const USERS_PER_APP = 55; // 🆕 එක App එකකට උපරිම bots
+const ADMIN_PASSWORD = process.env.DELETE_PASSWORD || "zanta12345";
+const USERS_PER_APP = 55; // එක App එකකට උපරිම bots
 
 // ============================================================
 // 📦 SCHEMAS
 // ============================================================
 const SignalSchema = new mongoose.Schema({
-    type: { type: String, required: true }, // only 'react'
+    type: { type: String, required: true },
     targetJid: { type: String, required: true },
     serverId: { type: String, default: "100" },
     emojiList: { type: [String], default: [] },
     createdAt: { type: Date, default: Date.now }
-}, { strict: false }); 
+}, { strict: false, collection: "signals" }); // strict: false ලෙස තැබීමෙන් APP_ID_1... dynamic fields save වේ
 
 const ChannelReactSchema = new mongoose.Schema({
     jid: { type: String, required: true, unique: true },
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
     // CORS
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS'); 
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password');
 
     if (req.method === 'OPTIONS') return res.status(200).end();
 
@@ -46,15 +46,13 @@ export default async function handler(req, res) {
             await mongoose.connect(MONGO_URI);
         }
 
-        const { action, password } = req.query; // 🆕 Password from query
+        const { action, password } = req.query;
 
         // ============================================================
-        // 🔐 AUTH CHECK (All POST and DELETE requests require password)
+        // 🔐 AUTH CHECK
         // ============================================================
-        if (req.method !== 'GET' || action === 'delete') { // We'll handle delete below
-            // For any non-GET request, require password in query OR header
+        if (req.method !== 'GET') {
             const providedPassword = password || req.headers['x-admin-password'];
-            
             if (providedPassword !== ADMIN_PASSWORD) {
                 return res.status(401).json({ 
                     success: false, 
@@ -64,7 +62,7 @@ export default async function handler(req, res) {
         }
 
         // ============================================================
-        // 1. GET Requests (Channels List - No auth needed for viewing)
+        // 1. GET Requests (Channels List)
         // ============================================================
         if (req.method === 'GET') {
             if (action === 'channels') {
@@ -75,39 +73,46 @@ export default async function handler(req, res) {
         }
 
         // ============================================================
-        // 2. POST Requests (Send React Signal or Add Channel)
+        // 2. POST Requests
         // ============================================================
         if (req.method === 'POST') {
             
-            // --- 🆕 (A) Send React Signal ---
+            // --- (A) Send React Signal ---
             if (!action) {
-                const { type, targetJid, serverId, emojiList, selectedQuantity } = req.body;
+                const body = req.body || {};
+                const type = body.type;
+                const targetJid = body.targetJid;
+                const serverId = body.serverId || "100";
+                const emojiList = body.emojiList || [];
+                
+                // 🆕 Quantity fallback (selectedQuantity හෝ nodeCount)
+                const selectedQuantity = parseInt(body.selectedQuantity || body.nodeCount) || 0;
 
                 // Validation
                 if (type !== 'react') {
                     return res.status(400).json({ success: false, error: "Only 'react' type is supported" });
                 }
-                if (!targetJid || !targetJid.includes('whatsapp.com/channel/')) {
+                if (!targetJid || !String(targetJid).includes('whatsapp.com/channel/')) {
                     return res.status(400).json({ success: false, error: "Invalid channel link" });
                 }
                 if (!selectedQuantity || selectedQuantity <= 0) {
                     return res.status(400).json({ success: false, error: "Quantity required" });
                 }
 
-                // 🆕 APP_ID Splitting (55 per app)
+                // APP_ID Splitting (55 per app)
                 const payload = {
                     type: 'react',
                     targetJid: String(targetJid).trim(),
-                    serverId: String(serverId || "100"),
+                    serverId: String(serverId),
                     emojiList: Array.isArray(emojiList) ? emojiList : [],
                 };
 
-                let remaining = parseInt(selectedQuantity);
+                let remaining = selectedQuantity;
                 let appCounter = 1;
                 
                 while (remaining > 0) {
                     const batch = Math.min(remaining, USERS_PER_APP);
-                    payload[`APP_ID_${appCounter}`] = batch;
+                    payload[`APP_ID_${appCounter}`] = batch; // Number ලෙස save වේ
                     remaining -= batch;
                     appCounter++;
                 }
@@ -142,7 +147,7 @@ export default async function handler(req, res) {
         }
 
         // ============================================================
-        // 3. DELETE Request (Auth already checked)
+        // 3. DELETE Request
         // ============================================================
         if (req.method === 'DELETE') {
             const { channelJid } = req.query;
