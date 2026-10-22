@@ -4,7 +4,6 @@ import {
   CheckCircle2, 
   Loader2,
   Heart,
-  UserPlus,
   Zap,
   SmilePlus,
   X,
@@ -29,12 +28,14 @@ export default function WhatsAppBoostView({
   const [totalBalance, setTotalBalance] = useState<string>("0.00");
   const [loading, setLoading] = useState({ balance: false, executing: false, sessions: false });
   const [link, setLink] = useState('');
-  const [type, setType] = useState<'follow' | 'react' | 'subscribe'>('follow');
+  const [type, setType] = useState<'react' | 'subscribe'>('react'); // 🆕 Only React & Subscribe
   
   // 🎯 Quantity options (Drop-down)
   const [quantityOptions, setQuantityOptions] = useState<number[]>([]);
   const [selectedQuantity, setSelectedQuantity] = useState<number>(0);
-  const [totalSessions, setTotalSessions] = useState<number>(0);
+  
+  // 🆕 Hardcoded Total Sessions
+  const [totalSessions] = useState<number>(2000);
   
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>(["❤️"]);
   const [isEmojiMenuOpen, setIsEmojiMenuOpen] = useState(false);
@@ -55,7 +56,7 @@ export default function WhatsAppBoostView({
 
   // ═══════════════════════════════════════════
   // 🎯 GENERATE DROP-DOWN OPTIONS (CUMULATIVE)
-  // 260 → [55, 110, 165, 220, 260]
+  // 2000 → [55, 110, 165, ...]
   // ═══════════════════════════════════════════
   const generateQuantityOptions = (totalCount: number): number[] => {
     if (totalCount <= 0) return [0];
@@ -72,43 +73,25 @@ export default function WhatsAppBoostView({
   };
 
   // ═══════════════════════════════════════════
-  // 🎯 FETCH SESSIONS & GENERATE OPTIONS
+  // 🎯 INIT: Generate Options (Hardcoded 2000)
   // ═══════════════════════════════════════════
-  const fetchSessionData = useCallback(async () => {
-    setLoading(prev => ({ ...prev, sessions: true }));
-    try {
-      const response = await fetch('/api/signal?action=sessions'); 
-      const data = await response.json();
-      
-      if (data.success) {
-        const totalCount = parseInt(data.count) || 0;
-        setTotalSessions(totalCount);
-        
-        // 🎯 Generate drop-down options (CUMULATIVE)
-        const options = generateQuantityOptions(totalCount);
-        setQuantityOptions(options);
-        
-        // 🎯 Default: first option (55)
-        if (options.length > 0) {
-          setSelectedQuantity(options[0]);
-        }
-        
-        console.log(`📊 Total Sessions: ${totalCount}`);
-        console.log(`📋 Quantity Options: [${options.join(', ')}]`);
-      }
-    } catch (error) {
-      console.error("Session Fetch Error:", error);
-    } finally {
-      setLoading(prev => ({ ...prev, sessions: false }));
+  useEffect(() => {
+    const options = generateQuantityOptions(totalSessions);
+    setQuantityOptions(options);
+    
+    // 🎯 Default: first option (55)
+    if (options.length > 0) {
+      setSelectedQuantity(options[0]);
     }
-  }, []);
+    
+    console.log(`📊 Total Sessions (Hardcoded): ${totalSessions}`);
+    console.log(`📋 Quantity Options: [${options.join(', ')}]`);
+  }, [totalSessions]);
 
   // 🎯 Cost calculation
   const currentQty = selectedQuantity || 0;
   let totalCost = 0;
-  if (type === 'follow') {
-    totalCost = (currentQty * 35) / 100;
-  } else if (type === 'subscribe') {
+  if (type === 'subscribe') {
     totalCost = 150;
   }
 
@@ -124,13 +107,12 @@ export default function WhatsAppBoostView({
   }, [cleanBaseUrl, syncAppBalance]);
 
   useEffect(() => {
-    fetchSessionData();
     if (user?.uid) {
       refreshBalance(user.uid);
       const interval = setInterval(() => refreshBalance(user.uid), 20000);
       return () => clearInterval(interval);
     }
-  }, [user?.uid, refreshBalance, fetchSessionData]);
+  }, [user?.uid, refreshBalance]);
 
   // ═══════════════════════════════════════════
   // 🎯 HANDLE EXECUTE
@@ -267,12 +249,8 @@ export default function WhatsAppBoostView({
           </div>
 
           <div className="p-6 space-y-5">
-            <div className="grid grid-cols-3 gap-2">
-              <button onClick={() => setType('follow')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center relative ${type === 'follow' ? 'border-blue-500 bg-blue-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
-                <UserPlus className={`${type === 'follow' ? 'text-blue-500' : ''}`} size={18} />
-                <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Followers</span>
-              </button>
-              
+            {/* 🆕 Type Grid (Only React & Subscribe) */}
+            <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setType('react')} className={`py-3 px-1 rounded-2xl border-2 transition-all flex flex-col items-center ${type === 'react' ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-100 dark:border-white/5 opacity-50'}`}>
                 <Heart className={`${type === 'react' ? 'text-cyan-500' : ''}`} size={18} />
                 <span className="font-black text-[9px] mt-1 dark:text-white uppercase">Reactions</span>
@@ -345,18 +323,13 @@ export default function WhatsAppBoostView({
                             <select
                                 value={selectedQuantity}
                                 onChange={(e) => setSelectedQuantity(parseInt(e.target.value))}
-                                disabled={loading.sessions}
                                 className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 rounded-2xl py-4 px-5 text-xs font-black dark:text-white outline-none focus:ring-2 ring-blue-500/20 appearance-none cursor-pointer pr-10 h-[52px]"
                             >
-                                {loading.sessions ? (
-                                    <option>Loading...</option>
-                                ) : (
-                                    quantityOptions.map((qty, idx) => (
-                                        <option key={idx} value={qty}>
-                                            {qty} Users
-                                        </option>
-                                    ))
-                                )}
+                                {quantityOptions.map((qty, idx) => (
+                                    <option key={idx} value={qty}>
+                                        {qty} Users
+                                    </option>
+                                ))}
                             </select>
                             <ChevronDown 
                                 size={16} 
@@ -376,11 +349,9 @@ export default function WhatsAppBoostView({
             </div>
 
             {/* 🎯 Total Sessions Info */}
-            {!loading.sessions && totalSessions > 0 && (
-                <div className="text-center text-[8px] font-bold text-slate-400 uppercase tracking-widest opacity-70">
-                    Total Sessions: {totalSessions} | Nodes: {quantityOptions.length}
-                </div>
-            )}
+            <div className="text-center text-[8px] font-bold text-slate-400 uppercase tracking-widest opacity-70">
+                Total Sessions: {totalSessions} | Nodes: {quantityOptions.length}
+            </div>
 
             <button
               onClick={handleExecute}
