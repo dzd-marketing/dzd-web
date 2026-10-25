@@ -19,7 +19,6 @@ import PrivacyPolicyPage from './PrivacyPolicy';
 import AIChatWidget from './AiChatWidget';
 import PricingPage from './PricingPage';
 import Footer from './Footer';
-import WaBoost from './waboost/WhatsAppBoostView';
 import Maintain from './Maintenance.tsx' 
 import WhatsAppPopup from './WhatsAppPopup';
 import CheckoutPage from './CheckoutPage';
@@ -293,7 +292,6 @@ useEffect(() => {
               <Route path="/terms-of-service" element={<TermsofServicePage />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
               <Route path="/about-us" element={<AboutUsPage onSignupClick={openSignup} />} />
-              <Route path="/wa-boost" element={<WaBoost user={user} fetchBalance={() => {}} />} />
               <Route path="/pricing" element={<PricingPage onSignupClick={openSignup} />} />
               <Route path="/api" element={<ApiPage />} />
               <Route path="/maintain" element={<Maintain />} />
