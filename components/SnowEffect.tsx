@@ -1,16 +1,22 @@
 import React, { useMemo } from 'react';
 
-const SnowEffect: React.FC = () => {
+interface SnowEffectProps {
+  theme?: string; // 'dark' | 'light'
+}
+
+const SnowEffect: React.FC<SnowEffectProps> = ({ theme = 'dark' }) => {
+  const isDark = theme === 'dark';
+
   const snowflakes = useMemo(() => {
     return Array.from({ length: 60 }).map((_, index) => ({
       id: index,
       left: `${Math.random() * 100}%`,
       animationDuration: `${Math.random() * 5 + 6}s`,
       animationDelay: `${Math.random() * -10}s`,
-      opacity: Math.random() * 0.5 + 0.3,
+      opacity: isDark ? Math.random() * 0.5 + 0.3 : Math.random() * 0.5 + 0.4,
       size: `${Math.random() * 3 + 2}px`,
     }));
-  }, []);
+  }, [isDark]);
 
   return (
     <>
@@ -29,12 +35,22 @@ const SnowEffect: React.FC = () => {
         .snowflake {
           position: absolute;
           top: -10px;
-          background: #ffffff;
           border-radius: 50%;
-          box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
           animation-name: snow-fall;
           animation-timing-function: linear;
           animation-iteration-count: infinite;
+        }
+
+        /* Dark mode: සුදු හිම + glow */
+        .snowflake.dark-flake {
+          background: #ffffff;
+          box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+        }
+
+        /* Light mode: නිල්-අළු හිම + shadow එකක් */
+        .snowflake.light-flake {
+          background: #64748b; /* slate-500 */
+          box-shadow: 0 0 4px rgba(59, 130, 246, 0.6); /* blue glow */
         }
 
         @keyframes snow-fall {
@@ -54,7 +70,7 @@ const SnowEffect: React.FC = () => {
         {snowflakes.map((flake) => (
           <div
             key={flake.id}
-            className="snowflake"
+            className={`snowflake ${isDark ? 'dark-flake' : 'light-flake'}`}
             style={{
               left: flake.left,
               width: flake.size,
