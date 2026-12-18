@@ -11,6 +11,10 @@ This project contains the customer website. Wallet requests go through an authen
 
 Optional server variables are `CUSTOMER_API_BASE_URL` and `BILLING_WORKER_URL`. Their defaults point to the existing DzD endpoints.
 
+## Firebase configuration
+
+The web app includes the existing public Firebase web configuration as a fallback when Vite variables are missing. Valid `VITE_FIREBASE_*` variables override it at build time. Remove incorrect overrides in Vercel and redeploy. Delete the old `txt` file from the repository if present and rotate any provider or exchange API keys it contained.
+
 ## Verification
 
 Sign in and check the displayed balance and history. Verify a small order using a controlled account, then verify cancellation and partial refunds against the wallet history. Keep the VPS status and refund schedulers running. Historical cancellations already credited manually must remain excluded from automatic refunds.
