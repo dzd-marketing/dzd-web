@@ -49,7 +49,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       
       // Admin
       ADMIN_EMAIL: process.env.ADMIN_EMAIL,
-      APP_PASSWORD: process.env.APP_PASSWORD,
       
       // Security
       CLOUDFLARE_TURNSTILE_SITE_KEY: process.env.CLOUDFLARE_TURNSTILE_SITE_KEY,
@@ -64,7 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       FIREBASE_MEASUREMENT_ID: process.env.FIREBASE_MEASUREMENT_ID,
       
       // Exchange Rate API
-      EXCHANGE_API: process.env.EXCHANGE_API,
+
     });
     
   } catch (error) {

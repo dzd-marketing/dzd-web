@@ -7,7 +7,8 @@ import {
   ExternalLink, ArrowRight, Shield, Code, BookOpen
 } from 'lucide-react';
 
-const WORKER_URL = import.meta.env.VITE_WORKER_URL;
+import { getWalletBalance } from './src/services/walletClient';
+import { orderService } from './src/services/orderService';
 
 // Swap for your real hosted logo path, e.g. '/assets/logo.png'
 const LOGO_URL = '/dzd-logo.png';
@@ -38,11 +39,13 @@ export default function Navbar({ theme, toggleTheme, user, onLogout, onLoginClic
   // --- API Data Fetching ---
   const fetchLiveStats = async (uid: string) => {
     try {
-      const response = await fetch(`${WORKER_URL}/get-balance?userId=${uid}`);
-      const data = await response.json();
-      setNavBalance(parseFloat(data.total_balance || 0).toFixed(2));
-      setActiveOrdersCount(data.active_orders || 0);
+      const [data, orders] = await Promise.all([getWalletBalance(), orderService.getUserOrders(uid)]);
+      setNavBalance(data.total_balance);
+      setActiveOrdersCount(orders.filter((order: any) =>
+        ['pending', 'processing', 'in progress', 'queue'].includes(String(order.status).toLowerCase())
+      ).length);
     } catch (error) {
+      setNavBalance("—");
       console.error("Navbar sync error:", error);
     }
   };

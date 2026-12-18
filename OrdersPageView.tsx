@@ -10,7 +10,7 @@ import { orderService } from './src/services/orderService';
 
 // ─── Env vars ─────────────────────────────────────────────────────────────────
 const EXCHANGE_API    = import.meta.env.VITE_EXCHANGE_API;
-const WORKER_URL      = import.meta.env.VITE_WORKER_URL;
+import { getWalletBalance } from './src/services/walletClient';
 const SERVICES_WORKER = import.meta.env.VITE_SERVICES_WORKER_URL
                      || 'https://smm-services-cache.sitewasd2026.workers.dev';
 const SMM_PROXY_URL = 'https://api.dzd-marketing.site/api/proxy';
@@ -168,13 +168,10 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   // ── Wallet ────────────────────────────────────────────────────────────────
   const fetchUserBalance = async (uid: string) => {
     try {
-      const res  = await fetch(`${WORKER_URL}/get-balance?userId=${uid}`);
-      const data = await res.json();
-      setUserBalance({
-        total_balance:   parseFloat(data.total_balance   || 0).toFixed(2),
-        pending_balance: parseFloat(data.pending_balance || 0).toFixed(2),
-      });
-    } catch { /* silent */ }
+      setUserBalance(await getWalletBalance());
+    } catch {
+      setUserBalance({ total_balance: '—', pending_balance: '—' });
+    }
   };
 
   // ── Auth ──────────────────────────────────────────────────────────────────
@@ -245,171 +242,21 @@ export default function OrdersPageView({ scrollContainerRef }: any) {
   };
   useEffect(() => { if (currentUser && activeView === 'orders') loadUserOrders(); }, [currentUser, activeView]);
 
-  // ── Terminal status check ──────────────────────────────────────────────────
-  const isTerminalStatus = (status: string) => {
-    const s = status?.toLowerCase() || '';
-    return s.includes('completed') || s.includes('success') || s.includes('done') ||
-           s.includes('cancel') || s.includes('refund') || s.includes('error') || s.includes('failed');
-  };
-
-  // ── Refund helper ─────────────────────────────────────────────────────────
-  const processRefund = async (order: any, newStatus: string, apiRemains: number | undefined) => {
-    try {
-      const s = newStatus.toLowerCase();
-      const isCanceled = s.includes('cancel') || s.includes('failed') || s.includes('error');
-      const isPartial  = s.includes('partial');
-      if (!isCanceled && !isPartial) return;
-
-      const originalCharge = parseFloat(order.charge || 0);
-      let refundAmount = 0;
-
-      if (isCanceled) {
-        refundAmount = originalCharge;
-      } else if (isPartial && apiRemains !== undefined && order.quantity > 0) {
-        const refundRatio = Math.min(apiRemains / order.quantity, 1);
-        refundAmount = parseFloat((originalCharge * refundRatio).toFixed(2));
-      }
-
-      if (refundAmount <= 0) return;
-      if (order.refundedAmount && parseFloat(order.refundedAmount) > 0) return;
-
-      const refundRes = await fetch(`${WORKER_URL}/add-balance`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: currentUser.uid,
-          amount: refundAmount,
-          description: `Refund for Order #${order.orderId} (${isCanceled ? 'Canceled' : 'Partial'})`,
-        }),
-      });
-      const refundResult = await refundRes.json();
-      if (refundResult.success) {
-        await orderService.updateOrderStatus(order.orderId, { refunded_amount: refundAmount.toFixed(2) });
-        await fetchUserBalance(currentUser.uid);
-      }
-    } catch { /* silent */ }
-  };
-
-  // ── Refresh statuses ──────────────────────────────────────────────────────
-  const refreshOrderStatuses = async (silent = false, ordersSnapshot: any[] = orders) => {
-    if (!ordersSnapshot.length || !currentUser) return;
+  // The VPS status/refund jobs own status changes and wallet credits.
+  // Refresh the saved orders without issuing browser-side refunds.
+  const refreshOrderStatuses = async (silent = false) => {
+    if (!currentUser) return;
     if (!silent) setRefreshing(true);
     try {
-      // Filter out completed orders and orders less than 1 minute old
-      const now = Date.now();
-      const pollable = ordersSnapshot.filter(o => {
-        // Skip if terminal status
-        if (isTerminalStatus(o.status || '')) return false;
-        
-        // Skip if order was created less than 1 minute ago (let it settle)
-        const createdAt = new Date(o.created_at || o.date || 0).getTime();
-        if (now - createdAt < 60000) return false;
-        
-        return true;
-      });
-      
-      if (!pollable.length) {
-        console.log('No orders need status update');
-        return;
-      }
-
-      console.log(`Checking status for ${pollable.length} active orders...`);
-
-      const updated = await Promise.all(pollable.map(async order => {
-        try {
-          const apiFn = fetchPremiumApi;
-          const response = await apiFn({ action: 'status', order: String(order.orderId) });
-          
-          let orderData: any = null;
-          orderData = response;
-          
-          if (orderData?.status) {
-            const prevStatus = order.status?.toLowerCase() || '';
-            const nextStatus = orderData.status?.toLowerCase() || '';
-            const statusChanged = prevStatus !== nextStatus;
-
-            const updateData: any = { status: orderData.status };
-            
-            if (orderData.remains !== undefined) {
-              updateData.remains = parseInt(orderData.remains) || orderData.remains;
-            }
-            if (orderData.start_count !== undefined) {
-              updateData.start_count = orderData.start_count;
-            }
-
-            await orderService.updateOrderStatus(order.orderId, updateData);
-
-            if (statusChanged && (nextStatus.includes('cancel') || nextStatus.includes('partial') || nextStatus.includes('failed'))) {
-              await processRefund(order, orderData.status, 
-                orderData.remains !== undefined ? parseInt(orderData.remains) : undefined);
-            }
-
-            return { ...order, ...updateData };
-          }
-          
-          console.warn(`No status field in response for order ${order.orderId}:`, orderData);
-          return order;
-          
-        } catch (err) {
-          console.error(`Failed to fetch status for order ${order.orderId}:`, err);
-          return order;
-        }
-      }));
-
-      const map = new Map(ordersSnapshot.map(o => [o.orderId, o]));
-      updated.forEach(o => map.set(o.orderId, o));
-      setOrders(Array.from(map.values()));
-      
-    } catch (err) {
-      console.error('Refresh statuses error:', err);
-      if (!silent) setError('Failed to refresh order statuses');
+      setOrders(await orderService.getUserOrders(currentUser.uid));
     } finally {
       if (!silent) setRefreshing(false);
     }
   };
 
-  // ── Auto-poll every 5 minutes instead of 3 ──────────────────────────────
-  const ordersRef = useRef<any[]>(orders);
-  useEffect(() => { ordersRef.current = orders; }, [orders]);
-
-  const processedRefundsRef = useRef<Set<number>>(new Set());
-
-  // ── Process Missing Refunds ───────────────────────────────────────────────
-  useEffect(() => {
-    if (!orders.length || !currentUser) return;
-    const processMissingRefunds = async () => {
-      const unrefundedOrders = orders.filter(o => {
-        const s = (o.status || '').toLowerCase();
-        const isCanceled = s.includes('cancel') || s.includes('failed') || s.includes('error');
-        const isPartial = s.includes('partial');
-        const hasNoRefund = !o.refundedAmount || parseFloat(o.refundedAmount) <= 0;
-        return (isCanceled || isPartial) && hasNoRefund && !processedRefundsRef.current.has(o.orderId);
-      });
-      if (unrefundedOrders.length > 0) {
-        let refundedAny = false;
-        for (const order of unrefundedOrders) {
-          processedRefundsRef.current.add(order.orderId);
-          try {
-            await processRefund(order, order.status, order.remains !== undefined ? parseInt(order.remains) : undefined);
-            refundedAny = true;
-          } catch (e) {
-            console.error("Missed refund failed:", e);
-          }
-        }
-        if (refundedAny) {
-          const userOrders = await orderService.getUserOrders(currentUser.uid);
-          setOrders(userOrders);
-        }
-      }
-    };
-    processMissingRefunds();
-  }, [orders, currentUser]);
-
   useEffect(() => {
     if (!currentUser || activeView !== 'orders') return;
-    const runPoll = () => refreshOrderStatuses(true, ordersRef.current);
-    runPoll();
-    const interval = setInterval(runPoll, 5 * 60 * 1000);
+    const interval = setInterval(() => refreshOrderStatuses(true), 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, [currentUser, activeView]);
 
@@ -553,70 +400,53 @@ const placeOrder = async (e: React.FormEvent) => {
     finalPrice = getPriceLkr(finalQuantity, serviceDetails?.rate || 0);
   }
   
-  if (finalPrice > parseFloat(userBalance.total_balance)) {
+  if (!Number.isFinite(Number(userBalance.total_balance))) {
+    setOrderError('Wallet unavailable. Refresh before ordering.'); return;
+  }
+  if (!sessionStorage.getItem('checkout_request') && finalPrice > parseFloat(userBalance.total_balance)) {
     setOrderError(`Insufficient balance. You need LKR ${finalPrice.toFixed(2)} but have LKR ${userBalance.total_balance}`);
     return;
   }
   
   setOrderLoading(true); setOrderError(''); setOrderSuccess(null);
   try {
-    const API_BASE_URL = 'https://api.dzd-marketing.site';
-    
-    // Build API params for backend
-    const params: Record<string, string> = { 
-      action: 'add', 
-      service: selectedServiceId, 
-      link, 
-      quantity: finalQuantity.toString() 
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error('Please sign in again');
+    const base = (import.meta.env.VITE_API_URL || 'https://api.dzd-marketing.site/api').replace(/\/$/, '');
+    const payload = {
+      serviceId: selectedServiceId, quantity: finalQuantity, link,
+      expectedCharge: Number(finalPrice.toFixed(2)),
+      ...(isCustomComments ? { comments: customComments } : {}),
+      ...(usernames ? { usernames } : {})
     };
-    if (isCustomComments) {
-      params.comments = customComments;
+    // Save the draft before confirming so retries cannot create another charge.
+    const fingerprint = JSON.stringify([currentUser.uid, payload]);
+    const saved = JSON.parse(sessionStorage.getItem('checkout_request') || 'null');
+    if (saved && saved.fingerprint !== fingerprint) {
+      throw new Error('A previous checkout needs confirmation. Retry its original details or contact support.');
     }
-    if (usernames) params.usernames = usernames;
-    
-    const response = await fetch(`${API_BASE_URL}/api/orders`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: currentUser.uid,
-        serviceId: selectedServiceId,
-        serviceName: serviceDetails?.name || `Service #${selectedServiceId}`,
-        provider: 'premium',
-        quantity: finalQuantity,
-        charge: finalPrice.toFixed(2),
-        currency: 'LKR',
-        link,
-        start_count: 0,
-        remains: finalQuantity,
-        status: 'Pending',
-        apiParams: params  
-      })
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+    let draftId = saved?.draftId;
+    if (!draftId) {
+      const draftResponse = await fetch(base + '/checkout/drafts', {
+        method: 'POST', headers, body: JSON.stringify(payload)
+      });
+      const draft = await draftResponse.json();
+      if (!draftResponse.ok || !draft.draftId) throw new Error(draft.error || 'Could not create checkout');
+      draftId = draft.draftId;
+      sessionStorage.setItem('checkout_request', JSON.stringify({ fingerprint, draftId }));
+    }
+    const response = await fetch(base + '/checkout/drafts/' + encodeURIComponent(draftId) + '/confirm', {
+      method: 'POST', headers, body: JSON.stringify(payload)
     });
-    
     const result = await response.json();
-    
-    if (!result.success) {
-      throw new Error(result.error || 'Failed to place order');
+    if (!response.ok || !result.success) {
+      if (result.retryWithNewRequest) sessionStorage.removeItem('checkout_request');
+      throw new Error(result.error || 'Order could not be confirmed');
     }
-    
+    sessionStorage.removeItem('checkout_request');
     const orderId = result.orderId;
-    const isQueue = result.queue_order || false;
-    
-    const deductRes = await fetch(`${WORKER_URL}/deduct-balance`, {
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        userId: currentUser.uid, 
-        amount: finalPrice,
-        description: `Order #${orderId} - ${serviceDetails?.name || 'SMM Order'}${isQueue ? ' (Queued)' : ''}`
-      }),
-    });
-    const deductResult = await deductRes.json();
-    if (!deductResult.success) {
-      await fetch(`${API_BASE_URL}/api/orders/${orderId}`, { method: 'DELETE' });
-      throw new Error(deductResult.error || 'Failed to deduct from wallet.');
-    }
-    
+
     await fetchUserBalance(currentUser.uid);
     
     setOrderSuccess({ 
@@ -667,7 +497,7 @@ const placeOrder = async (e: React.FormEvent) => {
       setTimeout(() => setOrderError(''), 3000); return;
     }
     setLastRefresh(now);
-    await refreshOrderStatuses(false, ordersRef.current);
+    await refreshOrderStatuses(false);
     if (currentUser) await fetchUserBalance(currentUser.uid);
   };
 
@@ -1132,7 +962,7 @@ const placeOrder = async (e: React.FormEvent) => {
                     return (
                       <button key={key} type="button" onClick={() => handleProviderSwitch(key)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-black uppercase tracking-widest transition-all active:scale-95 ${
-                          activeProvider === key ? PROVIDERS[key].activeClass : PROVIDERS[key].inactiveClass
+                          PROVIDERS[key].activeClass
                         }`}>
                         <Icon size={14}/>{PROVIDERS[key].label}
                         {activeProvider === key && <span className="w-1.5 h-1.5 rounded-full bg-white/70 ml-0.5"/>}

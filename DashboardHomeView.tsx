@@ -3,9 +3,9 @@ import { PlusCircle, Wallet, History, Mail, Zap, ListOrderedIcon, Loader } from 
 import { useNavigate } from 'react-router-dom';
 import { orderService } from './src/services/orderService';
 
-const WORKER_URL = import.meta.env.VITE_WORKER_URL;
+import { getWalletBalance } from './src/services/walletClient';
 
-export default function DashboardHomeView({ user, setActiveTab }: any) {
+export default function DashboardHomeView({ user }: any) {
   const navigate = useNavigate();
 
   const handleNavigation = (path: string) => { navigate(path); };
@@ -19,10 +19,10 @@ export default function DashboardHomeView({ user, setActiveTab }: any) {
   const fetchBalance = async (uid: string) => {
     setLoading(prev => ({ ...prev, balance: true }));
     try {
-      const response = await fetch(`${WORKER_URL}/get-balance?userId=${uid}`);
-      const data = await response.json();
-      setUserBalance(parseFloat(data.total_balance || 0).toFixed(2));
+      const data = await getWalletBalance();
+      setUserBalance(data.total_balance);
     } catch (error) {
+      setUserBalance("—");
       console.error("Error fetching balance:", error);
     } finally {
       setLoading(prev => ({ ...prev, balance: false }));

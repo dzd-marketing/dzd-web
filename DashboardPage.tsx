@@ -18,38 +18,11 @@ import { SriLankaFlagIcon } from './components/SriLankaFlag';
 const API_KEY = import.meta.env.VITE_SMM_API_KEY;
 const BASE_URL = import.meta.env.VITE_SMM_API_URL;
 
-export const fetchSmmApi = async (params: Record<string, string>) => {
-  try {
-    if (params.action === 'services') {
-      console.log('📦 Loading services from worker cache...');
-      const response = await fetch('https://smm-services-cache.sitewasd2026.workers.dev/api/services');
-      if (!response.ok) throw new Error(`Worker returned ${response.status}`);
-      const data = await response.json();
-      if (Array.isArray(data)) return data;
-      if (data?.services && Array.isArray(data.services)) return data.services;
-      console.error('Unexpected worker response:', data);
-      return [];
-    }
-    console.log(`🔄 Proxying ${params.action} to SMM API...`);
-    const response = await fetch('https://api.dzd-marketing.site/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
-    });
-    return await response.json();
-  } catch (error) {
-    console.error('API Error:', error);
-    throw error;
-  }
-};
-
 export default function DashboardPage({ user }: any) {
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLDivElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [balance, setBalance] = useState<string | null>(null);
-  const [loadingBalance, setLoadingBalance] = useState(false);
 
   const getCurrentTabFromPath = () => {
     const path = location.pathname.split('/').pop() || 'home';
@@ -62,21 +35,6 @@ export default function DashboardPage({ user }: any) {
   useEffect(() => {
     setActiveTab(getCurrentTabFromPath());
   }, [location.pathname]);
-
-  useEffect(() => {
-    const updateBalance = async () => {
-      setLoadingBalance(true);
-      try {
-        const data = await fetchSmmApi({ action: 'balance' });
-        if (data?.balance) setBalance(data.balance);
-      } catch (err) {
-        console.error('Balance Protocol Sync Failed. Proxy might be offline.');
-      } finally {
-        setLoadingBalance(false);
-      }
-    };
-    updateBalance();
-  }, []);
 
   if (!user) return <Navigate to="/" />;
 
@@ -100,7 +58,7 @@ export default function DashboardPage({ user }: any) {
  const renderContent = () => {
   switch (activeTab) {
     case 'home':
-      return <DashboardHomeView user={user} balance={balance} />;
+      return <DashboardHomeView user={user} />;
     case 'sl-services':
       return <SriLankaServicesView user={user} scrollContainerRef={mainRef} />;
     case 'services':

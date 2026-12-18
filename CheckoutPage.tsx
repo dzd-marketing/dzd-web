@@ -8,11 +8,9 @@ import {
   Copy, Check, FileText, HelpCircle, Fingerprint,
   Star, Gem, BadgeCheck, Sparkles
 } from 'lucide-react';
-import { auth } from './firebase';
-import { getLkrToUsdRate, convertLkrToUsd } from './src/utils/currency';
+import PayPalButton from './src/utils/components/PayPalButton';
+import { walletRequest } from './src/services/walletClient';
 import jsPDF from 'jspdf';
-
-const PAYPAL_WORKER_URL = import.meta.env.VITE_PAYPAL_WORKER_URL;
 
 interface CheckoutState {
   lkrAmount: number;
@@ -33,16 +31,6 @@ interface PaymentRecord {
   createdAt: string;
   payerName?: string;
 }
-
-// Add PayPal script to head
-const addPayPalScript = () => {
-  const script = document.createElement('script');
-  script.src = "https://www.paypal.com/sdk/js?client-id=BAAncpruP-MJTyRaLnWEt1Wue1cbbL1ZGflCCOHh--m2MYTinQOI0QhpRYuVg_4OqS6cGnPw9pPgfcFbbM&components=hosted-buttons&disable-funding=venmo&currency=USD";
-  script.crossOrigin = "anonymous";
-  script.async = true;
-  document.head.appendChild(script);
-  return script;
-};
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -71,7 +59,7 @@ export default function CheckoutPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [paymentRecord, setPaymentRecord] = useState<PaymentRecord | null>(null);
   const [copied, setCopied] = useState(false);
-  const [scriptLoaded, setScriptLoaded] = useState(false);
+
 
   // Validation errors
   const [errors, setErrors] = useState({
@@ -105,42 +93,18 @@ export default function CheckoutPage() {
     }
   }, [state?.lkrAmount, transactionId, navigate]);
 
-  // Load user data
+  // The API login stores the customer JWT and profile locally.
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      if (user) {
-        setCurrentUser(user);
-        setEmail(user.email || '');
+    try {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!user?.uid || !localStorage.getItem('token')) {
+        navigate('/login', { replace: true });
+        return;
       }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  // Load PayPal script
-  useEffect(() => {
-    const script = addPayPalScript();
-    
-    script.onload = () => {
-      setScriptLoaded(true);
-      
-      // Initialize hosted button when DOM is ready
-      if (window.paypal) {
-        setTimeout(() => {
-          try {
-            window.paypal.HostedButtons({
-              hostedButtonId: "Q9Y32R8SEN34J"
-            }).render("#paypal-container-Q9Y32R8SEN34J");
-          } catch (err) {
-            console.error("Failed to render PayPal button:", err);
-          }
-        }, 500);
-      }
-    };
-
-    return () => {
-      document.head.removeChild(script);
-    };
-  }, []);
+      setCurrentUser(user);
+      setEmail(user.email || '');
+    } catch { navigate('/login', { replace: true }); }
+  }, [navigate]);
 
   // Validate form
   const validateForm = (): boolean => {
@@ -173,102 +137,49 @@ export default function CheckoutPage() {
     return !Object.values(newErrors).some(error => error !== '');
   };
 
-  // Handle payment success (you'll need to implement this based on your webhook)
-  const handlePaymentSuccess = async (paymentData: any) => {
-    setProcessing(true);
-    try {
-      // Call your worker to update wallet balance
-      const response = await fetch(`${PAYPAL_WORKER_URL}/capture-payment`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: currentUser?.uid || 'guest',
-          email,
-          whatsapp,
-          lkrAmount,
-          usdAmount,
-          exchangeRate,
-          transactionId,
-          paymentData
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to process payment');
-      }
-
-      const captureData = await response.json();
-
-      setPaymentRecord({
-        id: captureData.paymentRecord?.id || crypto.randomUUID(),
-        userId: currentUser?.uid || 'guest',
-        email,
-        whatsapp,
-        lkrAmount,
-        usdAmount,
-        exchangeRate,
-        transactionId: captureData.transactionId || transactionId,
-        orderId: captureData.orderId || 'paypal-order',
-        status: 'COMPLETED',
-        createdAt: new Date().toISOString(),
-        payerName: email
-      });
-
-      setSuccess(true);
-      
-      if (saveInfo) {
-        localStorage.setItem('savedEmail', email);
-        localStorage.setItem('savedWhatsapp', whatsapp);
-      }
-    } catch (error) {
-      console.error('Payment processing error:', error);
-      setError('Payment processed but failed to update wallet. Contact support.');
-    } finally {
-      setProcessing(false);
+  // The Worker verifies PayPal capture and credits the wallet server-side.
+  const handlePaymentSuccess = (captureData: any) => {
+    const record = captureData.paymentRecord;
+    setPaymentRecord({
+      id: record.transactionId, userId: currentUser.uid, email, whatsapp,
+      lkrAmount: Number(record.lkrAmount), usdAmount: Number(record.usdAmount),
+      exchangeRate, transactionId: record.transactionId, orderId: record.orderId,
+      status: 'COMPLETED', createdAt: new Date().toISOString(), payerName: email
+    });
+    setSuccess(true);
+    if (saveInfo) {
+      localStorage.setItem('savedEmail', email);
+      localStorage.setItem('savedWhatsapp', whatsapp);
     }
   };
 
-  // Fetch exchange rate
+  // Quote using the same server rate used by the billing Worker.
   useEffect(() => {
-    const fetchExchangeRate = async () => {
-      setLoadingRate(true);
-      try {
-        const rate = await getLkrToUsdRate();
-        
-        if (rate && typeof rate === 'number' && !isNaN(rate) && rate > 0) {
-          setExchangeRate(rate);
-          const convertedUsd = convertLkrToUsd(lkrAmount, rate);
-          setUsdAmount(convertedUsd);
-        } else {
-          throw new Error(`Invalid rate received: ${rate}`);
-        }
-      } catch (error) {
-        console.error('Failed to fetch exchange rate:', error);
-        const fallbackRate = 0.003225;
-        setExchangeRate(fallbackRate);
-        setUsdAmount(lkrAmount * fallbackRate);
-      } finally {
-        setLoadingRate(false);
+    let cancelled = false;
+    if (!currentUser) return;
+    setLoadingRate(true);
+    walletRequest('quote', { lkrAmount }).then(quote => {
+      if (!cancelled) {
+        setExchangeRate(1 / quote.rate);
+        setUsdAmount(quote.usdAmount);
       }
-    };
+    }).catch(() => {
+      if (!cancelled) { setUsdAmount(0); setError('PayPal quote unavailable. Please try again later.'); }
+    }).finally(() => { if (!cancelled) setLoadingRate(false); });
+    return () => { cancelled = true; };
+  }, [currentUser, lkrAmount]);
 
-    fetchExchangeRate();
-  }, [lkrAmount]);
-
-  // Refresh exchange rate
   const handleRefreshRate = async () => {
     setLoadingRate(true);
     try {
-      const rate = await getLkrToUsdRate();
-      if (rate && typeof rate === 'number' && !isNaN(rate) && rate > 0) {
-        setExchangeRate(rate);
-        setUsdAmount(convertLkrToUsd(lkrAmount, rate));
-      }
-    } catch (error) {
-      console.error('Failed to refresh rate:', error);
-    } finally {
-      setLoadingRate(false);
-    }
+      const quote = await walletRequest('quote', { lkrAmount });
+      setExchangeRate(1 / quote.rate);
+      setUsdAmount(quote.usdAmount);
+      setError('');
+    } catch {
+      setUsdAmount(0);
+      setError('PayPal quote unavailable. Please try again later.');
+    } finally { setLoadingRate(false); }
   };
 
   // Load saved info
@@ -620,14 +531,13 @@ export default function CheckoutPage() {
                 <div className="bg-gray-100 rounded-lg p-6 text-center">
                   <p className="text-gray-500">Please agree to the terms to continue</p>
                 </div>
-              ) : !scriptLoaded ? (
-                <div className="bg-gray-100 rounded-lg p-6 text-center">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
-                  <p className="text-gray-600">Loading payment options...</p>
-                </div>
-              ) : (
-                <div id="paypal-container-Q9Y32R8SEN34J" className="min-h-[200px]"></div>
-              )}
+              ) : loadingRate || !currentUser ? (
+                <p className="text-gray-600">Loading payment options...</p>
+              ) : usdAmount > 0 ? (
+                <PayPalButton amount={usdAmount} onBeforeCreate={validateForm}
+                  onSuccess={handlePaymentSuccess}
+                  onError={() => setError('Payment could not be confirmed. Check wallet history before retrying.')} />
+              ) : null}
 
               {/* Error Message */}
               {error && (
@@ -692,11 +602,4 @@ export default function CheckoutPage() {
       </main>
     </div>
   );
-}
-
-// Add TypeScript declaration for window.paypal
-declare global {
-  interface Window {
-    paypal: any;
-  }
 }

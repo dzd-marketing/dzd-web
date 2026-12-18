@@ -16,7 +16,7 @@ interface EmailResponse {
   details?: string;
 }
 
-const WORKER_URL = import.meta.env.VITE_WORKER_URL;
+import { getWalletBalance, walletRequest } from '../src/services/walletClient';
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
@@ -138,19 +138,15 @@ export default function BillingPageView({ user: propUser }: any) {
 
   const fetchBalance = async (uid: string) => {
     try {
-      const response = await fetch(`${WORKER_URL}/get-balance?userId=${uid}`);
-      const data = await response.json();
-      setUserBalance({
-        total_balance: parseFloat(data.total_balance || 0).toFixed(2),
-        pending_balance: parseFloat(data.pending_balance || 0).toFixed(2)
-      });
-    } catch (error) { console.error("Balance fetch error:", error); }
+      const data = await getWalletBalance();
+      setUserBalance(data);
+    } catch (error) { setUserBalance({ total_balance: "—", pending_balance: "—" }); console.error("Balance fetch error:", error); }
   };
 
   const fetchHistory = async (uid: string) => {
     try {
-      const response = await fetch(`${WORKER_URL}/get-history?userId=${uid}`);
-      const data = await response.json();
+      const data = await walletRequest('history');
+      if (!Array.isArray(data)) throw new Error('Invalid wallet history');
       setHistory(data);
       const alerts = data.filter((item: any) =>
         (item.status === 'approved' || item.status === 'rejected') &&
@@ -295,6 +291,11 @@ export default function BillingPageView({ user: propUser }: any) {
     if (!selectedFile || !currentUser) return showNotification("Please select a receipt.", "error");
 
     setUploading(true);
+    if (selectedFile.size > 4 * 1024 * 1024) {
+      showNotification("Receipt must be 4 MB or smaller.", "error");
+      setUploading(false);
+      return;
+    }
     const formData = new FormData();
     const userName = currentUser.fullName || currentUser.username || currentUser.email?.split('@')[0] || "Unknown";
 
@@ -305,9 +306,9 @@ export default function BillingPageView({ user: propUser }: any) {
     formData.append("receipt", selectedFile);
 
     try {
-      const response = await fetch(`${WORKER_URL}/submit-deposit`, { method: "POST", body: formData });
+      await walletRequest('deposit', formData);
 
-      if (response.ok) {
+      {
         await sendAdminEmail(userName, currentUser.email || "N/A", amount);
 
         let depositId = null;
@@ -348,11 +349,9 @@ export default function BillingPageView({ user: propUser }: any) {
         setSelectedFile(null);
         fetchBalance(currentUser.uid);
         fetchHistory(currentUser.uid);
-      } else {
-        showNotification("Submission failed. Please try again.", "error");
       }
     } catch (error) {
-      showNotification("A network error occurred!", "error");
+      showNotification(error instanceof Error ? error.message : "Submission failed.", "error");
     } finally { setUploading(false); }
   };
 
@@ -871,7 +870,7 @@ export default function BillingPageView({ user: propUser }: any) {
                             <div style={{
                               width: '28px', height: '28px', borderRadius: '8px',
                               background: 'linear-gradient(135deg, #10B981, #059669)',
-                              display: 'flex', alignItems: 'center', justify: 'center',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
                               boxShadow: '0 0 12px rgba(16,185,129,0.5)'
                             }}>
                               <QrCode size={14} className="text-white" />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { getWalletBalance } from '../src/services/walletClient';
 import { 
   AlertCircle, 
   CheckCircle2, 
@@ -13,10 +14,9 @@ import {
   ChevronDown 
 } from 'lucide-react';
 
-const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
-// 🆕 Admin Password for API
-const API_PASSWORD = 'zanta12345';
+
+
 
 interface WhatsAppBoostProps {
   user: any; 
@@ -51,7 +51,7 @@ export default function WhatsAppBoostView({
     "🫶", "😙", "🙌", "❤️‍🩹", "👀", "🇱🇰", "🫣", "🏏", "🏆", "❤️‍🔥", "😼", "☺️", "🙂‍↔️", "💗", "🩵", "💓", "👏", "🥎", "🤤", "😀", "😌", "😳", "🥺", "💀", "💟", "😸", "🤟", "🫀", "💆‍♂️", "😉", "💞", "💪", "😘", "🫡"
   ]));
   
-  const cleanBaseUrl = WORKER_URL?.replace(/\/$/, "");
+
   const USERS_PER_APP = 55;
 
   // ═══════════════════════════════════════════
@@ -80,15 +80,14 @@ export default function WhatsAppBoostView({
 
   // 🎯 Balance
   const refreshBalance = useCallback(async (uid: string) => {
-    if (!uid || !cleanBaseUrl) return;
+    if (!uid) return;
     setLoading(prev => ({ ...prev, balance: true }));
     try {
-      const response = await fetch(`${cleanBaseUrl}/get-balance?userId=${uid}`);
-      const data = await response.json();
-      setTotalBalance(parseFloat(data.total_balance || 0).toFixed(2));
+      const data = await getWalletBalance();
+      setTotalBalance(data.total_balance);
       syncAppBalance(uid);
-    } catch (error) { console.error(error); } finally { setLoading(prev => ({ ...prev, balance: false })); }
-  }, [cleanBaseUrl, syncAppBalance]);
+    } catch (error) { setTotalBalance("—"); console.error(error); } finally { setLoading(prev => ({ ...prev, balance: false })); }
+  }, [syncAppBalance]);
 
   useEffect(() => {
     if (user?.uid) {
@@ -102,113 +101,7 @@ export default function WhatsAppBoostView({
   // 🎯 HANDLE EXECUTE
   // ═══════════════════════════════════════════
   const handleExecute = async () => {
-    // Validation
-    if (type === 'subscribe') {
-        if (!link.includes('@newsletter')) {
-            setStatus({ type: 'error', msg: 'INVALID JID (Ex: 12345@newsletter)' });
-            return;
-        }
-    } else {
-        if (!link.includes('whatsapp.com/channel/')) {
-            setStatus({ type: 'error', msg: 'INVALID CHANNEL LINK' });
-            return;
-        }
-    }
-
-    if (type === 'react') {
-      setLoading(prev => ({ ...prev, executing: true }));
-      const res = await fetch(`/api/reactValidation?url=${encodeURIComponent(link)}`);
-      const data = await res.json();
-      
-      if (!data.success) {
-          setStatus({ type: 'error', msg: 'ACCESS DENIED: CHANNEL DESCRIPTION MUST CONTAIN "REACT"' });
-          setLoading(prev => ({ ...prev, executing: false }));
-          return;
-      }
-    }
-
-    if (parseFloat(totalBalance) < totalCost) {
-      setStatus({ type: 'error', msg: 'INSUFFICIENT BALANCE' });
-      return;
-    }
-
-    setLoading(prev => ({ ...prev, executing: true }));
-    setStatus(null);
-
-    try {
-      // Payment
-      if (totalCost > 0) {
-        const payRes = await fetch(`${cleanBaseUrl}/deduct-balance`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ 
-            userId: user.uid, 
-            amount: totalCost, 
-            description: type === 'subscribe' ? `Channel Sub: ${link}` : `WA ${type} Boost` 
-          })
-        });
-        if (!payRes.ok) throw new Error("Payment Failed");
-      }
-
-      let signalRes;
-      
-      // --- 🆕 SUBSCRIBE (with password) ---
-      if (type === 'subscribe') {
-        signalRes = await fetch(`/api/signal?action=addChannel&password=${API_PASSWORD}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ 
-            channelJid: link.trim(),
-            emojiList: selectedEmojis
-          })
-        });
-      } 
-      // --- 🆕 REACT (with password) ---
-      else {
-        const signalPayload: any = {
-            type: type,
-            targetJid: link.trim(),
-            emojiList: type === 'react' ? selectedEmojis : [],
-            timestamp: Date.now(),
-            selectedQuantity: currentQty 
-        };
-
-        let remaining = currentQty;
-        let appIdCounter = 1;
-        
-        while (remaining > 0) {
-            const batchSize = Math.min(remaining, USERS_PER_APP);
-            signalPayload[`APP_ID_${appIdCounter}`] = batchSize.toString(); 
-            remaining -= batchSize;
-            appIdCounter++;
-        }
-
-        // 🆕 Password via query parameter
-        signalRes = await fetch(`/api/signal?password=${API_PASSWORD}`, {
-          method: "POST", 
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(signalPayload)
-        });
-      }
-
-      // Handle response
-      const resData = await signalRes.json();
-      
-      if (signalRes.ok && resData.success) {
-        setStatus({ 
-            type: 'success', 
-            msg: type === 'subscribe' ? 'CHANNEL REGISTERED SUCCESSFULLY' : 'STRIKE INITIATED SUCCESSFULLY' 
-        });
-        setLink('');
-        refreshBalance(user.uid);
-      } else {
-        throw new Error(resData.error || "Action Failed");
-      }
-    } catch (err) {
-      setStatus({ type: 'error', msg: err instanceof Error ? err.message : "PROTOCOL SYNC ERROR" });
-    } finally {
-      setLoading(prev => ({ ...prev, executing: false }));
-    }
+    setStatus({ type: 'error', msg: 'WhatsApp Boost is unavailable until server-side checkout is configured.' });
   };
 
   return (
@@ -337,7 +230,7 @@ export default function WhatsAppBoostView({
 
             <button
               onClick={handleExecute}
-              disabled={loading.executing || !link || ( (type === 'react' || type === 'subscribe') && selectedEmojis.length === 0) || (type !== 'subscribe' && selectedQuantity === 0)}
+              disabled
               className={`w-full py-5 rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] transition-all active:scale-[0.98] disabled:opacity-20 text-white shadow-xl ${
                 type === 'subscribe' ? 'bg-gradient-to-r from-emerald-600 to-teal-800' : 'bg-gradient-to-r from-blue-600 to-blue-800'
               }`}
@@ -350,7 +243,7 @@ export default function WhatsAppBoostView({
               ) : (
                 <div className="flex items-center justify-center gap-2">
                   <Target size={18} />
-                  <span>{type === 'subscribe' ? 'ACTIVATE SUBSCRIPTION' : 'INITIATE DZD STRIKE'}</span>
+                  <span>Unavailable until server checkout is configured</span>
                 </div>
               )}
             </button>

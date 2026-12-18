@@ -19,7 +19,7 @@ export const orderService = {
       const data = await response.json();
       
       // Map MySQL column names to React expected field names
-      return data.map((order) => ({
+      return data.filter((order) => order.provider !== 'checkout').map((order) => ({
         id: order.id,
         orderId: order.order_id,
         serviceName: order.service_name,
@@ -145,7 +145,7 @@ export const orderService = {
       });
       if (!response.ok) throw new Error('Failed to fetch recent orders');
       const data = await response.json();
-      return data.map((order) => ({
+      return data.filter((order) => order.provider !== 'checkout').map((order) => ({
         id: order.id,
         orderId: order.order_id,
         serviceName: order.service_name,

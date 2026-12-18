@@ -1,69 +1,42 @@
 import React, { useState } from 'react';
 import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
+import { walletRequest } from '../../services/walletClient';
 
-interface PayPalButtonProps {
+interface Props {
   amount: number;
-  userId: string;
+  onBeforeCreate: () => boolean;
   onSuccess: (details: any) => void;
-  onError: (error: any) => void;
+  onError: (error: unknown) => void;
 }
 
-const PayPalButton: React.FC<PayPalButtonProps> = ({ amount, userId, onSuccess, onError }) => {
+export default function PayPalButton({ amount, onBeforeCreate, onSuccess, onError }: Props) {
   const [loading, setLoading] = useState(false);
-
-  const paypalOptions = {
-    clientId: import.meta.env.VITE_PAYPAL_CLIENT_ID || 'sb',
-    currency: 'USD',
-    intent: 'capture',
-    'disable-funding': 'credit,card'
-  };
-
-  const createOrder = async () => {
-    try {
-      const response = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/create-paypal-order`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount, userId })
-      });
-      
-      const order = await response.json();
-      return order.id;
-    } catch (error) {
-      console.error('Error creating order:', error);
-      throw error;
-    }
-  };
-
-  const onApprove = async (data: any) => {
-    setLoading(true);
-    try {
-      const response = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/capture-paypal-order`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId: data.orderID, userId })
-      });
-      
-      const captureData = await response.json();
-      onSuccess(captureData);
-    } catch (error) {
-      onError(error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const clientId = import.meta.env.VITE_PAYPAL_CLIENT_ID;
+  if (!clientId) return <p>PayPal is not configured.</p>;
 
   return (
-    <PayPalScriptProvider options={paypalOptions}>
+    <PayPalScriptProvider options={{ clientId, currency: 'USD', intent: 'capture' }}>
       <PayPalButtons
-        style={{ layout: 'vertical', color: 'blue', shape: 'pill', label: 'pay' }}
-        createOrder={createOrder}
-        onApprove={onApprove}
-        onError={onError}
-        disabled={loading || amount < 1}
+        style={{ layout: 'vertical', color: 'blue', shape: 'rect', label: 'pay' }}
+        disabled={loading || !Number.isFinite(amount) || amount < 0.01}
         forceReRender={[amount]}
+        createOrder={async () => {
+          if (!onBeforeCreate()) throw new Error('Please complete the checkout form');
+          const order = await walletRequest('paypal-create', { amount });
+          if (!order.id) throw new Error('PayPal order creation failed');
+          return order.id;
+        }}
+        onApprove={async data => {
+          setLoading(true);
+          try {
+            const capture = await walletRequest('paypal-capture', { orderId: data.orderID });
+            if (capture.paymentRecord?.status !== 'COMPLETED') throw new Error('Payment not confirmed');
+            onSuccess(capture);
+          } catch (error) { onError(error); }
+          finally { setLoading(false); }
+        }}
+        onError={onError}
       />
     </PayPalScriptProvider>
   );
-};
-
-export default PayPalButton;
+}
