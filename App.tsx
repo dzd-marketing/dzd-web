@@ -31,6 +31,7 @@ import ApiPage from './ApiPage';
 import AccountPage from './AccountPage.tsx';
 import NotFoundPage from './NotFoundPage';
 import BlogsPage from './BlogsPage';
+import SnowEffect from './components/SnowEffect';
 
 // ─── Protected Route Component ──────────────────────────────────────────
 const ProtectedRoute = ({ children, user }: { children: React.ReactNode, user: any }) => {
@@ -256,6 +257,7 @@ useEffect(() => {
     return (
       <>
         <ScrollToTop />
+        <SnowEffect />
         {navigationLoading && <LoadingSpinner />}
         
         <div className={`min-h-screen transition-colors duration-200 ${theme === 'dark' ? 'dark bg-dark' : 'bg-slate-50'}`}>
