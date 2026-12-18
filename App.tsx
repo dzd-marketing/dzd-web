@@ -257,7 +257,7 @@ useEffect(() => {
     return (
       <>
         <ScrollToTop />
-        <SnowEffect />
+        <SnowEffect theme={theme} />
         {navigationLoading && <LoadingSpinner />}
         
         <div className={`min-h-screen transition-colors duration-200 ${theme === 'dark' ? 'dark bg-dark' : 'bg-slate-50'}`}>
