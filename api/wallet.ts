@@ -11,7 +11,8 @@ async function authenticatedUser(req: VercelRequest) {
     headers: { Authorization: header }, redirect: 'error', cache: 'no-store',
     signal: AbortSignal.timeout(15000)
   });
-  if (!response.ok) return null;
+  if ([401, 403, 404].includes(response.status)) return null;
+  if (!response.ok) throw new Error('Customer API unavailable');
   const profile = await response.json();
   return typeof profile.uid === 'string' && profile.uid ? profile : null;
 }
@@ -109,7 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const response = await fetch(WORKER + path, {
       method: req.method, headers, body, redirect: 'error', signal: AbortSignal.timeout(30000)
     });
-    if (!response.ok) return res.status(response.status >= 500 ? 502 : response.status)
+    if (!response.ok) return res.status([401, 403].includes(response.status) || response.status >= 500 ? 502 : response.status)
       .json({ error: 'Billing request failed' });
     return res.status(200).json(await response.json());
   } catch (error) {

@@ -65,3 +65,15 @@ test('PayPal capture uses verified identity and rejects invalid IDs', async () =
   assert.equal(sent.userId, 'verified-user');
   assert.equal((await request('paypal-capture', 'POST', '{"orderId":"../bad"}', headers)).code, 400);
 });
+
+test('upstream failures do not invalidate a customer session', async () => {
+  const headers = { authorization: 'Bearer test.jwt' };
+  globalThis.fetch = async () => new Response(null, { status: 503 });
+  assert.equal((await request('balance', 'GET', null, headers)).code, 502);
+  globalThis.fetch = async url => url.endsWith('/account/profile')
+    ? Response.json({ uid: 'verified-user' })
+    : new Response(null, { status: 401 });
+  const result = await request('balance', 'GET', null, headers);
+  assert.equal(result.code, 502);
+  assert.equal(result.data.error, 'Billing request failed');
+});
