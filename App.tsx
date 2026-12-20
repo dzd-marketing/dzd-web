@@ -184,6 +184,10 @@ export default function App() {
 
 //----------------------start dev block----------------------
 useEffect(() => {
+  const mobileWidthQuery = window.matchMedia('(max-width: 768px)');
+  const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
+  const isMobileView = () => mobileWidthQuery.matches || coarsePointerQuery.matches;
+
   const handleContextMenu = (e: MouseEvent) => e.preventDefault();
   const handleKeyDown = (e: KeyboardEvent) => {
     if (
@@ -208,24 +212,53 @@ useEffect(() => {
 
   const checkDevTools = () => {
     const startTime = performance.now();
-    debugger; 
-    
+    debugger;
+
     const endTime = performance.now();
-    
+
     if (endTime - startTime > 100) {
       showBlockedImage();
     }
   };
 
-  const interval = setInterval(checkDevTools, 1000);
+  let interval: ReturnType<typeof setInterval> | null = null;
+  let active = false;
 
-  document.addEventListener('contextmenu', handleContextMenu);
-  document.addEventListener('keydown', handleKeyDown);
+  const enableBlock = () => {
+    if (active) return;
+    active = true;
+    interval = setInterval(checkDevTools, 1000);
+    document.addEventListener('contextmenu', handleContextMenu);
+    document.addEventListener('keydown', handleKeyDown);
+  };
 
-  return () => {
+  const disableBlock = () => {
+    if (!active) return;
+    active = false;
     document.removeEventListener('contextmenu', handleContextMenu);
     document.removeEventListener('keydown', handleKeyDown);
-    clearInterval(interval);
+    if (interval !== null) {
+      clearInterval(interval);
+      interval = null;
+    }
+  };
+
+  const syncDevBlock = () => {
+    if (isMobileView()) {
+      disableBlock();
+    } else {
+      enableBlock();
+    }
+  };
+
+  syncDevBlock();
+  mobileWidthQuery.addEventListener('change', syncDevBlock);
+  coarsePointerQuery.addEventListener('change', syncDevBlock);
+
+  return () => {
+    mobileWidthQuery.removeEventListener('change', syncDevBlock);
+    coarsePointerQuery.removeEventListener('change', syncDevBlock);
+    disableBlock();
   };
 }, []);
 //----------------------end dev block----------------------
