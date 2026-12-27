@@ -16,7 +16,7 @@ export async function supportPinRequest(method: 'POST' | 'DELETE'): Promise<Supp
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) throw new Error(data?.error || 'Support PIN service unavailable');
   if (method === 'DELETE' && data.success === true) return { success: true };
-  if (method === 'POST' && typeof data.pin === 'string' && /^\d{8}$/.test(data.pin) &&
+  if (method === 'POST' && typeof data.pin === 'string' && /^[2-9A-HJ-NP-Z]{12}$/.test(data.pin) &&
       typeof data.expiresAt === 'string' && Date.parse(data.expiresAt) > Date.now()) {
     return { pin: data.pin, expiresAt: data.expiresAt };
   }

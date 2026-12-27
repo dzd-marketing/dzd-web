@@ -29,7 +29,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'DELETE') return res.status(200).json({ success: true });
     const data = await upstream.json();
     const expires = Date.parse(data?.expiresAt);
-    if (typeof data?.pin !== 'string' || !/^\d{8}$/.test(data.pin) ||
+    if (typeof data?.pin !== 'string' || !/^[2-9A-HJ-NP-Z]{12}$/.test(data.pin) ||
         !Number.isFinite(expires) || expires <= Date.now() || expires > Date.now() + 10 * 60 * 1000) {
       return res.status(502).json({ error: 'Invalid Support PIN response' });
     }

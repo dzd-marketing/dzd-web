@@ -1,50 +1,48 @@
 # Support PIN integration
 
-The Account Settings page now includes a Support PIN card. It calls the
-same-origin Vercel route `/api/support-pin`. The card does not generate codes
-in the browser. It will show an unavailable message until the VPS API is
-implemented and deployed.
+The Account Settings card calls the same-origin Vercel route `/api/support-pin`.
+The route forwards the signed-in customer's bearer token to the VPS. The VPS
+issues a random 12-character alphanumeric PIN valid for five minutes and stores a keyed
+verifier. Generating a new PIN invalidates the previous PIN and support session.
+The card never generates PINs in the browser.
 
-## VPS API contract
+## VPS API
 
-Use the existing customer authentication middleware. Determine the customer
-ID exclusively from the verified bearer token. Never trust a supplied user ID.
+The following endpoints are deployed at `https://api.dzd-marketing.site/api`.
 
-- `POST /api/support/pin` authenticates the customer and atomically invalidates
-  their previous active PIN before issuing a new one. Return JSON
-  `{"pin":"12345678","expiresAt":"2026-12-27T12:05:00.000Z"}`.
-  The example timestamp is illustrative. Use a five-minute expiry from the
-  server clock. Return 401 for an invalid session and 429 when rate limited.
-- `DELETE /api/support/pin` authenticates the customer and revokes their
-  active PIN. Return a successful 2xx response.
+- `POST /support/pin` requires the customer's bearer token and returns
+  `{ "pin": "7K3M9P4RX6T2", "expiresAt": "<ISO timestamp>" }`.
+- `DELETE /support/pin` requires the same token and revokes the PIN and session.
+- `POST /support/session` accepts JSON `{ "pin": "7K3M9P4RX6T2" }` and consumes the
+  PIN on successful redemption. It returns `{ "sessionToken": "...", "expiresIn": 900 }`.
+- `GET /support/orders` and `GET /support/orders/:orderId` require
+  `Authorization: Bearer <sessionToken>` and return only the verified
+  customer's orders.
+- `DELETE /support/session` revokes the current support session.
 
-Use a cryptographically secure random generator. Enforce uniqueness for active
-codes with a database constraint, retry collisions, and store a keyed verifier
-rather than the plaintext PIN. Rate-limit issuance and verification by account,
-IP and globally. Do not log codes or bearer tokens. Return the code only at
-creation and send `Cache-Control: no-store` from the VPS.
+PINs use uppercase letters and digits 2–9, excluding I and O. The verification endpoint accepts lowercase and optional 4-4-4 hyphen grouping. Previously issued eight-digit PINs no longer work.
 
-## Chat verification (still to be implemented)
+The VPS rate-limits PIN issuance and redemption. The support session lasts
+15 minutes. A stolen unused PIN can be redeemed by whoever uses it first.
+For stronger protection, bind issuance to a server-generated chat challenge
+and require confirmation in the signed-in dashboard.
 
-Create an endpoint for redeeming a PIN into a short-lived, server-side chat
-session. Consume the PIN atomically on first successful redemption and bind the
-verified customer to that session. A stolen code can still be redeemed first.
-For stronger protection, introduce a server-generated chat pairing challenge
-and bind issuance to that specific challenge before displaying the PIN.
-Require confirmation of the pairing in the signed-in dashboard.
+## Widget integration still required
 
-Every protected tool must check the server-side session and ownership on every
-request. Never send the PIN or bearer token to the language model. Require
-explicit customer confirmation of service, quantity and price before placing
-an order. General help can remain available without verification.
+Use a dedicated verification form in the official widget. Send the PIN to
+`POST /support/session` from the trusted widget backend, then keep the returned
+session token in server-side storage associated with that chat. Never put the
+PIN, customer bearer token or support session token in model prompts or logs.
+Call the protected order endpoints from allowlisted server-side tools using
+that session token. Clear the session on logout or chat termination.
 
-The Vercel bridge uses `CUSTOMER_API_BASE_URL` (the same setting as the wallet
-bridge), defaulting to `https://api.dzd-marketing.site/api`. Configure this
-server-side if the customer API uses another HTTPS origin. No new public
-environment variables are required.
+Only order reads are available through the support session today. Order
+placement needs a separate customer confirmation flow with server-side
+validation of service, quantity, price and ownership.
 
-## Deployment
+## Vercel
 
-Deploy the VPS endpoints first, then deploy this frontend. The existing
-Tawk.to widget is unchanged. The separate AI widget must be integrated with the
-verification endpoint before it can perform protected operations.
+The bridge uses the server-side `CUSTOMER_API_BASE_URL` setting, defaulting to
+`https://api.dzd-marketing.site/api`. Set it if your customer API uses a
+different HTTPS origin. Deploy this frontend to show the card in the website.
+The existing Tawk.to widget is unchanged.

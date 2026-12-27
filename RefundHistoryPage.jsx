@@ -28,7 +28,12 @@ export default function RefundHistoryPage({ user }) {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE_URL}/orders/user/${user.uid}`);
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error('Please sign in again');
+      const response = await fetch(`${API_BASE_URL}/orders/user/${user.uid}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) throw new Error('Failed to fetch refund history');
       const data = await response.json();
       
       if (Array.isArray(data)) {

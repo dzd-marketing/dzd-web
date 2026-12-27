@@ -31,11 +31,11 @@ test('forwards only the customer token and returns only the PIN and expiry', asy
     assert.equal(options.headers.Authorization, auth);
     assert.equal(options.body, undefined);
     assert.equal(options.redirect, 'error');
-    return Response.json({ pin: '12345678', expiresAt, uid: 'private' });
+    return Response.json({ pin: '7K3M9P4RX6T2', expiresAt, uid: 'private' });
   };
   const res = await request('POST', auth, { userId: 'someone-else' });
   assert.equal(res.code, 200);
-  assert.deepEqual(res.data, { pin: '12345678', expiresAt });
+  assert.deepEqual(res.data, { pin: '7K3M9P4RX6T2', expiresAt });
   assert.match(res.headers['Cache-Control'], /no-store/);
 });
 

@@ -63,10 +63,10 @@ export default function SupportPinCard() {
       <h3 id="support-pin-title" className="text-lg font-black text-slate-900 dark:text-white">Support PIN</h3>
     </div>
     <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
-      Generate a temporary PIN to verify your account with the support assistant. Share it only in the official support verification form.
+      Generate a temporary 12-character PIN to verify your account with the support assistant. Share it only in the official support verification form.
     </p>
     {pin && seconds > 0 && <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 p-4 mb-4">
-      <div className="font-mono font-bold text-2xl tracking-[0.16em] text-blue-700 dark:text-blue-300" aria-label="Support PIN">{pin.pin}</div>
+      <div className="font-mono font-bold text-2xl tracking-[0.16em] text-blue-700 dark:text-blue-300" aria-label="Support PIN">{pin.pin.match(/.{4}/g)?.join('-')}</div>
       <p className="text-xs mt-1 text-slate-600 dark:text-slate-300">Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</p>
       <div className="flex flex-wrap gap-2 mt-3">
         <button type="button" onClick={copy} className="inline-flex items-center gap-1 text-sm text-blue-700 dark:text-blue-300 font-semibold"><Copy size={15} /> Copy PIN</button>
