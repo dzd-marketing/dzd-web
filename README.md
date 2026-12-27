@@ -1,22 +1,13 @@
-# VPS ticket dashboard patch
+# Ticket page security update
 
-Copy Tickets.tsx, src/services/ticketClient.ts and the three api ticket files into the corresponding
-paths of dzd-web, then deploy to Vercel. The old Vercel ticket endpoints return 410 after deployment. The VPS ticket API and SQL migration
-must be deployed first. Customer tickets, replies, attachments and admin
-status changes use the VPS API. Admin access requires the VPS admin login.
-No Firebase calls are made by the new ticket screen.
+Copy Tickets.tsx, src/services/ticketClient.ts and the three api/*-ticket*.ts / api/get-tickets.ts files into the same paths in your dzd-web repository. The API files retire the old ticket endpoints, as in the previous VPS migration patch. Run from the repository root
 
-Existing Firestore tickets are not automatically deleted or copied. To migrate
-them, use an authorized Firestore export of the tickets collection as a JSON
-array with id, userId, category, description, status, createdAt and replies.
-The optional scripts/export-legacy-tickets.mjs reads the old collection using
-the old frontend's public Firebase configuration if its rules permit reads.
-Copy that script into the old frontend's scripts directory and run
-node scripts/export-legacy-tickets.mjs there. If access is denied, use an
-authorized export. Never weaken Firestore rules for migration.
+    node /path/to/this/patch/scripts/install-admin-route.mjs .
 
-Sign in to Admin access on the new ticket page and choose Import legacy
-tickets. Existing IDs are skipped, and records with unknown user IDs or invalid
-fields are skipped. Review the counts. Legacy attachments are not migrated
-because the old records contain filenames only. Keep the export private and
-remove it securely after verification.
+The script adds an unlisted /admin/tickets route to App.tsx without replacing your existing file. Alternatively import Tickets with React.lazy and add a route rendering <Tickets adminPage /> under <Routes>. Review the diff before deploying to Vercel.
+
+The customer /dashboard/tickets page no longer offers an admin button or sign-in form. Administrators use /admin/tickets and sign in with the existing VPS admin credentials. The VPS must validate the admin token and role for every admin API request. The route being unlisted is not an access control.
+
+The existing VPS ticket API and tables are required. This patch does not change the VPS or delete any tickets. A customer order ticket must reference an order belonging to the signed-in account. If the server rejects a ticket, check the order number and account, message length and attachment. The customer page now explains the generic order-ticket rejection more clearly.
+
+No changes are made to the old Firestore collection or to live deployments automatically.

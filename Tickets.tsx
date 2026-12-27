@@ -54,8 +54,7 @@ const statusColors: Record<string, string> = {
   Closed: 'text-slate-400 bg-slate-500/10 border-slate-500/20',
 };
 
-export default function TicketsView({ scrollContainerRef }: { scrollContainerRef?: React.RefObject<HTMLDivElement> }) {
-  const [user, setUser] = useState<any>(null);
+export default function TicketsView({ adminPage = false }: { scrollContainerRef?: React.RefObject<HTMLDivElement>; adminPage?: boolean }) {
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'my-tickets' | 'admin-panel'>('my-tickets');
 
@@ -85,7 +84,6 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
   };
 
   const [error, setError] = useState('');
-  const [adminLoginOpen, setAdminLoginOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [loading, setLoading] = useState(true);
@@ -112,22 +110,23 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
   }
   useEffect(() => {
     let active=true;
-    try {
-      const data=JSON.parse(localStorage.getItem('user')||'null');
-      if(data && localStorage.getItem('token')) setUser(data);
-    } catch {}
     (async()=>{
       try {
-        if(localStorage.getItem('token')) await reload();
-        if(adminToken()) {
-          try { await reload(true); if(active) setIsAdmin(true); }
-          catch { setAdminToken(''); if(active) setIsAdmin(false); }
+        if (adminPage) {
+          if (adminToken()) {
+            try {
+              await reload(true);
+              if(active) { setIsAdmin(true); setViewMode('admin-panel'); }
+            } catch { setAdminToken(''); if(active) setIsAdmin(false); }
+          }
+        } else if (localStorage.getItem('token')) {
+          await reload();
         }
       } catch(e) { if(active) setError(e instanceof Error ? e.message : 'Could not load tickets.'); }
       finally { if(active) setLoading(false); }
     })();
     return ()=>{active=false;};
-  }, []);
+  }, [adminPage]);
   async function loginAdmin(e:React.FormEvent) {
     e.preventDefault(); setError('');
     try {
@@ -135,7 +134,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
       if(typeof result.token!=='string') throw new Error('Admin sign in failed.');
       setAdminToken(result.token);
       try { await reload(true); } catch(e) { setAdminToken(''); throw e; }
-      setIsAdmin(true); setViewMode('admin-panel'); setAdminLoginOpen(false);
+      setIsAdmin(true); setViewMode('admin-panel');
     } catch(e) { setError(e instanceof Error ? e.message : 'Admin sign in failed.'); }
     finally { setAdminPassword(''); }
   }
@@ -186,6 +185,10 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
 
   const handleCreateTicket = async (e:React.FormEvent) => {
     e.preventDefault(); if(!message.trim()) return;
+    if (message.trim().length > 2000) { setError('Please keep your message within 2,000 characters.'); return; }
+    if (category === 'Order Problem' && orderId.trim() && !/^\d{1,18}$/.test(orderId.trim())) {
+      setError('Enter an order ID using digits only, without #.'); return;
+    }
     setIsSubmitting(true); setError('');
     try {
       const description=category==='Payment Problem' && orderId.trim()
@@ -200,7 +203,12 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
       if(fileInputRef.current) fileInputRef.current.value='';
       requestId.current=crypto.randomUUID();
       await reload();
-    } catch(e) { setError(e instanceof Error ? e.message : 'Ticket submission failed.'); }
+    } catch(e) {
+      const detail=e instanceof Error ? e.message : 'Ticket submission failed.';
+      setError(detail === 'Invalid ticket details or order.' && category === 'Order Problem'
+        ? 'Ticket could not be submitted. Check that the order ID belongs to this account and that the message and attachment are valid.'
+        : detail);
+    }
     finally { setIsSubmitting(false); }
   };
   const handleSendReply = async (e:React.FormEvent) => {
@@ -223,6 +231,25 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
 
   const displayedTickets = (isAdmin && viewMode === 'admin-panel') ? globalTickets : tickets;
 
+  // The customer page never renders admin sign-in or loads the admin inbox.
+  // Admin data is fetched only after the VPS verifies the admin token.
+  if (adminPage && !isAdmin) return (
+    <section className="mx-auto max-w-md space-y-4 p-6">
+      <h1 className="text-2xl font-bold">Support administration</h1>
+      {loading ? <p role="status">Checking admin session…</p> : (
+        <form onSubmit={loginAdmin} className="space-y-3 rounded-xl border p-4">
+          <h2 className="font-bold">Admin sign in</h2>
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          <input type="email" required autoComplete="username" aria-label="Admin email" placeholder="Admin email"
+            value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} className="w-full rounded-lg border p-2 dark:bg-slate-900" />
+          <input type="password" required autoComplete="current-password" aria-label="Admin password" placeholder="Admin password"
+            value={adminPassword} onChange={e=>setAdminPassword(e.target.value)} className="w-full rounded-lg border p-2 dark:bg-slate-900" />
+          <button type="submit" className="rounded-lg bg-orange-500 px-4 py-2 text-white">Sign in</button>
+        </form>
+      )}
+    </section>
+  );
+
   return (
     <div className="animate-fade-in space-y-8 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto pb-20 pt-4">
       {/* Page Header */}
@@ -231,47 +258,11 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
           <Ticket className="text-[#f97316]" size={32} /> Support Tickets
         </h1>
         <p className="text-slate-500 font-bold uppercase tracking-widest text-[9px] sm:text-[10px]">
-          Submit a ticket to support@dzd-marketing.site & track answers
+          {adminPage ? 'Manage support tickets' : 'Submit a ticket to support@dzd-marketing.site & track answers'}
         </p>
 
-        {/* Admin / User Toggle Tab */}
-        <div className="flex justify-center pt-2 gap-2">
-          <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-white/10">
-            <button
-              type="button"
-              onClick={() => setViewMode('my-tickets')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
-                viewMode === 'my-tickets'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
-              }`}
-            >
-              Submit Ticket
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if(isAdmin) setViewMode('admin-panel'); else setAdminLoginOpen(true);
-              }}
-              className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all ${
-                viewMode === 'admin-panel'
-                  ? 'bg-orange-500 text-white shadow-sm'
-                  : 'text-orange-500 hover:text-orange-600'
-              }`}
-            >
-              <ShieldCheck size={14} /> {isAdmin ? `Admin Reply Inbox (${globalTickets.length})` : "Admin access"}
-            </button>
-          </div>
-        </div>
       </div>
 
-      {adminLoginOpen && <form onSubmit={loginAdmin} className="space-y-3 rounded-xl border p-4">
-        <h3 className="font-bold">Admin sign in</h3>
-        <input type="email" required placeholder="Admin email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} className="w-full rounded-lg border p-2 dark:bg-slate-900" />
-        <input type="password" required autoComplete="current-password" placeholder="Admin password" value={adminPassword} onChange={e=>setAdminPassword(e.target.value)} className="w-full rounded-lg border p-2 dark:bg-slate-900" />
-        <button type="submit" className="rounded-lg bg-orange-500 px-4 py-2 text-white">Sign in</button>
-        <button type="button" onClick={()=>setAdminLoginOpen(false)} className="px-3 py-2">Cancel</button>
-      </form>}
       {isAdmin && <button type="button" onClick={logoutAdmin} className="text-sm text-blue-600">Sign out of admin access</button>}
       {isAdmin && viewMode==='admin-panel' && <label className="block text-sm text-blue-600">
         Import legacy tickets (JSON)
@@ -360,7 +351,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                   type="text"
                   value={orderId}
                   onChange={(e) => setOrderId(e.target.value)}
-                  placeholder=""
+                  placeholder={category === 'Order Problem' ? 'Order ID (digits only)' : 'Payment reference'}
                   className="w-full bg-[#f3f4f6] dark:bg-slate-900/80 border border-transparent dark:border-white/5 rounded-xl py-3.5 px-4 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
                 />
               </div>
@@ -376,6 +367,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 required
+                maxLength={2000}
                 className="w-full bg-[#f3f4f6] dark:bg-slate-900/80 border border-transparent dark:border-white/5 rounded-xl p-4 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all resize-none"
               />
             </div>
@@ -590,7 +582,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                 ))
               ) : (
                 <div className="text-center py-6 text-slate-400 text-xs font-semibold">
-                  No replies yet. Type an answer below to reply to this customer.
+                  No replies yet.
                 </div>
               )}
             </div>

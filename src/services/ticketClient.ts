@@ -9,7 +9,7 @@ export function setAdminToken(token: string) {
   else sessionStorage.removeItem('dzd_ticket_admin');
 }
 export async function ticketApi(path: string, method = 'GET', body?: object, admin = false, explicitToken?: string) {
-  const token = explicitToken || (admin ? adminToken() : localStorage.getItem('token') || '');
+  const token = path === '/admin/auth/login' ? '' : explicitToken || (admin ? adminToken() : localStorage.getItem('token') || '');
   if (!token && path !== '/admin/auth/login') throw new Error('Please sign in again.');
   const endpoint = path === '/admin/auth/login' ? BASE + path : BASE + '/support/tickets' + path;
   let response: Response;
