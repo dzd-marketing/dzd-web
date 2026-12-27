@@ -152,6 +152,7 @@ export function Composer({
   const [attachmentError, setAttachmentError] = React.useState<string | null>(
     null,
   );
+  const attachmentMenuId = React.useId();
   const attachmentMenuRef = React.useRef<HTMLDivElement | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const dragDepthRef = React.useRef(0);
@@ -484,11 +485,14 @@ export function Composer({
             padding: "0 4px 2px",
           }}
         >
-          {allowAttachments && <div ref={attachmentMenuRef} style={{ position: "relative" }}>
+          <div ref={attachmentMenuRef} style={{ position: "relative", flexShrink: 0 }}>
             <button
               type="button"
               onClick={() => setIsAttachmentMenuOpen((prev) => !prev)}
-              aria-label="Open attachment menu"
+              aria-label="Attachment options"
+              aria-expanded={isAttachmentMenuOpen}
+              aria-controls={isAttachmentMenuOpen ? attachmentMenuId : undefined}
+              title="Attachment options"
               style={{
                 width: "30px",
                 height: "30px",
@@ -507,11 +511,12 @@ export function Composer({
 
             {isAttachmentMenuOpen ? (
               <div
+                id={attachmentMenuId}
                 style={{
                   position: "absolute",
                   left: 0,
                   bottom: "38px",
-                  width: isMobileViewport ? "168px" : "180px",
+                  width: isMobileViewport ? "190px" : "210px",
                   border: "1px solid #e5e7eb",
                   borderRadius: "10px",
                   background: "#ffffff",
@@ -520,7 +525,7 @@ export function Composer({
                   zIndex: 5,
                 }}
               >
-                <button
+                {allowAttachments ? <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   style={{
@@ -540,10 +545,15 @@ export function Composer({
                 >
                   <Paperclip size={14} aria-hidden="true" strokeWidth={1.9} />
                   Upload image or PDF
-                </button>
+                </button> : (
+                  <p role="status" style={{ margin: 0, padding: "7px 8px", color: "#475569",
+                    fontSize: "13px", lineHeight: 1.4 }}>
+                    File uploads aren’t available in support chat. Please type the details here.
+                  </p>
+                )}
               </div>
             ) : null}
-          </div>}
+          </div>
 
           <button
             type={isGenerating ? "button" : "submit"}
@@ -553,6 +563,8 @@ export function Composer({
               isGenerating ? "Stop generating response" : "Send message"
             }
             style={{
+              marginLeft: "auto",
+              flexShrink: 0,
               width: isMobileViewport ? "38px" : "36px",
               height: isMobileViewport ? "38px" : "36px",
               borderRadius: "9999px",
