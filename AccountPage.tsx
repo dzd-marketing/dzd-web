@@ -5,6 +5,7 @@ import {
   ArrowRight, Zap, Globe, Clock, Calendar, Link2, RefreshCw
 } from 'lucide-react';
 import { api } from './src/services/api';
+import SupportPinCard from './components/SupportPinCard';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface UserData {
@@ -541,6 +542,8 @@ export default function AccountPageView({ user, scrollContainerRef }: any) {
 
                 </form>
               </div>
+
+              <SupportPinCard />
 
               {/* ── API Key Management ────────────────────────────────────── */}
               <div className="bg-white dark:bg-[#0f172a]/40 rounded-2xl border border-slate-200 dark:border-white/5 shadow-lg p-6">
