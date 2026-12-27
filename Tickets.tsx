@@ -21,8 +21,7 @@ import {
   Settings,
   Filter
 } from 'lucide-react';
-import { db } from './firebase';
-import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
+import { ticketApi, adminToken, setAdminToken, downloadAttachment, readAttachment } from './src/services/ticketClient';
 
 interface ReplyItem {
   id: string;
@@ -33,6 +32,7 @@ interface ReplyItem {
 
 interface TicketItem {
   id: string;
+  subject?: string;
   category: string;
   subcategory?: string;
   orderId?: string;
@@ -53,13 +53,6 @@ const statusColors: Record<string, string> = {
   Resolved: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
   Closed: 'text-slate-400 bg-slate-500/10 border-slate-500/20',
 };
-
-const ADMIN_EMAILS = [
-  'support@dzd-marketing.site',
-  'educatelux1@gmail.com',
-  'aadilmax2023@gmail.com',
-  'uvaktrading@gmail.com'
-];
 
 export default function TicketsView({ scrollContainerRef }: { scrollContainerRef?: React.RefObject<HTMLDivElement> }) {
   const [user, setUser] = useState<any>(null);
@@ -91,100 +84,81 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
     'Payment Problem': ['Deposit Not Credited', 'Payment Failed', 'Double Charged', 'Other'],
   };
 
-  // ─── Auth using localStorage ──────────────────────────────────────────────
+  const [error, setError] = useState('');
+  const [adminLoginOpen, setAdminLoginOpen] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [moreMine, setMoreMine] = useState(false);
+  const [moreAdmin, setMoreAdmin] = useState(false);
+  const requestId = useRef(crypto.randomUUID());
+  const reload = async (admin = false) => {
+    const result = await ticketApi(admin ? '/admin' : '', 'GET', undefined, admin);
+    const rows:TicketItem[] = result.tickets;
+    if (!Array.isArray(rows)) throw new Error('Invalid ticket response.');
+    if (admin) { setGlobalTickets(rows); setMoreAdmin(result.hasMore===true); }
+    else { setTickets(rows); setMoreMine(result.hasMore===true); }
+    setActiveTicket(current => current ? rows.find(t=>t.id===current.id) || current : null);
+    return rows;
+  };
+  async function loadMore() {
+    const admin=viewMode==='admin-panel', offset=admin?globalTickets.length:tickets.length;
+    try {
+      const result=await ticketApi((admin?'/admin':'')+'?offset='+offset,'GET',undefined,admin);
+      if(admin) { setGlobalTickets(current=>[...current,...result.tickets]); setMoreAdmin(result.hasMore===true); }
+      else { setTickets(current=>[...current,...result.tickets]); setMoreMine(result.hasMore===true); }
+    } catch(e) { setError(e instanceof Error ? e.message : 'Could not load more tickets.'); }
+  }
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    const token = localStorage.getItem('token');
-    
-    if (storedUser && token) {
+    let active=true;
+    try {
+      const data=JSON.parse(localStorage.getItem('user')||'null');
+      if(data && localStorage.getItem('token')) setUser(data);
+    } catch {}
+    (async()=>{
       try {
-        const userData = JSON.parse(storedUser);
-        const userEmail = userData.email || '';
-        setUser({
-          email: userEmail,
-          fullName: userData.fullName || userData.displayName || userData.username,
-          uid: userData.uid,
-          photoURL: userData.photoURL || null
-        });
-
-        // Check if user email is an admin
-        const checkAdmin = ADMIN_EMAILS.includes(userEmail.toLowerCase());
-        setIsAdmin(checkAdmin);
-        if (checkAdmin) {
-          setViewMode('admin-panel');
+        if(localStorage.getItem('token')) await reload();
+        if(adminToken()) {
+          try { await reload(true); if(active) setIsAdmin(true); }
+          catch { setAdminToken(''); if(active) setIsAdmin(false); }
         }
-      } catch (error) {
-        console.error('Error parsing user data:', error);
-        setUser(null);
-      }
-    } else {
-      setUser(null);
-    }
+      } catch(e) { if(active) setError(e instanceof Error ? e.message : 'Could not load tickets.'); }
+      finally { if(active) setLoading(false); }
+    })();
+    return ()=>{active=false;};
   }, []);
-
-  // ─── Load tickets from Firestore & localStorage ───────────────────────────
-  const loadAllTickets = async () => {
-    let fsTickets: TicketItem[] = [];
+  async function loginAdmin(e:React.FormEvent) {
+    e.preventDefault(); setError('');
     try {
-      const querySnapshot = await getDocs(collection(db, 'tickets'));
-      querySnapshot.forEach((docSnap) => {
-        fsTickets.push({ id: docSnap.id, ...docSnap.data() } as TicketItem);
-      });
-      if (fsTickets.length > 0) {
-        fsTickets.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-      }
-    } catch (e) {
-      console.warn('Firestore load tickets notice:', e);
-    }
-
+      const result=await ticketApi('/admin/auth/login','POST',{email:adminEmail,password:adminPassword});
+      if(typeof result.token!=='string') throw new Error('Admin sign in failed.');
+      setAdminToken(result.token);
+      try { await reload(true); } catch(e) { setAdminToken(''); throw e; }
+      setIsAdmin(true); setViewMode('admin-panel'); setAdminLoginOpen(false);
+    } catch(e) { setError(e instanceof Error ? e.message : 'Admin sign in failed.'); }
+    finally { setAdminPassword(''); }
+  }
+  function logoutAdmin() {
+    setAdminToken(''); setIsAdmin(false); setGlobalTickets([]); setViewMode('my-tickets'); setActiveTicket(null);
+  }
+  async function importTickets(file?:File) {
+    if(!file) return;
+    setError(''); setImporting(true);
     try {
-      const globalData = localStorage.getItem('all_support_tickets_global');
-      let gTickets: TicketItem[] = fsTickets.length > 0 ? fsTickets : (globalData ? JSON.parse(globalData) : []);
-
-      if (user?.uid) {
-        const userData = localStorage.getItem(`supportTickets_${user.uid}`);
-        let uTickets: TicketItem[] = userData ? JSON.parse(userData) : [];
-        
-        const combined = [...uTickets];
-        gTickets.forEach(gt => {
-          if (!combined.some(ct => ct.id === gt.id)) {
-            combined.push(gt);
-          }
-        });
-        const userFiltered = gTickets.filter(t => t.userId === user.uid || t.userEmail === user.email);
-        setTickets(userFiltered.length > 0 ? userFiltered : uTickets);
-        setGlobalTickets(gTickets.length > 0 ? gTickets : combined);
-      } else {
-        setTickets(gTickets);
-        setGlobalTickets(gTickets);
+      if(file.size>5242880) throw new Error('Import file must be 5 MB or smaller.');
+      const items=JSON.parse(await file.text());
+      if(!Array.isArray(items) || !items.length) throw new Error('Expected a JSON array of tickets.');
+      let imported=0, skipped=0;
+      for(let i=0;i<items.length;i+=50) {
+        const result=await ticketApi('/admin/import','POST',{tickets:items.slice(i,i+50)},true);
+        imported+=result.imported; skipped+=result.skipped;
       }
-    } catch (e) {
-      console.error("Error loading tickets:", e);
-    }
-  };
-
-  useEffect(() => {
-    loadAllTickets();
-  }, [user]);
-
-  const saveGlobalTickets = async (updatedGlobal: TicketItem[]) => {
-    setGlobalTickets(updatedGlobal);
-    localStorage.setItem('all_support_tickets_global', JSON.stringify(updatedGlobal));
-
-    if (user?.uid) {
-      const userFiltered = updatedGlobal.filter(t => t.userId === user.uid || t.userEmail === user.email);
-      setTickets(userFiltered);
-      localStorage.setItem(`supportTickets_${user.uid}`, JSON.stringify(userFiltered));
-    }
-
-    try {
-      for (const t of updatedGlobal) {
-        await setDoc(doc(db, 'tickets', t.id), t, { merge: true });
-      }
-    } catch (e) {
-      console.warn('Firestore sync ticket error:', e);
-    }
-  };
+      await reload(true);
+      setError(`Import finished. ${imported} imported, ${skipped} skipped.`);
+    } catch(e) { setError(e instanceof Error ? e.message : 'Import failed.'); }
+    finally { setImporting(false); }
+  }
 
   // Handle Category Change
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -210,132 +184,42 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
     }
   };
 
-  const handleCreateTicket = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!message.trim()) return;
-
-    setIsSubmitting(true);
-
+  const handleCreateTicket = async (e:React.FormEvent) => {
+    e.preventDefault(); if(!message.trim()) return;
+    setIsSubmitting(true); setError('');
     try {
-      const ticketSubject = subcategory 
-        ? `${category} - ${subcategory}${orderId ? ` (#${orderId})` : ''}`
-        : `${category}${orderId ? ` (#${orderId})` : ''}`;
-
-      const fullDescription = [
-        `Category: ${category}`,
-        subcategory ? `Subcategory: ${subcategory}` : null,
-        orderId ? `Order/Tx ID: ${orderId}` : null,
-        selectedFile ? `Attachment: ${selectedFile.name}` : null,
-        `\nMessage:\n${message}`
-      ].filter(Boolean).join('\n');
-
-      let ticketId = `TKT-${Math.floor(10000 + Math.random() * 90000)}`;
-
-      try {
-        const response = await fetch('/api/send-ticket', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            subject: ticketSubject,
-            priority: 'Medium',
-            description: fullDescription,
-            userEmail: user?.email || 'guest@dzd.com',
-            userName: user?.fullName || user?.email?.split('@')[0] || 'User',
-            userId: user?.uid || 'guest'
-          }),
-        });
-
-        const result = await response.json();
-        if (result.success && result.ticketId) {
-          ticketId = result.ticketId;
-        }
-      } catch (apiError) {
-        console.warn('API send ticket warning (saved locally):', apiError);
-      }
-
-      const newTicket: TicketItem = {
-        id: ticketId,
-        category,
-        subcategory,
-        orderId,
-        description: message,
-        priority: 'Medium',
-        status: 'Open',
-        createdAt: new Date().toISOString(),
-        userEmail: user?.email || 'guest@dzd.com',
-        userName: user?.fullName || 'Customer',
-        userId: user?.uid || 'guest',
-        attachmentName: selectedFile?.name,
-        replies: []
-      };
-
-      const updatedGlobal = [newTicket, ...globalTickets];
-      saveGlobalTickets(updatedGlobal);
-
-      setSuccessTicketId(ticketId);
-      setShowSuccessMessage(true);
-      setMessage('');
-      setOrderId('');
-      setSelectedFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-
-      setTimeout(() => setShowSuccessMessage(false), 6000);
-    } catch (error) {
-      console.error('Error submitting ticket:', error);
-      alert('Failed to submit ticket. Please try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
+      const description=category==='Payment Problem' && orderId.trim()
+        ? 'Transaction reference: '+orderId.trim()+'\n\n'+message.trim() : message.trim();
+      const attachment=selectedFile ? await readAttachment(selectedFile) : undefined;
+      const result=await ticketApi('','POST',{requestId:requestId.current,subject:category,
+        category,subcategory:subcategory||'Other',orderId:category==='Order Problem'?orderId.trim():'',
+        description, ...(attachment?{attachment}:{})});
+      if(typeof result.ticketId!=='string') throw new Error('Ticket submission could not be confirmed.');
+      setSuccessTicketId(result.ticketId); setShowSuccessMessage(true);
+      setMessage(''); setOrderId(''); setSelectedFile(null);
+      if(fileInputRef.current) fileInputRef.current.value='';
+      requestId.current=crypto.randomUUID();
+      await reload();
+    } catch(e) { setError(e instanceof Error ? e.message : 'Ticket submission failed.'); }
+    finally { setIsSubmitting(false); }
   };
-
-  // Handle Ticket Reply Send (User or Admin)
-  const handleSendReply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeTicket || !replyText.trim()) return;
-
-    setIsSendingReply(true);
-    const newReplyText = replyText.trim();
-    const senderRole = isAdmin || viewMode === 'admin-panel' ? 'support' : 'user';
-
+  const handleSendReply = async (e:React.FormEvent) => {
+    e.preventDefault(); if(!activeTicket || (!replyText.trim() && !(viewMode==='admin-panel' && updateStatus!==activeTicket.status))) return;
+    const admin=viewMode==='admin-panel';
+    setIsSendingReply(true); setError('');
     try {
-      await fetch('/api/reply-ticket', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticketId: activeTicket.id,
-          userEmail: activeTicket.userEmail || user?.email || 'customer@dzd.com',
-          userName: activeTicket.userName || user?.fullName || 'Customer',
-          message: newReplyText,
-          sender: senderRole
-        })
-      });
-    } catch (err) {
-      console.warn('Reply email warning:', err);
-    }
-
-    const createdReply: ReplyItem = {
-      id: `RPL-${Date.now()}`,
-      sender: senderRole,
-      text: newReplyText,
-      createdAt: new Date().toISOString()
-    };
-
-    const newStatus = (senderRole === 'support' && updateStatus)
-      ? updateStatus
-      : activeTicket.status;
-
-    const updatedTicket: TicketItem = {
-      ...activeTicket,
-      status: newStatus,
-      replies: [...(activeTicket.replies || []), createdReply]
-    };
-
-    const updatedGlobalList = globalTickets.map(t => t.id === activeTicket.id ? updatedTicket : t);
-    saveGlobalTickets(updatedGlobalList);
-    setActiveTicket(updatedTicket);
-    setReplyText('');
-    setIsSendingReply(false);
+      await ticketApi((admin?'/admin/':'/')+encodeURIComponent(activeTicket.id)+(admin?'':'/replies'),
+        'POST',{...(replyText.trim()?{text:replyText.trim()}:{}), ...(admin?{status:updateStatus}:{})},admin);
+      setReplyText('');
+      const result=await ticketApi((admin?'/admin/':'/')+encodeURIComponent(activeTicket.id),'GET',undefined,admin);
+      setActiveTicket(result.ticket); setUpdateStatus(result.ticket.status); await reload(admin);
+    } catch(e) { setError(e instanceof Error ? e.message : 'Could not save reply.'); }
+    finally { setIsSendingReply(false); }
   };
+  async function getAttachment(t:TicketItem) {
+    try { await downloadAttachment(t.id,viewMode==='admin-panel',t.attachmentName||'attachment'); }
+    catch(e) { setError(e instanceof Error ? e.message : 'Attachment unavailable.'); }
+  }
 
   const displayedTickets = (isAdmin && viewMode === 'admin-panel') ? globalTickets : tickets;
 
@@ -367,8 +251,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
             <button
               type="button"
               onClick={() => {
-                setIsAdmin(true);
-                setViewMode('admin-panel');
+                if(isAdmin) setViewMode('admin-panel'); else setAdminLoginOpen(true);
               }}
               className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all ${
                 viewMode === 'admin-panel'
@@ -376,12 +259,28 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                   : 'text-orange-500 hover:text-orange-600'
               }`}
             >
-              <ShieldCheck size={14} /> Admin Reply Inbox ({globalTickets.length})
+              <ShieldCheck size={14} /> {isAdmin ? `Admin Reply Inbox (${globalTickets.length})` : "Admin access"}
             </button>
           </div>
         </div>
       </div>
 
+      {adminLoginOpen && <form onSubmit={loginAdmin} className="space-y-3 rounded-xl border p-4">
+        <h3 className="font-bold">Admin sign in</h3>
+        <input type="email" required placeholder="Admin email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} className="w-full rounded-lg border p-2 dark:bg-slate-900" />
+        <input type="password" required autoComplete="current-password" placeholder="Admin password" value={adminPassword} onChange={e=>setAdminPassword(e.target.value)} className="w-full rounded-lg border p-2 dark:bg-slate-900" />
+        <button type="submit" className="rounded-lg bg-orange-500 px-4 py-2 text-white">Sign in</button>
+        <button type="button" onClick={()=>setAdminLoginOpen(false)} className="px-3 py-2">Cancel</button>
+      </form>}
+      {isAdmin && <button type="button" onClick={logoutAdmin} className="text-sm text-blue-600">Sign out of admin access</button>}
+      {isAdmin && viewMode==='admin-panel' && <label className="block text-sm text-blue-600">
+        Import legacy tickets (JSON)
+        <input type="file" accept=".json,application/json" disabled={importing}
+          onChange={e=>{void importTickets(e.target.files?.[0]); e.target.value='';}} className="block mt-1" />
+      </label>}
+      {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}
+        <button type="button" onClick={()=>setError('')} className="ml-3">Dismiss</button></div>}
+      {loading && <p role="status">Loading tickets…</p>}
       {/* Success Notification Alert */}
       {showSuccessMessage && (
         <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-4 sm:p-5 rounded-2xl flex items-center justify-between gap-4 animate-in slide-in-from-top duration-300">
@@ -389,7 +288,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
             <CheckCircle size={22} className="shrink-0 text-emerald-500" />
             <div>
               <p className="font-black text-xs sm:text-sm uppercase tracking-wide">Ticket #{successTicketId} Submitted Successfully!</p>
-              <p className="text-[10px] sm:text-xs opacity-80 mt-0.5">Sent to support@dzd-marketing.site. Support team replies will appear below & in your inbox.</p>
+              <p className="text-[10px] sm:text-xs opacity-80 mt-0.5">Your ticket is saved. Replies will appear in this dashboard.</p>
             </div>
           </div>
           <button onClick={() => setShowSuccessMessage(false)} className="p-1 hover:opacity-70">
@@ -415,8 +314,8 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                 >
                   <option value="Order Problem">Order Problem</option>
                   <option value="Payment Problem">Payment Problem</option>
-                  <option value="Service complain 📢">Service complain 📢</option>
-                  <option value="I have a suggestion ✨">I have a suggestion ✨</option>
+                  <option value="Service complaint">Service complaint</option>
+                  <option value="Suggestion">Suggestion</option>
                 </select>
                 <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-700 dark:text-slate-300">
                   <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
@@ -488,7 +387,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                 ref={fileInputRef}
                 onChange={handleFileChange}
                 className="hidden"
-                accept="image/*,.pdf,.doc,.docx"
+                accept=".png,.jpg,.jpeg,.webp,.pdf,.doc,.docx"
               />
               <div className="flex items-center gap-3">
                 <button
@@ -564,7 +463,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                 <div className="space-y-1 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-black text-xs text-orange-500">#{t.id}</span>
-                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">{t.category}</span>
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">{t.subject || t.category}</span>
                     {t.subcategory && (
                       <span className="text-[10px] font-bold text-slate-500 bg-slate-200 dark:bg-white/10 px-2 py-0.5 rounded-md">
                         {t.subcategory}
@@ -607,6 +506,8 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
             ))}
           </div>
         )}
+        {(viewMode==='admin-panel'?moreAdmin:moreMine) && <button type="button" onClick={loadMore}
+          className="rounded-lg border px-4 py-2 text-sm text-blue-600">Load more tickets</button>}
       </div>
 
       {/* ─── TICKET DETAILS & REPLY THREAD MODAL ─────────────────────────── */}
@@ -623,7 +524,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                   </span>
                 </div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white mt-1">
-                  {activeTicket.category} {activeTicket.subcategory ? `— ${activeTicket.subcategory}` : ''}
+                  {activeTicket.subject || activeTicket.category} {activeTicket.subcategory ? `— ${activeTicket.subcategory}` : ''}
                 </h3>
               </div>
               <button 
@@ -652,7 +553,7 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                 <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">{activeTicket.description}</p>
                 {activeTicket.attachmentName && (
                   <p className="text-[10px] font-bold text-orange-500 flex items-center gap-1 mt-3 pt-2 border-t border-slate-200/50 dark:border-white/5">
-                    <Paperclip size={12} /> {activeTicket.attachmentName}
+                    <Paperclip size={12} /> <button type="button" onClick={()=>getAttachment(activeTicket)} className="underline">{activeTicket.attachmentName}</button>
                   </p>
                 )}
               </div>
@@ -717,12 +618,12 @@ export default function TicketsView({ scrollContainerRef }: { scrollContainerRef
                   type="text"
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
-                  placeholder={isAdmin || viewMode === 'admin-panel' ? "Reply as DZD Support Team (sends email to customer)..." : "Type a follow-up reply..."}
+                  placeholder={viewMode === 'admin-panel' ? "Reply as DzD Support..." : "Type a follow-up reply..."}
                   className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 text-xs font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                 />
                 <button
                   type="submit"
-                  disabled={isSendingReply || !replyText.trim()}
+                  disabled={isSendingReply || (!replyText.trim() && !(viewMode==='admin-panel' && updateStatus!==activeTicket.status))}
                   className="bg-[#f97316] hover:bg-[#ea580c] text-white px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50 flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   {isSendingReply ? <Loader size={14} className="animate-spin" /> : <Send size={14} />}

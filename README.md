@@ -1,26 +1,22 @@
-# DzD Web wallet and checkout update
+# VPS ticket dashboard patch
 
-This project contains the customer website. Wallet requests go through an authenticated Vercel function. Orders use a server-created draft and confirm it with the same ID on retries. The VPS handles charging, provider submission and refunds.
+Copy Tickets.tsx, src/services/ticketClient.ts and the three api ticket files into the corresponding
+paths of dzd-web, then deploy to Vercel. The old Vercel ticket endpoints return 410 after deployment. The VPS ticket API and SQL migration
+must be deployed first. Customer tickets, replies, attachments and admin
+status changes use the VPS API. Admin access requires the VPS admin login.
+No Firebase calls are made by the new ticket screen.
 
-## Upload and deploy
+Existing Firestore tickets are not automatically deleted or copied. To migrate
+them, use an authorized Firestore export of the tickets collection as a JSON
+array with id, userId, category, description, status, createdAt and replies.
+The optional scripts/export-legacy-tickets.mjs reads the old collection using
+the old frontend's public Firebase configuration if its rules permit reads.
+Copy that script into the old frontend's scripts directory and run
+node scripts/export-legacy-tickets.mjs there. If access is denied, use an
+authorized export. Never weaken Firestore rules for migration.
 
-1. Upload the contents of this ZIP to the root of the `dzd-web` repository, replacing the matching files.
-2. In the web project's Vercel environment variables, set `BILLING_API_TOKEN` to the same secret used by the billing Worker and VPS. Set `LKR_PER_USD` to the Worker's configured rate. Keep these server-side.
-3. Keep the existing Firebase and application variables. Set `VITE_API_URL` to the customer API base ending in `/api`. Set `VITE_PAYPAL_CLIENT_ID` to the public PayPal client ID for the Worker's PayPal environment.
-4. Redeploy the web project. The VPS checkout route has already been installed. No database schema migration is required.
-
-Optional server variables are `CUSTOMER_API_BASE_URL` and `BILLING_WORKER_URL`. Their defaults point to the existing DzD endpoints.
-
-## Firebase configuration
-
-The web app includes the existing public Firebase web configuration as a fallback when Vite variables are missing. Valid `VITE_FIREBASE_*` variables override it at build time. Remove incorrect overrides in Vercel and redeploy. Delete the old `txt` file from the repository if present and rotate any provider or exchange API keys it contained.
-
-## Verification
-
-Sign in and check the displayed balance and history. Verify a small order using a controlled account, then verify cancellation and partial refunds against the wallet history. Keep the VPS status and refund schedulers running. Historical cancellations already credited manually must remain excluded from automatic refunds.
-
-Wallet proxy tests can be run with `node tests/wallet-proxy.test.mjs`. Build with `npm install` and `npm run build`.
-
-## Notes
-
-Receipt uploads are limited to 4 MB. PayPal quotes round to cents. WhatsApp Boost remains disabled until a safe server-side fulfillment integration is available. An uncertain provider response is held for review to prevent duplicate submissions. Rotate any credentials previously exposed in repository history.
+Sign in to Admin access on the new ticket page and choose Import legacy
+tickets. Existing IDs are skipped, and records with unknown user IDs or invalid
+fields are skipped. Review the counts. Legacy attachments are not migrated
+because the old records contain filenames only. Keep the export private and
+remove it securely after verification.
