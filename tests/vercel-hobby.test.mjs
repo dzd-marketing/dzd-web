@@ -1,25 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 
 const root = new URL('../', import.meta.url);
-const ignored = readFileSync(new URL('.vercelignore', root), 'utf8').split('\n')
-  .filter(line => line.startsWith('/')).map(line => line.slice(1));
 function entries(dir) {
   return readdirSync(resolve(root.pathname, dir), {withFileTypes:true}).flatMap(item =>
     item.isDirectory() ? entries(dir + '/' + item.name) : [dir + '/' + item.name]);
 }
 test('function entries fit the Hobby limit in this snapshot', () => {
-  const functions = entries('api').filter(p => /\.(?:ts|js|mjs)$/.test(p) && !ignored.includes(p));
+  const functions = entries('api').filter(p => /\.(?:ts|js|mjs)$/.test(p));
   assert.equal(functions.length, 11);
   assert.ok(functions.length <= 12);
 });
-test('retired routes are excluded and rewritten to the 410 dispatcher', async () => {
+test('retired routes are removed and rewritten to the 410 dispatcher', async () => {
   const config = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8'));
   for (const name of ['get-tickets','reply-ticket','send-ticket','support-chat']) {
-    assert.ok(ignored.includes('api/' + name + '.ts'));
+    assert.equal(existsSync(new URL('api/' + name + '.ts', root)), false);
     assert.ok(config.rewrites.some(r => r.source === '/api/' + name && r.destination === '/api/support/retired'));
   }
   const source = readFileSync(new URL('api/support/[action].ts', root), 'utf8')

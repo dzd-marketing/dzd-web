@@ -8,12 +8,10 @@ Check whether any external client still uses those retired ticket endpoints.
 
 ## Vercel Hobby function limit
 
-The root .vercelignore excludes four retired API files from deployment.
-vercel.json rewrites their old URLs to the support dispatcher, which returns
-HTTP 410. Include both files and api/support/[action].ts in your commit.
-If your repository already has a .vercelignore, merge these four rules into it.
-The repository snapshot has 11 function entry files after exclusion. Check
-the deployment's Functions list for any additional routes added since.
+The four retired API files have been removed from api/. Their old URLs
+are rewritten in vercel.json to the support dispatcher, which returns HTTP 410.
+This snapshot has 11 API function entry files. Check the Functions list in
+Vercel for any additional routes added since.
 
 ## Release order
 
