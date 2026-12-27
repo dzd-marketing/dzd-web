@@ -1,5 +1,9 @@
 {
   "rewrites": [
+    { "source": "/api/get-tickets", "destination": "/api/support/retired" },
+    { "source": "/api/reply-ticket", "destination": "/api/support/retired" },
+    { "source": "/api/send-ticket", "destination": "/api/support/retired" },
+    { "source": "/api/support-chat", "destination": "/api/support/retired" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

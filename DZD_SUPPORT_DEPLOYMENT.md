@@ -6,6 +6,15 @@ App.tsx, account and ticket pages. It has no credentials. It retires the old
 Tawk loader, pairing endpoint and three legacy Firestore ticket endpoints.
 Check whether any external client still uses those retired ticket endpoints.
 
+## Vercel Hobby function limit
+
+The root .vercelignore excludes four retired API files from deployment.
+vercel.json rewrites their old URLs to the support dispatcher, which returns
+HTTP 410. Include both files and api/support/[action].ts in your commit.
+If your repository already has a .vercelignore, merge these four rules into it.
+The repository snapshot has 11 function entry files after exclusion. Check
+the deployment's Functions list for any additional routes added since.
+
 ## Release order
 
 1. The support gateway and signed client-address patch have been installed on
