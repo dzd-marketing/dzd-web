@@ -13,6 +13,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (typeof authorization !== 'string' || !/^Bearer [A-Za-z0-9_.-]{16,4096}$/.test(authorization)) {
     return res.status(401).json({ error: 'Please sign in again' });
   }
+  if (req.method === 'POST' && (typeof req.body?.pairingCode !== 'string' ||
+      !/^(?:[2-9A-HJ-NP-Z]{10}|[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5})$/i.test(req.body.pairingCode))) {
+    return res.status(400).json({ error: 'Enter the pairing code shown in your chat.' });
+  }
   try {
     const base = new URL((process.env.CUSTOMER_API_BASE_URL || 'https://api.dzd-marketing.site/api').replace(/\/$/, '') + '/');
     if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
@@ -20,10 +24,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const upstream = await fetch(new URL('support/pin', base), {
       method: req.method,
-      headers: { Authorization: authorization, Accept: 'application/json' },
+      headers: { Authorization: authorization, Accept: 'application/json', 'Content-Type': 'application/json' },
+      ...(req.method === 'POST' ? { body: JSON.stringify({ pairingCode: req.body.pairingCode }) } : {}),
       redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000)
     });
     if ([401, 403].includes(upstream.status)) return res.status(401).json({ error: 'Please sign in again' });
+    if (upstream.status === 400) return res.status(400).json({ error: 'Invalid or expired chat pairing code. Start a new pairing in chat.' });
     if (upstream.status === 429) return res.status(429).json({ error: 'Too many requests. Please try again later.' });
     if (!upstream.ok) return res.status(503).json({ error: 'Support PIN service unavailable' });
     if (req.method === 'DELETE') return res.status(200).json({ success: true });

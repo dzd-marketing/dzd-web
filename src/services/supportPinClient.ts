@@ -1,12 +1,13 @@
 export type SupportPin = { pin: string; expiresAt: string };
 
-export async function supportPinRequest(method: 'POST' | 'DELETE'): Promise<SupportPin | { success: true }> {
+export async function supportPinRequest(method: 'POST' | 'DELETE', pairingCode?: string): Promise<SupportPin | { success: true }> {
   const token = localStorage.getItem('token');
   if (!token) throw new Error('Please sign in again');
   let response: Response;
   try {
     response = await fetch('/api/support-pin', {
-      method, headers: { Authorization: 'Bearer ' + token },
+      method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      ...(method === 'POST' ? { body: JSON.stringify({ pairingCode }) } : {}),
       cache: 'no-store', redirect: 'error'
     });
   } catch {
