@@ -1,0 +1,81 @@
+/* The launcher is self-contained so it also works on pages without the widget open. */
+button.dzd-chat-launcher {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: transparent;
+  box-shadow: 0 8px 22px rgba(0, 76, 201, .32);
+  cursor: pointer;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+button.dzd-chat-launcher::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  z-index: -1;
+  border: 1px solid rgba(36, 132, 255, .48);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: dzd-launcher-halo 4s ease-out infinite;
+}
+button.dzd-chat-launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 11px 26px rgba(0, 76, 201, .4);
+}
+button.dzd-chat-launcher:active { transform: scale(.95); }
+button.dzd-chat-launcher:focus-visible { outline: 3px solid #65adff; outline-offset: 5px; }
+button.dzd-chat-launcher-open {
+  border-radius: 50%;
+  background: linear-gradient(145deg, #203b68, #10234b);
+  box-shadow: 0 6px 18px rgba(16,35,75,.3);
+}
+button.dzd-chat-launcher-open::before { animation: none; border-color: transparent; }
+.dzd-launcher-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  clip-path: circle(50%);
+  pointer-events: none;
+  animation: dzd-launcher-art-breathe 4s ease-in-out infinite;
+}
+.dzd-launcher-close-icon { display: block; width: 33%; height: 33%; }
+.dzd-launcher-unread {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font: 700 10px/1 system-ui, sans-serif;
+}
+@keyframes dzd-launcher-art-breathe {
+  0%, 60%, 100% { transform: scale(1); }
+  76% { transform: scale(.96); }
+  88% { transform: scale(1); }
+}
+@keyframes dzd-launcher-halo {
+  0%, 65% { transform: scale(.98); opacity: 0; }
+  70% { opacity: .75; }
+  95%, 100% { transform: scale(1.15); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.dzd-chat-launcher, button.dzd-chat-launcher::before, .dzd-launcher-art {
+    animation: none !important;
+    transition: none !important;
+  }
+  button.dzd-chat-launcher:hover, button.dzd-chat-launcher:active { transform: none; }
+}

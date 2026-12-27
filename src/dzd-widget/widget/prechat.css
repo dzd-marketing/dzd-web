@@ -1,0 +1,99 @@
+[data-openchatwidget-root] .dzd-prechat,
+[data-openchatwidget-root] .dzd-prechat * { box-sizing: border-box; }
+[data-openchatwidget-root] .dzd-prechat {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; color: #10234b;
+}
+[data-openchatwidget-root] .dzd-prechat-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 20px 12px;
+}
+[data-openchatwidget-root] .dzd-prechat-form {
+  width: min(100%, 374px); margin: 0 auto; display: flex; flex-direction: column;
+}
+[data-openchatwidget-root] .dzd-prechat-robot {
+  align-self: center; width: 112px; margin: 0 0 2px; line-height: 0; pointer-events: none;
+}
+[data-openchatwidget-root] .dzd-prechat-robot svg { width: 100%; height: auto; display: block; }
+[data-openchatwidget-root] .dzd-prechat-form h2 {
+  margin: 0; text-align: center; font-size: 23px; line-height: 1.25;
+  letter-spacing: -.035em; font-weight: 700; color: #10234b;
+}
+[data-openchatwidget-root] .dzd-prechat-subtitle {
+  margin: 5px 0 17px; color: #52627a; font-size: 13px; line-height: 1.45; text-align: center;
+}
+[data-openchatwidget-root] .dzd-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 13px; }
+[data-openchatwidget-root] .dzd-field label { font-size: 13px; font-weight: 650; color: #19335f; }
+[data-openchatwidget-root] .dzd-input {
+  display: flex; align-items: center; min-height: 43px; border: 1px solid #c9d7e8;
+  border-radius: 11px; background: #fff; color: #526681; padding: 0 11px; gap: 9px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+[data-openchatwidget-root] .dzd-input:focus-within {
+  border-color: #0060f0; box-shadow: 0 0 0 3px rgba(0,96,240,.12);
+}
+[data-openchatwidget-root] .dzd-input.invalid { border-color: #c83232; }
+[data-openchatwidget-root] .dzd-input > svg { flex-shrink: 0; }
+[data-openchatwidget-root] .dzd-input input,
+[data-openchatwidget-root] .dzd-country-search input {
+  min-width: 0; width: 100%; border: 0; outline: 0; background: transparent;
+  color: #142644; font: inherit; font-size: 14px; padding: 10px 0;
+}
+[data-openchatwidget-root] .dzd-input input::placeholder,
+[data-openchatwidget-root] .dzd-country-search input::placeholder { color: #708096; opacity: 1; }
+[data-openchatwidget-root] .dzd-phone-input { padding-left: 8px; gap: 10px; }
+[data-openchatwidget-root] .dzd-country { flex-shrink: 0; }
+[data-openchatwidget-root] .dzd-country-trigger {
+  display: flex; align-items: center; gap: 5px; background: transparent; border: 0;
+  border-right: 1px solid #d7e1ee; padding: 3px 9px 3px 2px; color: #19335f;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+[data-openchatwidget-root] .dzd-flag { font-size: 22px; line-height: 1; font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+[data-openchatwidget-root] .dzd-country-menu {
+  z-index: 30; display: flex; flex-direction: column; overflow: hidden; background: #fff;
+  border: 1px solid #cbd9ea; border-radius: 13px; box-shadow: 0 10px 32px rgba(16,35,75,.2);
+  color: #19335f;
+}
+[data-openchatwidget-root] .dzd-country-search {
+  display: flex; align-items: center; gap: 8px; padding: 0 11px; color: #526681;
+  border-bottom: 1px solid #e1e9f3; flex-shrink: 0;
+}
+[data-openchatwidget-root] .dzd-country-search input { padding: 9px 0; }
+[data-openchatwidget-root] .dzd-country-list { overflow-y: auto; position: relative; overscroll-behavior: contain; padding: 4px; }
+[data-openchatwidget-root] .dzd-country-option {
+  display: flex; align-items: center; gap: 9px; min-height: 35px; padding: 5px 7px;
+  border-radius: 7px; cursor: pointer; font-size: 13px;
+}
+[data-openchatwidget-root] .dzd-country-option.active,
+[data-openchatwidget-root] .dzd-country-option:hover { background: #eaf2ff; }
+[data-openchatwidget-root] .dzd-country-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-openchatwidget-root] .dzd-dial { color: #526681; font-variant-numeric: tabular-nums; }
+[data-openchatwidget-root] .dzd-country-empty { padding: 12px; color: #526681; font-size: 13px; }
+[data-openchatwidget-root] .dzd-field-error { color: #b42318; font-size: 12px; line-height: 1.35; }
+[data-openchatwidget-root] .dzd-start-chat {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 44px; border: 0; border-radius: 11px; background: #0060f0; color: #fff;
+  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 2px;
+}
+[data-openchatwidget-root] .dzd-start-chat:hover { background: #004fd0; }
+[data-openchatwidget-root] .dzd-cancel-contact {
+  display: flex; align-items: center; justify-content: center; gap: 4px; border: 0;
+  background: transparent; color: #526681; font: inherit; font-size: 13px; padding: 8px; cursor: pointer;
+}
+[data-openchatwidget-root] .dzd-prechat-footer {
+  display: flex; align-items: center; justify-content: center; gap: 5px; color: #64748b;
+  font-size: 11px; padding: 4px 0 14px; flex-shrink: 0;
+}
+[data-openchatwidget-root] .dzd-prechat-footer img { width: 14px; height: 14px; object-fit: contain; }
+[data-openchatwidget-root] .dzd-prechat button:focus-visible {
+  outline: 2px solid #0060f0; outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  [data-openchatwidget-root] .dzd-prechat-scroll { padding: 12px 16px; }
+  [data-openchatwidget-root] .dzd-input input,
+  [data-openchatwidget-root] .dzd-country-search input { font-size: 16px; }
+}
+@media (max-height: 500px) {
+  [data-openchatwidget-root] .dzd-prechat-robot { width: 76px; }
+  [data-openchatwidget-root] .dzd-prechat-subtitle { margin-bottom: 8px; }
+  [data-openchatwidget-root] .dzd-field { margin-bottom: 8px; }
+}

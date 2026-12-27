@@ -1,4 +1,6 @@
+import { clearSupportSession } from './src/dzd-widget/widget/support-session';
 import React, { useState, useEffect } from 'react';
+const AdminTickets = React.lazy(() => import('./Tickets'));
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './Navbar';
 import LandingPage from './LandingPage';
@@ -16,7 +18,7 @@ import ContactPage from './Contact';
 import TermsofServicePage from './TermsofService';
 import AboutUsPage from './AboutUs';
 import PrivacyPolicyPage from './PrivacyPolicy';
-import AIChatWidget from './AiChatWidget';
+const DzdSupportWidget = React.lazy(() => import('./components/DzdSupportWidget'));
 import PricingPage from './PricingPage';
 import Footer from './Footer';
 import Maintain from './Maintenance.tsx' 
@@ -135,6 +137,7 @@ export default function App() {
 
   useEffect(() => {
     const expired = () => {
+      clearSupportSession();
       setUser(null);
       setShowLogin(true);
     };
@@ -271,12 +274,14 @@ useEffect(() => {
   };
 
   const handleAuth = (u: any) => {
+    clearSupportSession();
     setUser(u);
     setShowLogin(false);
     setShowSignup(false);
   };
 
   const handleLogout = async () => {
+    clearSupportSession();
     localStorage.removeItem('user');
     localStorage.removeItem('token');
     setUser(null);
@@ -321,6 +326,7 @@ useEffect(() => {
 
           <main className={`selection-blue transition-all duration-300 ${(showLogin || showSignup) ? 'blur-[8px] scale-[0.99] opacity-50 pointer-events-none' : ''}`}>
             <Routes>
+              <Route path="/admin/tickets" element={<React.Suspense fallback={<p>Loading…</p>}><AdminTickets adminPage /></React.Suspense>} />
               <Route path="/" element={<LandingPage onSignupClick={openSignup} onLoginClick={openLogin} />} />
               <Route path="/onboarding" element={<OnboardingPage user={user} onComplete={handleOnboardingComplete} />} />
               
@@ -357,7 +363,7 @@ useEffect(() => {
             </Routes>
           </main>
 
-          <AIChatWidget />
+          {import.meta.env.VITE_DZD_SUPPORT_ENABLED === "true" && <React.Suspense fallback={null}><DzdSupportWidget user={user} /></React.Suspense>}
           <WhatsAppPopup
   whatsappLink="https://whatsapp.com/channel/0029VbBSLK7CRs1j1WRhuv1w"
   memberCount="2.4k"
