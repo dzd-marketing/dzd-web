@@ -1039,43 +1039,6 @@ export default function BillingPageView({ user: propUser }: any) {
                     <span className="text-blue-500">◈</span> BANK DETAILS
                   </h3>
 
-                  {/* Sampath Bank Card */}
-                  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2">
-                        <img src="https://www.image2url.com/r2/default/images/1779297542817-2529bd3f-9fad-4000-90f8-aa1216cd9b39.png" alt="Sampath Bank" className="w-full h-full object-contain" />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(`Bank: Sampath Bank\nAccount Name: M.D.C Dissanayaka\nAccount Number: 106455193809\nBranch: Kegalle`)}
-                        className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-all"
-                      >
-                        {copied ? <><Check size={16} className="text-green-500" /><span className="text-[9px] font-black text-green-500 uppercase">Copied!</span></> : <><Copy size={16} className="text-slate-400" /><span className="text-[9px] font-black text-slate-400 uppercase">Copy</span></>}
-                      </button>
-                    </div>
-
-                    <div className="space-y-1 mb-4">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
-                      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Sampath Bank</p>
-                    </div>
-
-                    <div className="space-y-1 mb-4">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Name</p>
-                      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">M.D.C Dissanayaka</p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Account Number</p>
-                        <h4 className="text-lg font-mono font-black text-blue-500 tracking-wider">1064 5519 3809</h4>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
-                        <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Kegalle</p>
-                      </div>
-                    </div>
-                  </div>
-
                   {/* BOC Bank Card */}
                   <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5">
                     <div className="flex justify-between items-start mb-4">
@@ -1110,6 +1073,30 @@ export default function BillingPageView({ user: propUser }: any) {
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Branch</p>
                         <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Paragahadeniya</p>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Sampath Bank Card (Currently Unavailable) */}
+                  <div className="bg-white dark:bg-[#0f172a]/40 rounded-3xl p-6 border border-slate-200 dark:border-white/5 opacity-75">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="w-28 h-16 bg-white rounded-xl flex items-center justify-center border border-slate-100 dark:border-white/10 overflow-hidden p-2 grayscale">
+                        <img src="https://www.image2url.com/r2/default/images/1779297542817-2529bd3f-9fad-4000-90f8-aa1216cd9b39.png" alt="Sampath Bank" className="w-full h-full object-contain" />
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[10px] font-black uppercase tracking-wider">
+                        <AlertCircle size={14} />
+                        Unavailable
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 mb-3">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Bank Name</p>
+                      <p className="text-sm font-black text-slate-900 dark:text-white uppercase">Sampath Bank</p>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                      <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                        Sampath Bank account details are currently unavailable. Please use Bank of Ceylon (BOC) above for bank deposits.
+                      </p>
                     </div>
                   </div>
                 </>
