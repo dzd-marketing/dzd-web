@@ -33,7 +33,7 @@ import ApiPage from './ApiPage';
 import AccountPage from './AccountPage.tsx';
 import NotFoundPage from './NotFoundPage';
 import BlogsPage from './BlogsPage';
-import SnowEffect from './components/SnowEffect';
+
 
 // ─── Protected Route Component ──────────────────────────────────────────
 const ProtectedRoute = ({ children, user }: { children: React.ReactNode, user: any }) => {
